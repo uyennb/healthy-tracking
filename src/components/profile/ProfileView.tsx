@@ -1,8 +1,53 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download } from 'lucide-react';
 import { UserProfile, Language } from '../../types/health';
 import { getTranslation } from '../../utils/i18n';
 import { differenceInYears, parseISO } from 'date-fns';
+
+function normalizeNumericInput(raw: string, isDecimal = false): string {
+  if (raw === '') return '';
+  let val = raw.trim();
+
+  if (isDecimal) {
+    // Allow digits, dot, and comma
+    val = val.replace(/[^0-9.,]/g, '');
+
+    // Allow at most one decimal separator (. or ,)
+    const sepIndex = val.search(/[.,]/);
+    if (sepIndex !== -1) {
+      const firstSep = val[sepIndex];
+      const integerPart = val.slice(0, sepIndex).replace(/[.,]/g, '');
+      const decimalPart = val.slice(sepIndex + 1).replace(/[.,]/g, '');
+      val = integerPart + firstSep + decimalPart;
+    }
+
+    if (val === '') return '';
+
+    // Handle leading zeros while preserving "0", "0.", "0,", "0.x", "0,x"
+    if (val.length > 1 && val.startsWith('0') && val[1] !== '.' && val[1] !== ',') {
+      val = val.replace(/^0+/, '');
+      if (val === '' || val.startsWith('.') || val.startsWith(',')) {
+        val = '0' + val;
+      }
+    }
+  } else {
+    val = val.replace(/[^0-9]/g, '');
+    if (val === '') return '';
+    if (val.length > 1 && val.startsWith('0')) {
+      val = val.replace(/^0+/, '');
+      if (val === '') val = '0';
+    }
+  }
+
+  return val;
+}
+
+function parseNumericValue(val: string): number {
+  if (!val || val.trim() === '') return 0;
+  const normalized = val.trim().replace(',', '.');
+  const num = Number(normalized);
+  return isNaN(num) ? 0 : num;
+}
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -26,7 +71,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<UserProfile>(profile);
+  const [weightStr, setWeightStr] = useState<string>(String(profile.weight ?? 54));
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  useEffect(() => {
+    setFormData(profile);
+    setWeightStr(String(profile.weight ?? 54));
+  }, [profile]);
+
+  const handleWeightChange = (raw: string) => {
+    const clean = normalizeNumericInput(raw, true);
+    setWeightStr(clean);
+    const parsed = parseNumericValue(clean);
+    setFormData(prev => ({ ...prev, weight: parsed }));
+  };
 
   // Dynamic Age calculation
   const calculateAge = (bDateStr: string): number => {
@@ -75,7 +133,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveProfile(formData);
+    const finalWeight = parseNumericValue(weightStr);
+    const updatedProfile: UserProfile = {
+      ...formData,
+      weight: finalWeight > 0 ? finalWeight : (formData.weight || 54),
+    };
+    onSaveProfile(updatedProfile);
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
   };
@@ -141,7 +204,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="border-x border-slate-200">
             <span className="block text-[10px] font-bold text-slate-400 uppercase">{t.weightLabel}</span>
-            <span className="text-sm font-extrabold text-slate-700">{formData.weight} {t.unitKg}</span>
+            <span className="text-sm font-extrabold text-slate-700">{weightStr || formData.weight} {t.unitKg}</span>
           </div>
 
           <div>
@@ -230,6 +293,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 max="250"
                 required
                 value={formData.height}
+                onFocus={e => e.target.select()}
                 onChange={e => setFormData({ ...formData, height: Number(e.target.value) })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
@@ -243,12 +307,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </label>
             <div className="relative">
               <input
-                type="number"
-                min="20"
-                max="300"
+                type="text"
+                inputMode="decimal"
                 required
-                value={formData.weight}
-                onChange={e => setFormData({ ...formData, weight: Number(e.target.value) })}
+                value={weightStr}
+                onFocus={e => e.target.select()}
+                onChange={e => handleWeightChange(e.target.value)}
+                placeholder="54"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
               <span className="absolute right-3 top-2.5 text-xs font-semibold text-slate-400">kg</span>
