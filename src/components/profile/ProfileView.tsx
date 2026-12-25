@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download } from 'lucide-react';
 import { UserProfile, Language } from '../../types/health';
+import { GoogleUser } from '../../services/googleDriveService';
 import { getTranslation } from '../../utils/i18n';
 import { differenceInYears, parseISO } from 'date-fns';
 
@@ -57,6 +58,8 @@ interface ProfileViewProps {
   onOpenDataManagement: () => void;
   onOpenCloudSync?: () => void;
   syncCode?: string;
+  gdriveConnected?: boolean;
+  gdriveUser?: GoogleUser | null;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -66,6 +69,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenDataManagement,
   onOpenCloudSync,
   syncCode,
+  gdriveConnected = false,
+  gdriveUser,
 }) => {
   const t = getTranslation(language);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -345,10 +350,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
             <div>
               <h4 className="font-extrabold text-emerald-900 text-xs">
-                {language === 'vi' ? 'Đồng bộ Đám mây Cloud' : 'Cloud Sync'}
+                {language === 'vi' ? 'Đồng bộ Google Drive' : 'Google Drive Sync'}
               </h4>
               <p className="text-[10px] text-emerald-700 font-semibold">
-                {syncCode ? `Mã: ${syncCode}` : (language === 'vi' ? 'Mã 6 số - Tự động đồng bộ 24/7' : '6-digit code - Auto 24/7 sync')}
+                {gdriveConnected
+                  ? (gdriveUser?.email || (language === 'vi' ? 'Đã kết nối Google Drive' : 'Google Drive Connected'))
+                  : (syncCode
+                      ? `Mã: ${syncCode}`
+                      : (language === 'vi' ? 'Lưu trên Google Drive cá nhân, an toàn vĩnh viễn' : 'Safe sync on your personal Google Drive'))}
               </p>
             </div>
           </div>
@@ -358,7 +367,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onClick={onOpenCloudSync}
             className="flex items-center gap-1.5 text-xs font-black px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95"
           >
-            <span>{syncCode ? (language === 'vi' ? 'Mở Sync' : 'Manage Sync') : (language === 'vi' ? 'Bật Sync' : 'Enable Sync')}</span>
+            <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage Sync') : (language === 'vi' ? 'Bật Sync' : 'Enable Sync')}</span>
           </button>
         </div>
       )}

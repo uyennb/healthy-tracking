@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatDisplayCode } from '../../services/cloudSyncService';
-import { Flame, User, Cloud, Zap, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { GoogleUser } from '../../services/googleDriveService';
+import { Flame, User, Cloud, Zap, RefreshCw, AlertCircle } from 'lucide-react';
 import { UserProfile, Language, SyncStatus } from '../../types/health';
 import { getTranslation } from '../../utils/i18n';
 
@@ -12,6 +13,8 @@ interface HeaderProps {
   onChangeLanguage: (lang: Language) => void;
   syncCode?: string;
   syncStatus?: SyncStatus;
+  gdriveConnected?: boolean;
+  gdriveUser?: GoogleUser | null;
   onOpenCloudSync?: () => void;
 }
 
@@ -22,12 +25,15 @@ export const Header: React.FC<HeaderProps> = ({
   onChangeLanguage,
   syncCode,
   syncStatus = 'synced',
+  gdriveConnected = false,
+  gdriveUser,
   onOpenCloudSync,
 }) => {
   const t = getTranslation(language);
+  const hasAnySync = Boolean(gdriveConnected || syncCode);
 
   const getSyncButtonStyles = () => {
-    if (!syncCode) {
+    if (!hasAnySync) {
       return 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-teal-500/25 hover:opacity-95';
     }
     switch (syncStatus) {
@@ -63,15 +69,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenCloudSync}
               className={`flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl transition active:scale-95 shadow-sm ${getSyncButtonStyles()}`}
-              title="Đồng bộ Đám mây / Cloud Sync"
+              title={gdriveUser?.email ? `Google Drive: ${gdriveUser.email}` : 'Đồng bộ Google Drive / Cloud Sync'}
             >
-              {syncCode ? (
+              {hasAnySync ? (
                 <>
                   {syncStatus === 'syncing' && <RefreshCw className="w-3.5 h-3.5 animate-spin flex-shrink-0" />}
                   {syncStatus === 'error' && <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />}
                   {syncStatus === 'synced' && <Zap className="w-3.5 h-3.5 text-yellow-300 fill-yellow-300 animate-pulse flex-shrink-0" />}
                   {syncStatus === 'pending' && <Cloud className="w-3.5 h-3.5 text-slate-200 flex-shrink-0" />}
-                  <span className="font-mono text-xs font-black tracking-wider">{formatDisplayCode(syncCode)}</span>
+                  {gdriveConnected ? (
+                    <span className="text-xs font-black whitespace-nowrap">Drive</span>
+                  ) : (
+                    <span className="font-mono text-xs font-black tracking-wider">{formatDisplayCode(syncCode || '')}</span>
+                  )}
                 </>
               ) : (
                 <>

@@ -14,6 +14,7 @@ import {
 import { createSyncHandler } from '../api/sync.js';
 import { KvAdapter } from '../api/kvAdapter.js';
 import healthHandler from '../api/health.js';
+import { createGoogleAuthHandler, encryptSessionPayload, decryptSessionPayload } from '../api/google-auth.js';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -26,26 +27,39 @@ export function createMockHttp() {
 
   let statusCode = 200;
   let responseData: any = null;
-  const headers: Record<string, string> = {};
+  let rawBody = '';
+  const headers: Record<string, any> = {};
 
   const res: any = {
+    set statusCode(code: number) {
+      statusCode = code;
+    },
+    get statusCode() {
+      return statusCode;
+    },
     status(code: number) {
       statusCode = code;
       return this;
     },
-    setHeader(name: string, value: string) {
-      headers[name] = value;
+    setHeader(name: string, value: any) {
+      headers[name.toLowerCase()] = value;
       return this;
+    },
+    getHeader(name: string) {
+      return headers[name.toLowerCase()];
     },
     json(data: any) {
       responseData = data;
       return this;
     },
-    end() {
+    end(chunk?: string) {
+      if (chunk) rawBody = chunk;
       return this;
     },
     getStatusCode: () => statusCode,
     getData: () => responseData,
+    getHeaders: () => headers,
+    getRawBody: () => rawBody,
   };
 
   return { req, res };
@@ -559,7 +573,109 @@ async function runAllTests() {
     console.log('✅ Health Check Endpoint PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH R) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario S: Google Drive OAuth2 Handler (api/google-auth.js)
+  {
+    console.log('Testing Scenario S: Google Drive OAuth2 Handler (status, encryption, login, callback, token refresh, logout)');
+
+    const mockSecret = 'test_google_client_secret_value_12345';
+    const sampleSession = {
+      refreshToken: '1//0g_test_refresh_token',
+      user: { email: 'uyennb@novastars.vn', name: 'Bảo Uyên' },
+    };
+    const encrypted = encryptSessionPayload(sampleSession, mockSecret);
+    const decrypted = decryptSessionPayload(encrypted, mockSecret);
+    assert.strictEqual(decrypted?.refreshToken, sampleSession.refreshToken, 'AES-256-GCM session decrypt must match');
+    assert.strictEqual(decryptSessionPayload(encrypted + 'tamper', mockSecret), null, 'Tampered cookie must fail authTag verification');
+
+    const mockFetch = async (url: string) => {
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return {
+          ok: true,
+          json: async () => ({
+            access_token: 'ya29.mock_access_token',
+            refresh_token: '1//0g_mock_refresh_token',
+            expires_in: 3600,
+          }),
+        };
+      }
+      if (url.includes('googleapis.com/oauth2/v2/userinfo')) {
+        return {
+          ok: true,
+          json: async () => ({
+            email: 'uyennb@novastars.vn',
+            name: 'Bảo Uyên',
+            picture: 'https://example.com/avatar.png',
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    };
+
+    const gHandler = createGoogleAuthHandler({
+      config: {
+        clientId: 'test_client_id.apps.googleusercontent.com',
+        clientSecret: mockSecret,
+        cookieSecret: mockSecret,
+      },
+      fetchImpl: mockFetch,
+    });
+
+    // 1. Login sets state cookie and redirects to Google OAuth
+    const loginHttp = createMockHttp();
+    loginHttp.req.headers = { host: 'healthy-tracking-tau.vercel.app', 'x-forwarded-proto': 'https' };
+    loginHttp.req.query = { action: 'login', mode: 'redirect' };
+    await gHandler(loginHttp.req, loginHttp.res);
+    assert.strictEqual(loginHttp.res.getStatusCode(), 302);
+    const authRedirect = loginHttp.res.getHeaders()['location'];
+    assert.ok(authRedirect.includes('accounts.google.com/o/oauth2/v2/auth'));
+    assert.ok(authRedirect.includes('drive.appdata'));
+    const setCookies: string[] = loginHttp.res.getHeaders()['set-cookie'];
+    const stateCookieLine = setCookies.find(c => c.startsWith('nutrifit_oauth_state='));
+    assert.ok(stateCookieLine, 'OAuth state cookie must be set');
+    const stateVal = decodeURIComponent(stateCookieLine!.split(';')[0].split('=')[1]);
+
+    // 2. Callback exchanges code & sets HttpOnly encrypted session cookie
+    const cbHttp = createMockHttp();
+    cbHttp.req.headers = {
+      host: 'healthy-tracking-tau.vercel.app',
+      'x-forwarded-proto': 'https',
+      cookie: `nutrifit_oauth_state=${encodeURIComponent(stateVal)}`,
+    };
+    cbHttp.req.query = { action: 'callback', code: 'auth_code_123', state: stateVal };
+    await gHandler(cbHttp.req, cbHttp.res);
+    assert.strictEqual(cbHttp.res.getStatusCode(), 302);
+    assert.strictEqual(cbHttp.res.getHeaders()['location'], '/?gdrive_connected=1');
+    const cbCookies: string[] = cbHttp.res.getHeaders()['set-cookie'];
+    const sessionCookieLine = cbCookies.find(c => c.startsWith('nutrifit_gdrive_session='));
+    assert.ok(sessionCookieLine && sessionCookieLine.includes('HttpOnly'), 'Encrypted session cookie must be HttpOnly');
+    const sessionVal = decodeURIComponent(sessionCookieLine!.split(';')[0].split('=')[1]);
+
+    // 3. Token endpoint refreshes & returns accessToken without exposing refreshToken
+    const tokenHttp = createMockHttp();
+    tokenHttp.req.headers = {
+      host: 'healthy-tracking-tau.vercel.app',
+      'x-forwarded-proto': 'https',
+      cookie: `nutrifit_gdrive_session=${encodeURIComponent(sessionVal)}`,
+    };
+    tokenHttp.req.query = { action: 'token' };
+    await gHandler(tokenHttp.req, tokenHttp.res);
+    assert.strictEqual(tokenHttp.res.getStatusCode(), 200);
+    const tokenJson = tokenHttp.res.getData();
+    assert.strictEqual(tokenJson.accessToken, 'ya29.mock_access_token');
+    assert.strictEqual(tokenJson.user.email, 'uyennb@novastars.vn');
+    assert.strictEqual((tokenJson as any).refreshToken, undefined, 'Refresh token must NEVER leak to client');
+
+    // 4. Missing cookie -> 401 needsReauth
+    const unauthHttp = createMockHttp();
+    unauthHttp.req.query = { action: 'token' };
+    await gHandler(unauthHttp.req, unauthHttp.res);
+    assert.strictEqual(unauthHttp.res.getStatusCode(), 401);
+    assert.strictEqual(unauthHttp.res.getData().needsReauth, true);
+
+    console.log('✅ Scenario S PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH S) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

@@ -1,39 +1,47 @@
-# Hướng Dẫn Cấu Hình Backend Cơ Sở Dữ Liệu Bền Vững (Persistent Database Setup)
+# Hướng Dẫn Cấu Hình Đồng Bộ Google Drive (Khuyên Dùng & Vĩnh Viễn)
 
-Dự án NutriFit sử dụng kiến trúc **Serverless Conflict-Safe Sync Engine** với **Upstash Redis / Vercel KV** làm Canonical Source of Truth.
+Dự án NutriFit sử dụng **Google Drive AppData Sync** (ưu tiên chính) để lưu trữ trực tiếp dữ liệu sức khỏe của bạn thành tệp JSON riêng tư trong chính Google Drive cá nhân, không lo hết hạn database hay mất dữ liệu khi lâu không truy cập.
 
 ---
 
-## 1. Biến Môi Trường Bắt Buộc (Required Environment Variables)
+## 1. Biến Môi Trường Cho Đồng Bộ Google Drive
 
-Để tính năng Đồng bộ Đám mây hoạt động bền vững, bạn cần thêm 2 biến môi trường sau vào Vercel (Project Settings -> Environment Variables):
+Thêm 2 biến môi trường sau vào **Vercel Project → Settings → Environment Variables**:
 
 | Tên Biến | Mô Tả | Ví Dụ |
 | :--- | :--- | :--- |
-| `KV_REST_API_URL` | REST API URL của cơ sở dữ liệu Upstash Redis / Vercel KV | `https://nutrifit-kv-****.upstash.io` |
-| `KV_REST_API_TOKEN` | REST API Access Token bảo mật | `AX4...==` |
+| `GOOGLE_CLIENT_ID` | OAuth 2.0 Client ID (Web application) trên Google Cloud | `123456789-xxxx.apps.googleusercontent.com` |
+| `GOOGLE_CLIENT_SECRET` | OAuth 2.0 Client Secret tương ứng | `GOCSPX-xxxxxxxxxxxx` |
 
 ---
 
-## 2. Hướng Dẫn Tạo Database Miễn Phí (Free 1-Click Setup)
+## 2. Hướng Dẫn Tạo Google OAuth Client (Chỉ làm 1 lần, ~3 phút)
 
-### Cách 1: Vercel KV (Khuyên dùng nếu deploy trên Vercel)
-1. Mở trang quản trị dự án trên [Vercel Dashboard](https://vercel.com).
-2. Vào tab **Storage** -> Bấm **Create Database** -> Chọn **KV (Redis)**.
-3. Bấm **Continue** -> Chọn khu vực máy chủ (VD: Singapore / Hong Kong).
-4. Vercel sẽ **tự động liên kết** biến `KV_REST_API_URL` và `KV_REST_API_TOKEN` vào dự án của bạn!
-
-### Cách 2: Upstash Redis (Trực tiếp từ Upstash)
-1. Đăng ký tài khoản miễn phí tại [Upstash Console](https://console.upstash.com).
-2. Bấm **Create Database** (Free Tier cho 10,000 requests/ngày).
-3. Tại trang tổng quan database, cuộn xuống mục **REST API**.
-4. Sao chép `UPSTASH_REDIS_REST_URL` và `UPSTASH_REDIS_REST_TOKEN`.
-5. Dán vào Vercel Environment Variables với tên `KV_REST_API_URL` và `KV_REST_API_TOKEN`.
+1. Truy cập [Google Cloud Console](https://console.cloud.google.com/) → Tạo một Project mới (ví dụ: `NutriFit Sync`).
+2. Vào **APIs & Services → Library**:
+   * Tìm **Google Drive API** → bấm **Enable**.
+3. Vào **Google Auth Platform** (hoặc **APIs & Services → OAuth consent screen**):
+   * Chọn **External** → Điền tên app (`NutriFit`), User support email và Developer contact email (dùng chính Gmail của bạn).
+   * Ở mục **Audience / Test users**: bấm **Add users** và thêm địa chỉ Gmail của bạn (nếu giữ app ở trạng thái Testing — dùng miễn phí không cần xét duyệt).
+   * Ở mục **Data Access / Scopes**: thêm `.../auth/drive.appdata`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.
+4. Vào **Clients** (hoặc **Credentials → Create Credentials → OAuth client ID**):
+   * Application type: **Web application**
+   * **Authorized JavaScript origins**:
+     * `https://healthy-tracking-tau.vercel.app`
+   * **Authorized redirect URIs**:
+     * `https://healthy-tracking-tau.vercel.app/api/google-auth?action=callback`
+5. Sao chép **Client ID** và **Client secret** dán vào Vercel Environment Variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), sau đó **Redeploy** project trên Vercel.
 
 ---
 
-## 3. Cơ Chế Hoạt Động & Bảo Mật
+## 3. Cơ Chế Bảo Mật & Đồng Bộ Google Drive
 
-* **Atomic Lua Transaction**: Mọi yêu cầu ghi dữ liệu đều chạy script Lua nguyên tử trên Redis, triệt tiêu hoàn toàn race condition khi hai thiết bị cùng ghi một lúc.
-* **Xác thực Token 256-bit**: Mỗi không gian đồng bộ được bảo vệ bởi một Auth Token độ dài cao. Người chỉ có mã 6 số sẽ không thể đọc hoặc ghi trái phép dữ liệu.
-* **Xử lý khi thiếu Database**: Nếu chưa cấu hình biến môi trường, API sẽ trả về mã lỗi `503 Service Unavailable` cùng thông báo rõ ràng, **tuyệt đối không giả mạo thành công trong RAM**.
+* **Lưu trữ riêng tư (`appDataFolder`)**: Dữ liệu chỉ nằm trong thư mục ẩn riêng của ứng dụng trên Google Drive của chính bạn (`nutrifit_health_data_v1.json`). Ứng dụng **không** có quyền đọc các file Google Drive khác của bạn.
+* **Cookie HttpOnly mã hóa AES-256-GCM**: `GOOGLE_CLIENT_SECRET` và `refresh_token` chỉ nằm trên serverless function `api/google-auth.js` và cookie HttpOnly đã mã hóa.
+* **Conflict-Safe Merge**: Trước khi đẩy dữ liệu lên Drive, ứng dụng luôn đọc bản trên Drive và gộp an toàn theo `updatedAt` và tombstone `deletedAt`, đảm bảo sửa trên điện thoại & máy tính không bao giờ ghi đè mất dữ liệu của nhau.
+
+---
+
+## 4. (Tùy chọn) Backend Dự Phòng Upstash Redis / Vercel KV
+
+Hệ thống vẫn giữ nguyên endpoint dự phòng `api/sync.js` (mã 6 số) nếu cấu hình `KV_REST_API_URL` và `KV_REST_API_TOKEN`. Xem `api/kvAdapter.js` và `api/sync.js`.

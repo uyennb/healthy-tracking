@@ -40,7 +40,6 @@ import { BarChart3, LineChart as LineChartIcon, Table as TableIcon, Database, Do
 import {
   pushDataToCloud,
   subscribeToCloudSync,
-  fetchCloudData,
   reconcileWithCloud,
   decodeDataFromBase64,
   decodeDataFromBase64Async,
@@ -48,14 +47,30 @@ import {
   mergeLogsConflictSafe,
   mergeProfilesConflictSafe,
 } from './services/cloudSyncService';
+import {
+  GoogleUser,
+  isGoogleDriveConnected,
+  getStoredGoogleUser,
+  getGoogleDriveLastSyncTime,
+  checkGoogleDriveAuthStatus,
+  syncWithGoogleDrive,
+  pushToGoogleDrive,
+  subscribeToGoogleDriveSync,
+  disconnectGoogleDrive,
+} from './services/googleDriveService';
 
 export function App() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [profile, setProfile] = useState<UserProfile>(getStoredProfile());
   const [language, setLanguage] = useState<Language>(getStoredLanguage());
   const [syncCode, setSyncCode] = useState<string>(getStoredSyncCode());
+  const [gdriveConnected, setGdriveConnected] = useState<boolean>(isGoogleDriveConnected());
+  const [gdriveUser, setGdriveUser] = useState<GoogleUser | null>(getStoredGoogleUser());
+  const [gdriveNeedsReauth, setGdriveNeedsReauth] = useState<boolean>(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced');
-  const [lastSyncTime, setLastSyncTime] = useState<string | null>(getLastSyncTime());
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(
+    getGoogleDriveLastSyncTime() || getLastSyncTime()
+  );
 
   const [period, setPeriod] = useState<PeriodType>('all');
   const [customRange, setCustomRange] = useState<CustomDateRange>({
@@ -81,13 +96,70 @@ export function App() {
 
   const t = getTranslation(language);
 
-  // 1. Initial Startup Flow: Read local storage first, then run canonical reconciliation if syncCode is set
+  // 1. Initial Startup Flow: Read local storage first, handle Google Drive callback or sync
   useEffect(() => {
     const loadedLogs = getStoredLogs();
     const storedProfile = getStoredProfile();
     setLogs(loadedLogs);
     setProfile(storedProfile);
     setLanguage(getStoredLanguage());
+
+    const runGoogleDriveStartupSync = async (isPostLoginRedirect = false) => {
+      setSyncStatus('syncing');
+      if (isPostLoginRedirect) {
+        const status = await checkGoogleDriveAuthStatus();
+        if (status.authenticated) {
+          setGdriveConnected(true);
+          setGdriveUser(status.user);
+          setGdriveNeedsReauth(false);
+        }
+      }
+
+      const res = await syncWithGoogleDrive(getAllStoredLogsWithTombstones(), getStoredProfile(), false);
+      if (res.success && res.logs) {
+        setLogs(res.logs);
+        if (res.profile) setProfile(res.profile);
+        setSyncStatus('synced');
+        setGdriveNeedsReauth(false);
+        if (res.updatedAt) setLastSyncTime(res.updatedAt);
+        const latestUser = getStoredGoogleUser();
+        if (latestUser) setGdriveUser(latestUser);
+        if (isPostLoginRedirect) {
+          showToast(language === 'vi' ? '✅ Đã kết nối và đồng bộ Google Drive thành công!' : '✅ Google Drive connected & synced!');
+        }
+      } else if (res.needsReauth) {
+        setGdriveNeedsReauth(true);
+        setSyncStatus('error');
+      } else if (res.isOffline) {
+        setSyncStatus('pending');
+      } else {
+        setSyncStatus('error');
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const gdriveParam = params.get('gdrive_connected');
+      const gdriveErr = params.get('gdrive_error');
+
+      if (gdriveParam === '1') {
+        window.history.replaceState({}, '', window.location.pathname);
+        setGdriveConnected(true);
+        runGoogleDriveStartupSync(true);
+        return;
+      }
+
+      if (gdriveErr) {
+        window.history.replaceState({}, '', window.location.pathname);
+        showToast(`⚠️ ${gdriveErr}`);
+        setIsSyncModalOpen(true);
+      }
+    }
+
+    if (isGoogleDriveConnected()) {
+      runGoogleDriveStartupSync(false);
+      return;
+    }
 
     const currentSyncCode = getStoredSyncCode();
     if (currentSyncCode) {
@@ -109,8 +181,21 @@ export function App() {
     }
   }, []);
 
-  // 2. Realtime Background Sync Subscription with Reconciliation
+  // 2. Realtime Background Sync Subscription (Google Drive preferred, legacy Upstash fallback)
   useEffect(() => {
+    if (gdriveConnected) {
+      const unsubscribe = subscribeToGoogleDriveSync(result => {
+        if (result.logs) setLogs(result.logs);
+        if (result.profile) setProfile(result.profile);
+        setSyncStatus(result.status);
+        if (typeof result.needsReauth === 'boolean') {
+          setGdriveNeedsReauth(result.needsReauth);
+        }
+        if (result.updatedAt) setLastSyncTime(result.updatedAt);
+      });
+      return () => unsubscribe();
+    }
+
     if (!syncCode) return;
 
     const unsubscribe = subscribeToCloudSync(syncCode, result => {
@@ -125,7 +210,7 @@ export function App() {
     });
 
     return () => unsubscribe();
-  }, [syncCode]);
+  }, [gdriveConnected, syncCode]);
 
   // 3. Check URL query string for direct 1-click sync link (?sync=XXX-XXX&token=...&d=PAYLOAD)
   useEffect(() => {
@@ -244,7 +329,50 @@ export function App() {
     return processChartData(filteredLogs);
   }, [filteredLogs]);
 
-  // Handle Save (Add/Edit) Log: immediate local save with updatedAt, then server-side merge & canonical state reflection
+  const pushActiveCloudSync = (overrideProfile?: UserProfile) => {
+    const targetProfile = overrideProfile || profile;
+
+    if (gdriveConnected) {
+      setSyncStatus('syncing');
+      pushToGoogleDrive(getAllStoredLogsWithTombstones(), targetProfile)
+        .then(res => {
+          if (res.success && res.logs) {
+            setLogs(res.logs);
+            if (res.profile) setProfile(res.profile);
+            setSyncStatus('synced');
+            setGdriveNeedsReauth(false);
+            if (res.updatedAt) setLastSyncTime(res.updatedAt);
+          } else if (res.needsReauth) {
+            setGdriveNeedsReauth(true);
+            setSyncStatus('error');
+          } else if (res.isOffline) {
+            setSyncStatus('pending');
+          } else {
+            setSyncStatus('error');
+          }
+        })
+        .catch(() => setSyncStatus('error'));
+      return;
+    }
+
+    if (syncCode) {
+      setSyncStatus('syncing');
+      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), targetProfile)
+        .then(res => {
+          if (res.success && res.data) {
+            setLogs(res.data.logs.filter(l => !l.deletedAt));
+            setProfile(res.data.profile);
+            setSyncStatus('synced');
+            setLastSyncTime(res.data.updatedAt);
+          } else {
+            setSyncStatus('error');
+          }
+        })
+        .catch(() => setSyncStatus('error'));
+    }
+  };
+
+  // Handle Save (Add/Edit) Log: immediate local save with updatedAt, then cloud merge & sync
   const handleSaveLog = (logData: Omit<DailyLog, 'id'> & { id?: string }) => {
     const updated = upsertLog(logData);
     setLogs(updated);
@@ -253,55 +381,26 @@ export function App() {
     const dateFormatted = logData.date ? logData.date.split('-').reverse().join('/') : '';
     showToast(language === 'vi' ? `✅ Đã lưu nhật ký ngày ${dateFormatted} thành công!` : `✅ Saved daily log for ${dateFormatted}!`);
 
-    if (syncCode) {
-      setSyncStatus('syncing');
-      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), profile).then(res => {
-        if (res.success && res.data) {
-          setLogs(res.data.logs.filter(l => !l.deletedAt));
-          setProfile(res.data.profile);
-          setSyncStatus('synced');
-          setLastSyncTime(res.data.updatedAt);
-        } else {
-          setSyncStatus('error');
-        }
-      }).catch(() => setSyncStatus('error'));
-    }
+    pushActiveCloudSync();
   };
 
   // Handle Delete Log: immediate local tombstone with deletedAt, then cloud sync
   const handleDeleteLog = (id: string) => {
     const updated = deleteLog(id);
     setLogs(updated);
-
-    if (syncCode) {
-      setSyncStatus('syncing');
-      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), profile).then(res => {
-        if (res.success && res.data) {
-          setLogs(res.data.logs.filter(l => !l.deletedAt));
-          setProfile(res.data.profile);
-          setSyncStatus('synced');
-          setLastSyncTime(res.data.updatedAt);
-        } else {
-          setSyncStatus('error');
-        }
-      }).catch(() => setSyncStatus('error'));
-    }
+    pushActiveCloudSync();
   };
 
   const handleQuickReset = () => {
     const resetLogs = resetToSampleData();
     setLogs(resetLogs.filter(l => !l.deletedAt));
-    if (syncCode) {
-      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), profile);
-    }
+    pushActiveCloudSync();
   };
 
   const handleClearAll = () => {
     const cleared = clearAllLogs();
     setLogs(cleared);
-    if (syncCode) {
-      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), profile);
-    }
+    pushActiveCloudSync();
   };
 
   const handleImportLogs = (imported: DailyLog[], importedProfile?: UserProfile) => {
@@ -310,15 +409,15 @@ export function App() {
     saveLogsWithTombstones(merged);
     setLogs(merged.filter(l => !l.deletedAt));
 
+    let nextProfile = profile;
     if (importedProfile) {
       const mergedProf = mergeProfilesConflictSafe(profile, importedProfile);
       saveProfile(mergedProf);
       setProfile(mergedProf);
+      nextProfile = mergedProf;
     }
 
-    if (syncCode) {
-      pushDataToCloud(syncCode, merged, importedProfile || profile);
-    }
+    pushActiveCloudSync(nextProfile);
   };
 
   const handleSaveProfile = (updatedProfile: UserProfile) => {
@@ -328,18 +427,7 @@ export function App() {
     };
     saveProfile(profileWithMeta);
     setProfile(profileWithMeta);
-    if (syncCode) {
-      setSyncStatus('syncing');
-      pushDataToCloud(syncCode, getAllStoredLogsWithTombstones(), profileWithMeta).then(res => {
-        if (res.success && res.data) {
-          setProfile(res.data.profile);
-          setSyncStatus('synced');
-          setLastSyncTime(res.data.updatedAt);
-        } else {
-          setSyncStatus('error');
-        }
-      }).catch(() => setSyncStatus('error'));
-    }
+    pushActiveCloudSync(profileWithMeta);
   };
 
   const handleChangeLanguage = (newLang: Language) => {
@@ -391,6 +479,31 @@ export function App() {
   const handleDisconnectSync = () => {
     clearSyncCode();
     setSyncCode('');
+    if (!gdriveConnected) {
+      setSyncStatus('pending');
+    }
+  };
+
+  const handleGoogleDriveSynced = (data: {
+    logs: DailyLog[];
+    profile: UserProfile;
+    updatedAt?: string;
+    user?: GoogleUser | null;
+  }) => {
+    setGdriveConnected(true);
+    setGdriveNeedsReauth(false);
+    if (data.user) setGdriveUser(data.user);
+    setLogs(data.logs.filter(l => !l.deletedAt));
+    if (data.profile) setProfile(data.profile);
+    setSyncStatus('synced');
+    if (data.updatedAt) setLastSyncTime(data.updatedAt);
+  };
+
+  const handleDisconnectGoogleDrive = async () => {
+    await disconnectGoogleDrive();
+    setGdriveConnected(false);
+    setGdriveUser(null);
+    setGdriveNeedsReauth(false);
     setSyncStatus('pending');
   };
 
@@ -422,6 +535,8 @@ export function App() {
         onChangeLanguage={handleChangeLanguage}
         syncCode={syncCode}
         syncStatus={syncStatus}
+        gdriveConnected={gdriveConnected}
+        gdriveUser={gdriveUser}
         onOpenCloudSync={() => setIsSyncModalOpen(true)}
       />
 
@@ -437,6 +552,8 @@ export function App() {
             onOpenDataManagement={() => setIsDataModalOpen(true)}
             onOpenCloudSync={() => setIsSyncModalOpen(true)}
             syncCode={syncCode}
+            gdriveConnected={gdriveConnected}
+            gdriveUser={gdriveUser}
           />
         )}
 
@@ -617,6 +734,11 @@ export function App() {
         lastSyncTime={lastSyncTime}
         onConnectSync={handleConnectSync}
         onDisconnectSync={handleDisconnectSync}
+        gdriveConnected={gdriveConnected}
+        gdriveUser={gdriveUser}
+        gdriveNeedsReauth={gdriveNeedsReauth}
+        onGoogleDriveSynced={handleGoogleDriveSynced}
+        onDisconnectGoogleDrive={handleDisconnectGoogleDrive}
         logs={logs}
         profile={profile}
         language={language}
