@@ -691,6 +691,12 @@ async function runAllTests() {
     const phoMatches = searchFoods('pho bo', 'dish');
     assert.ok(phoMatches.some(f => f.id === 'dish-pho-bo'), 'Accent-insensitive search must find Phở bò');
 
+    // Expanded drink, snack, restaurant & supermarket packaged searches
+    assert.ok(searchFoods('latte', 'drink').some(f => f.id === 'drink-ca-phe-latte'));
+    assert.ok(searchFoods('banh trang tron', 'snack').some(f => f.id === 'snack-banh-trang-tron'));
+    assert.ok(searchFoods('pizza', 'restaurant').some(f => f.id === 'rest-pizza-mieng'));
+    assert.ok(searchFoods('chocopie', 'packaged').some(f => f.id === 'pack-chocopie'));
+
     const ucGa = searchFoods('uc ga', 'ingredient').find(f => f.id === 'ing-uc-ga-chin');
     assert.ok(ucGa, 'Must find Ức gà chín ingredient');
     const macros200 = computeMacrosForGrams(ucGa!, 200);

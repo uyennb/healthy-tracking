@@ -12,9 +12,11 @@ import {
   Globe,
   BookmarkPlus,
   X,
+  ScanBarcode,
 } from 'lucide-react';
 import { FoodItem, MealEntry, MealIngredient, MealInputMethod } from '../../types/health';
 import {
+  FoodCategoryFilter,
   computeMacrosForGrams,
   searchFoods,
   searchOpenFoodFacts,
@@ -22,6 +24,7 @@ import {
   saveMealAsCustomFood,
   deleteCustomFood,
 } from '../../data/foodDatabase';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 import {
   analyzeFoodPhoto,
   compressFoodImageFile,
@@ -169,13 +172,15 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   // ================= MODE 2: SEARCH BUILT-IN / ONLINE FOODS =================
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchFilter, setSearchFilter] = useState<'all' | 'dish' | 'ingredient' | 'custom'>('all');
+  const [searchFilter, setSearchFilter] = useState<FoodCategoryFilter>('all');
   const [onlineFoods, setOnlineFoods] = useState<FoodItem[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
   const [portionMode, setPortionMode] = useState<'serving' | 'grams'>('serving');
   const [servingMultiplier, setServingMultiplier] = useState<string>('1');
   const [customGrams, setCustomGrams] = useState<string>('100');
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+  const [saveOnlineToLibrary, setSaveOnlineToLibrary] = useState(true);
 
   // Custom food creation mini form
   const [showCustomFoodForm, setShowCustomFoodForm] = useState(false);
@@ -204,6 +209,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setPortionMode('serving');
     setServingMultiplier('1');
     setCustomGrams(String(food.servingGrams || 100));
+    setSaveOnlineToLibrary(food.id.startsWith('off-'));
   };
 
   const selectedGrams = useMemo(() => {
@@ -222,6 +228,21 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   const handleConfirmDatabaseMeal = () => {
     if (!selectedFood || selectedGrams <= 0) return;
+    if (selectedFood.id.startsWith('off-') && saveOnlineToLibrary) {
+      saveCustomFood({
+        name: selectedFood.name,
+        category: selectedFood.category,
+        subCategory: selectedFood.subCategory || 'packaged',
+        servingLabel: selectedFood.servingLabel,
+        servingGrams: selectedFood.servingGrams || 100,
+        caloriesPer100g: selectedFood.caloriesPer100g,
+        proteinPer100g: selectedFood.proteinPer100g,
+        carbsPer100g: selectedFood.carbsPer100g,
+        fatsPer100g: selectedFood.fatsPer100g,
+        fiberPer100g: selectedFood.fiberPer100g,
+      });
+      setCustomFoodVersion(v => v + 1);
+    }
     const label =
       portionMode === 'serving'
         ? `${servingMultiplier} × ${selectedFood.servingLabel}`
@@ -642,10 +663,19 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   setSearchQuery(e.target.value);
                   setOnlineFoods([]);
                 }}
-                placeholder="Tìm món ăn (VD: pho bo, com tam, uc ga...)"
+                placeholder="Tìm món, đồ uống (VD: latte, chocopie, pizza...)"
                 className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => setShowBarcodeModal(true)}
+              className="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold flex items-center gap-1 flex-shrink-0"
+              title="Quét mã vạch sản phẩm đóng gói siêu thị"
+            >
+              <ScanBarcode className="w-3.5 h-3.5" />
+              <span>Quét mã</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowCustomFoodForm(!showCustomFoodForm)}
@@ -657,18 +687,22 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-1 flex-wrap">
+            <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
               {[
                 { id: 'all', label: 'Tất cả' },
                 { id: 'custom', label: 'Của tôi' },
-                { id: 'dish', label: 'Món ăn' },
+                { id: 'drink', label: 'Đồ uống' },
+                { id: 'snack', label: 'Ăn vặt' },
+                { id: 'restaurant', label: 'Nhà hàng' },
+                { id: 'packaged', label: 'Siêu thị' },
+                { id: 'dish', label: 'Món Việt' },
                 { id: 'ingredient', label: 'Nguyên liệu' },
               ].map(tab => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setSearchFilter(tab.id as any)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
+                  onClick={() => setSearchFilter(tab.id as FoodCategoryFilter)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap flex-shrink-0 transition ${
                     searchFilter === tab.id
                       ? 'bg-emerald-600 text-white'
                       : 'bg-white text-slate-600 border border-slate-200'
@@ -684,14 +718,14 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 type="button"
                 disabled={isSearchingOnline}
                 onClick={handleOnlineSearch}
-                className="text-[10px] font-bold text-teal-700 hover:underline flex items-center gap-1"
+                className="text-[10px] font-bold text-teal-700 hover:underline flex items-center gap-1 flex-shrink-0"
               >
                 {isSearchingOnline ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
                 ) : (
                   <Globe className="w-3 h-3" />
                 )}
-                <span>Tìm thêm online</span>
+                <span>Tìm online</span>
               </button>
             )}
           </div>
@@ -878,6 +912,19 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 </span>
               </div>
 
+              {selectedFood.id.startsWith('off-') && (
+                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveOnlineToLibrary}
+                    onChange={e => setSaveOnlineToLibrary(e.target.checked)}
+                    className="rounded border-slate-300 text-emerald-600"
+                  />
+                  <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Lưu sản phẩm này vào kho Của tôi để lần sau chọn nhanh</span>
+                </label>
+              )}
+
               <button
                 type="button"
                 onClick={handleConfirmDatabaseMeal}
@@ -891,10 +938,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
               {combinedMatches.length === 0 ? (
                 <p className="text-center text-xs text-slate-400 py-4">
-                  Không tìm thấy món phù hợp. Thử tìm online hoặc bấm "Tạo mới".
+                  Không tìm thấy món phù hợp. Thử tìm online, quét mã vạch hoặc bấm "Tạo mới".
                 </p>
               ) : (
-                combinedMatches.slice(0, 30).map(food => {
+                combinedMatches.slice(0, 35).map(food => {
                   const perServing = computeMacrosForGrams(food, food.servingGrams);
                   return (
                     <div
@@ -912,6 +959,11 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                             {food.isCustom && (
                               <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 flex-shrink-0">
                                 Đã lưu
+                              </span>
+                            )}
+                            {food.id.startsWith('off-') && (
+                              <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 flex-shrink-0">
+                                Online
                               </span>
                             )}
                           </div>
@@ -1058,6 +1110,15 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
           )}
         </div>
       )}
+
+      <BarcodeScannerModal
+        isOpen={showBarcodeModal}
+        onClose={() => setShowBarcodeModal(false)}
+        onFoundFood={food => {
+          setOnlineFoods(prev => [food, ...prev.filter(x => x.id !== food.id)]);
+          handleSelectFood(food);
+        }}
+      />
     </div>
   );
 };

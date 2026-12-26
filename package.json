@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@upstash/redis": "^1.34.3",
+    "@zxing/browser": "^0.2.1",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "exceljs": "^4.4.0",

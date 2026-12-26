@@ -347,6 +347,8 @@ export const BUILTIN_FOOD_DATABASE: FoodItem[] = [
     id: 'dish-ca-phe-sua-da',
     name: 'Cà phê sữa đá',
     category: 'dish',
+    subCategory: 'drink',
+    keywords: 'cafe sua da phin viet nam',
     servingLabel: '1 ly vừa (220g)',
     servingGrams: 220,
     caloriesPer100g: 62,
@@ -359,6 +361,8 @@ export const BUILTIN_FOOD_DATABASE: FoodItem[] = [
     id: 'dish-ca-phe-den',
     name: 'Cà phê đen đá không đường',
     category: 'dish',
+    subCategory: 'drink',
+    keywords: 'cafe den khong duong',
     servingLabel: '1 ly (200g)',
     servingGrams: 200,
     caloriesPer100g: 2,
@@ -371,6 +375,8 @@ export const BUILTIN_FOOD_DATABASE: FoodItem[] = [
     id: 'dish-tra-sua',
     name: 'Trà sữa trân châu (đường bình thường)',
     category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra sua tran chau gong cha koi tocotoco mixue',
     servingLabel: '1 ly M (450g)',
     servingGrams: 450,
     caloriesPer100g: 85,
@@ -383,6 +389,8 @@ export const BUILTIN_FOOD_DATABASE: FoodItem[] = [
     id: 'dish-sinh-to-bo',
     name: 'Sinh tố bơ sữa',
     category: 'dish',
+    subCategory: 'drink',
+    keywords: 'sinh to bo sua dac',
     servingLabel: '1 ly (300g)',
     servingGrams: 300,
     caloriesPer100g: 118,
@@ -390,6 +398,910 @@ export const BUILTIN_FOOD_DATABASE: FoodItem[] = [
     carbsPer100g: 11.0,
     fatsPer100g: 7.5,
     fiberPer100g: 2.5,
+  },
+
+  // ================= POPULAR DRINKS & CAFE (ĐỒ UỐNG PHỔ BIẾN) =================
+  {
+    id: 'drink-ca-phe-latte',
+    name: 'Cà phê Latte (nóng / đá)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'latte ca phe sua tuoi starbucks highlands phuc long katinat the coffee house',
+    servingLabel: '1 ly vừa (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 45,
+    proteinPer100g: 2.4,
+    carbsPer100g: 4.2,
+    fatsPer100g: 2.0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-ca-phe-cappuccino',
+    name: 'Cà phê Cappuccino',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'cappuccino cafe sua bot y',
+    servingLabel: '1 ly (240g)',
+    servingGrams: 240,
+    caloriesPer100g: 42,
+    proteinPer100g: 2.3,
+    carbsPer100g: 3.8,
+    fatsPer100g: 1.8,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-americano',
+    name: 'Cà phê Americano (không đường)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'americano espresso cafe den starbucks highlands',
+    servingLabel: '1 ly (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 3,
+    proteinPer100g: 0.1,
+    carbsPer100g: 0.5,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-bac-xiu',
+    name: 'Bạc xỉu đá',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'bac xiu cafe sua tuoi sua dac highlands katinat',
+    servingLabel: '1 ly (280g)',
+    servingGrams: 280,
+    caloriesPer100g: 78,
+    proteinPer100g: 1.5,
+    carbsPer100g: 12.2,
+    fatsPer100g: 2.6,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-matcha-latte',
+    name: 'Matcha Latte (nóng / đá)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'matcha tra xanh latte sua tuoi starbucks katinat phuc long',
+    servingLabel: '1 ly (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 56,
+    proteinPer100g: 2.0,
+    carbsPer100g: 8.2,
+    fatsPer100g: 1.6,
+    fiberPer100g: 0.3,
+  },
+  {
+    id: 'drink-socola-da',
+    name: 'Socola / Cacao sữa đá',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'socola chocolate cacao sua da',
+    servingLabel: '1 ly (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 76,
+    proteinPer100g: 2.2,
+    carbsPer100g: 11.5,
+    fatsPer100g: 2.4,
+    fiberPer100g: 0.6,
+  },
+  {
+    id: 'drink-tra-dao-cam-sa',
+    name: 'Trà đào cam sả',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra dao cam sa the coffee house phuc long highlands',
+    servingLabel: '1 ly (400g)',
+    servingGrams: 400,
+    caloriesPer100g: 36,
+    proteinPer100g: 0.1,
+    carbsPer100g: 8.8,
+    fatsPer100g: 0,
+    fiberPer100g: 0.2,
+  },
+  {
+    id: 'drink-tra-vai',
+    name: 'Trà vải hoa hồng / lài',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra vai phuc long katinat',
+    servingLabel: '1 ly (400g)',
+    servingGrams: 400,
+    caloriesPer100g: 38,
+    proteinPer100g: 0.1,
+    carbsPer100g: 9.2,
+    fatsPer100g: 0,
+    fiberPer100g: 0.1,
+  },
+  {
+    id: 'drink-tra-sen-vang',
+    name: 'Trà sen vàng (kem cheese)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra sen vang highlands macchiato kem cheese',
+    servingLabel: '1 ly M (400g)',
+    servingGrams: 400,
+    caloriesPer100g: 62,
+    proteinPer100g: 0.9,
+    carbsPer100g: 9.8,
+    fatsPer100g: 2.1,
+    fiberPer100g: 0.2,
+  },
+  {
+    id: 'drink-tra-chanh',
+    name: 'Trà chanh / Trà tắc mật ong',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra chanh tra tac mat ong mixue',
+    servingLabel: '1 ly (400g)',
+    servingGrams: 400,
+    caloriesPer100g: 30,
+    proteinPer100g: 0.1,
+    carbsPer100g: 7.5,
+    fatsPer100g: 0,
+    fiberPer100g: 0.1,
+  },
+  {
+    id: 'drink-tra-sua-it-duong',
+    name: 'Trà sữa (50% đường, không topping)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra sua it duong 50% o long sua phuc long gong cha',
+    servingLabel: '1 ly M (400g)',
+    servingGrams: 400,
+    caloriesPer100g: 52,
+    proteinPer100g: 1.0,
+    carbsPer100g: 7.8,
+    fatsPer100g: 1.8,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-nuoc-ep-cam',
+    name: 'Nước cam ép nguyên chất (không đường)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'nuoc cam ep tuoi vitamin c',
+    servingLabel: '1 ly (250g)',
+    servingGrams: 250,
+    caloriesPer100g: 45,
+    proteinPer100g: 0.7,
+    carbsPer100g: 10.4,
+    fatsPer100g: 0.2,
+    fiberPer100g: 0.2,
+  },
+  {
+    id: 'drink-nuoc-ep-oi',
+    name: 'Nước ép ổi / dứa tươi',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'nuoc ep oi dua thom',
+    servingLabel: '1 ly (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 48,
+    proteinPer100g: 0.6,
+    carbsPer100g: 11.2,
+    fatsPer100g: 0.2,
+    fiberPer100g: 0.5,
+  },
+  {
+    id: 'drink-nuoc-dua',
+    name: 'Nước dừa tươi',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'nuoc dua tuoi dua xiem',
+    servingLabel: '1 trái / ly (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 19,
+    proteinPer100g: 0.7,
+    carbsPer100g: 3.7,
+    fatsPer100g: 0.2,
+    fiberPer100g: 1.1,
+  },
+  {
+    id: 'drink-nuoc-mia',
+    name: 'Nước mía tươi',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'nuoc mia tac',
+    servingLabel: '1 ly (350g)',
+    servingGrams: 350,
+    caloriesPer100g: 55,
+    proteinPer100g: 0.2,
+    carbsPer100g: 13.5,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-coca-cola',
+    name: 'Nước ngọt có gas (Coca / Pepsi / Sprite)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'coca cola pepsi sprite fanta 7up nuoc ngot lon',
+    servingLabel: '1 lon (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 42,
+    proteinPer100g: 0,
+    carbsPer100g: 10.6,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-coca-zero',
+    name: 'Coca Zero / Pepsi Không Calo',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'coca zero pepsi black khong calo khong duong diet',
+    servingLabel: '1 lon (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 0,
+    proteinPer100g: 0,
+    carbsPer100g: 0,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-sting-redbull',
+    name: 'Nước tăng lực (Sting / Red Bull)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'sting red bull bo huc monster nuoc tang luc',
+    servingLabel: '1 lon/chai (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 48,
+    proteinPer100g: 0,
+    carbsPer100g: 12.0,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-tra-xanh-dong-chai',
+    name: 'Trà đóng chai (Trà Xanh 0 Độ / C2 / TEA+)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'tra xanh khong do c2 o long tea plus dong chai',
+    servingLabel: '1 chai (450g)',
+    servingGrams: 450,
+    caloriesPer100g: 28,
+    proteinPer100g: 0,
+    carbsPer100g: 7.0,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-bia',
+    name: 'Bia lon (Heineken / Tiger / Sài Gòn)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'bia heineken tiger saigon alcohol',
+    servingLabel: '1 lon (330g)',
+    servingGrams: 330,
+    caloriesPer100g: 43,
+    proteinPer100g: 0.5,
+    carbsPer100g: 3.6,
+    fatsPer100g: 0,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'drink-sua-dau-nanh',
+    name: 'Sữa đậu nành ít đường (Fami / tự nấu)',
+    category: 'dish',
+    subCategory: 'drink',
+    keywords: 'sua dau nanh fami vinasoy',
+    servingLabel: '1 hộp/ly (200g)',
+    servingGrams: 200,
+    caloriesPer100g: 52,
+    proteinPer100g: 3.0,
+    carbsPer100g: 6.2,
+    fatsPer100g: 1.6,
+    fiberPer100g: 0.5,
+  },
+
+  // ================= POPULAR STREET FOOD & SNACKS (MÓN ĂN VẶT PHỔ BIẾN) =================
+  {
+    id: 'snack-banh-trang-tron',
+    name: 'Bánh tráng trộn đầy đủ',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'banh trang tron an vat kho bo trung cut',
+    servingLabel: '1 bịch (200g)',
+    servingGrams: 200,
+    caloriesPer100g: 175,
+    proteinPer100g: 4.8,
+    carbsPer100g: 25.0,
+    fatsPer100g: 6.2,
+    fiberPer100g: 1.1,
+  },
+  {
+    id: 'snack-banh-trang-nuong',
+    name: 'Bánh tráng nướng (trứng + xúc xích)',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'banh trang nuong da lat pizza viet nam',
+    servingLabel: '1 cái (120g)',
+    servingGrams: 120,
+    caloriesPer100g: 245,
+    proteinPer100g: 8.5,
+    carbsPer100g: 28.0,
+    fatsPer100g: 10.8,
+    fiberPer100g: 0.9,
+  },
+  {
+    id: 'snack-xien-que-chien',
+    name: 'Xiên que chiên (cá viên / bò viên / xúc xích)',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'xien ban ca vien chien bo vien xien que an vat',
+    servingLabel: '1 phần 4-5 xiên (150g)',
+    servingGrams: 150,
+    caloriesPer100g: 240,
+    proteinPer100g: 9.5,
+    carbsPer100g: 18.0,
+    fatsPer100g: 14.5,
+    fiberPer100g: 0.5,
+  },
+  {
+    id: 'snack-nem-chua-ran',
+    name: 'Nem chua rán Hà Nội',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'nem chua ran ha noi an vat',
+    servingLabel: '1 đĩa 5 chiếc (125g)',
+    servingGrams: 125,
+    caloriesPer100g: 265,
+    proteinPer100g: 11.2,
+    carbsPer100g: 16.5,
+    fatsPer100g: 17.0,
+    fiberPer100g: 0.5,
+  },
+  {
+    id: 'snack-pho-mai-que',
+    name: 'Phô mai que chiên giòn',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'pho mai que chien',
+    servingLabel: '1 chiếc (40g)',
+    servingGrams: 40,
+    caloriesPer100g: 315,
+    proteinPer100g: 11.0,
+    carbsPer100g: 24.0,
+    fatsPer100g: 19.5,
+    fiberPer100g: 0.6,
+  },
+  {
+    id: 'snack-khoai-tay-chien',
+    name: 'Khoai tây chiên (French Fries)',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'khoai tay chien french fries kfc lotteria mcdonalds',
+    servingLabel: '1 phần vừa (120g)',
+    servingGrams: 120,
+    caloriesPer100g: 312,
+    proteinPer100g: 3.4,
+    carbsPer100g: 41.4,
+    fatsPer100g: 14.7,
+    fiberPer100g: 3.8,
+  },
+  {
+    id: 'snack-bap-xao-bo',
+    name: 'Bắp xào bơ tép hành',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'bap xao bo ngo xao an vat',
+    servingLabel: '1 hộp (180g)',
+    servingGrams: 180,
+    caloriesPer100g: 165,
+    proteinPer100g: 4.2,
+    carbsPer100g: 21.5,
+    fatsPer100g: 7.0,
+    fiberPer100g: 2.2,
+  },
+  {
+    id: 'snack-banh-bao-thit',
+    name: 'Bánh bao nhân thịt trứng cút',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'banh bao thit trung cut tho phat',
+    servingLabel: '1 cái (150g)',
+    servingGrams: 150,
+    caloriesPer100g: 225,
+    proteinPer100g: 8.2,
+    carbsPer100g: 34.0,
+    fatsPer100g: 6.2,
+    fiberPer100g: 1.2,
+  },
+  {
+    id: 'snack-banh-gio',
+    name: 'Bánh giò nhân thịt',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'banh gio cha lua',
+    servingLabel: '1 cái (220g)',
+    servingGrams: 220,
+    caloriesPer100g: 145,
+    proteinPer100g: 5.0,
+    carbsPer100g: 19.5,
+    fatsPer100g: 5.2,
+    fiberPer100g: 0.8,
+  },
+  {
+    id: 'snack-banh-flan',
+    name: 'Bánh Flan / Caramen',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'banh flan caramen trang mieng',
+    servingLabel: '1 hộp (90g)',
+    servingGrams: 90,
+    caloriesPer100g: 145,
+    proteinPer100g: 4.5,
+    carbsPer100g: 21.0,
+    fatsPer100g: 4.8,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'snack-che-thap-cam',
+    name: 'Chè thập cẩm / Chè khúc bạch',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'che thap cam che khuc bach che buoi an vat',
+    servingLabel: '1 ly (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 128,
+    proteinPer100g: 2.2,
+    carbsPer100g: 24.0,
+    fatsPer100g: 2.8,
+    fiberPer100g: 1.0,
+  },
+  {
+    id: 'snack-tau-hu',
+    name: 'Tào phớ / Tàu hũ nước đường',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'tau hu tao pho nuoc duong',
+    servingLabel: '1 chén (200g)',
+    servingGrams: 200,
+    caloriesPer100g: 72,
+    proteinPer100g: 2.8,
+    carbsPer100g: 12.5,
+    fatsPer100g: 1.2,
+    fiberPer100g: 0.4,
+  },
+  {
+    id: 'snack-cha-gio',
+    name: 'Chả giò / Nem rán giòn',
+    category: 'dish',
+    subCategory: 'snack',
+    keywords: 'cha gio nem ran ram',
+    servingLabel: '3 cuốn (120g)',
+    servingGrams: 120,
+    caloriesPer100g: 245,
+    proteinPer100g: 8.5,
+    carbsPer100g: 22.0,
+    fatsPer100g: 13.8,
+    fiberPer100g: 1.2,
+  },
+
+  // ================= RESTAURANT & FAST FOOD (NHÀ HÀNG & CHUỖI F&B) =================
+  {
+    id: 'rest-ga-ran',
+    name: 'Gà rán giòn (KFC / Lotteria / Jollibee)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'ga ran kfc lotteria jollibee popeyes texas chicken fast food',
+    servingLabel: '1 miếng vừa (130g)',
+    servingGrams: 130,
+    caloriesPer100g: 265,
+    proteinPer100g: 17.5,
+    carbsPer100g: 11.0,
+    fatsPer100g: 16.8,
+    fiberPer100g: 0.4,
+  },
+  {
+    id: 'rest-burger-bo',
+    name: 'Burger bò phô mai (Cheeseburger)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'burger hamburger cheeseburger mcdonalds lotteria kfc',
+    servingLabel: '1 cái (160g)',
+    servingGrams: 160,
+    caloriesPer100g: 265,
+    proteinPer100g: 13.5,
+    carbsPer100g: 26.0,
+    fatsPer100g: 12.0,
+    fiberPer100g: 1.4,
+  },
+  {
+    id: 'rest-pizza-mieng',
+    name: 'Pizza (Hải sản / Pepperoni / Phô mai)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'pizza 4ps pizza hut dominos the pizza company',
+    servingLabel: '1 miếng vừa (115g)',
+    servingGrams: 115,
+    caloriesPer100g: 266,
+    proteinPer100g: 11.4,
+    carbsPer100g: 32.0,
+    fatsPer100g: 10.2,
+    fiberPer100g: 2.0,
+  },
+  {
+    id: 'rest-mi-y-bo-bam',
+    name: 'Mì Ý sốt bò bằm (Spaghetti Bolognese)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'mi y spaghetti bo bam jollibee pizza 4ps',
+    servingLabel: '1 đĩa (350g)',
+    servingGrams: 350,
+    caloriesPer100g: 148,
+    proteinPer100g: 7.2,
+    carbsPer100g: 19.5,
+    fatsPer100g: 4.5,
+    fiberPer100g: 1.4,
+  },
+  {
+    id: 'rest-mi-y-carbonara',
+    name: 'Mì Ý sốt kem Carbonara',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'mi y sot kem carbonara nha hang au',
+    servingLabel: '1 đĩa (320g)',
+    servingGrams: 320,
+    caloriesPer100g: 185,
+    proteinPer100g: 7.8,
+    carbsPer100g: 18.0,
+    fatsPer100g: 9.0,
+    fiberPer100g: 0.8,
+  },
+  {
+    id: 'rest-beefsteak',
+    name: 'Bít tết bò (Beefsteak)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'bit tet beefsteak bo ap chao el gaucho cowboy jacks',
+    servingLabel: '1 phần (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 175,
+    proteinPer100g: 16.5,
+    carbsPer100g: 7.5,
+    fatsPer100g: 8.8,
+    fiberPer100g: 0.8,
+  },
+  {
+    id: 'rest-sushi-ca-hoi',
+    name: 'Sushi cá hồi (Nigiri / Maki)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'sushi ca hoi nhat ban maki nigiri isushi hokkaido',
+    servingLabel: '1 phần 6 miếng (180g)',
+    servingGrams: 180,
+    caloriesPer100g: 158,
+    proteinPer100g: 7.8,
+    carbsPer100g: 24.5,
+    fatsPer100g: 3.2,
+    fiberPer100g: 0.6,
+  },
+  {
+    id: 'rest-sashimi-ca-hoi',
+    name: 'Sashimi cá hồi tươi',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'sashimi ca hoi nhat ban',
+    servingLabel: '1 phần (120g)',
+    servingGrams: 120,
+    caloriesPer100g: 142,
+    proteinPer100g: 20.0,
+    carbsPer100g: 0,
+    fatsPer100g: 6.4,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'rest-mi-ramen',
+    name: 'Mì Ramen Nhật Bản',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'mi ramen nhat tonkotsu miso',
+    servingLabel: '1 tô (550g)',
+    servingGrams: 550,
+    caloriesPer100g: 108,
+    proteinPer100g: 5.4,
+    carbsPer100g: 12.8,
+    fatsPer100g: 3.9,
+    fiberPer100g: 0.6,
+  },
+  {
+    id: 'rest-lau-thai',
+    name: 'Lẩu Thái / Lẩu hải sản (1 phần ăn)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'lau thai haidilao kichi manwah hotpot story',
+    servingLabel: '1 phần ăn (600g)',
+    servingGrams: 600,
+    caloriesPer100g: 95,
+    proteinPer100g: 7.2,
+    carbsPer100g: 8.5,
+    fatsPer100g: 3.5,
+    fiberPer100g: 1.0,
+  },
+  {
+    id: 'rest-thit-nuong-bbq',
+    name: 'Thịt nướng BBQ Hàn Quốc (gồm rau/kimchi)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'thit nuong bbq gogi king bbq han quoc',
+    servingLabel: '1 phần ăn (300g)',
+    servingGrams: 300,
+    caloriesPer100g: 225,
+    proteinPer100g: 15.5,
+    carbsPer100g: 4.5,
+    fatsPer100g: 16.2,
+    fiberPer100g: 0.7,
+  },
+  {
+    id: 'rest-tokbokki',
+    name: 'Bánh gạo cay Tokbokki + chả cá',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'tokbokki banh gao han quoc dookki spicy box',
+    servingLabel: '1 phần (280g)',
+    servingGrams: 280,
+    caloriesPer100g: 162,
+    proteinPer100g: 3.8,
+    carbsPer100g: 32.5,
+    fatsPer100g: 1.8,
+    fiberPer100g: 1.1,
+  },
+  {
+    id: 'rest-com-tron-han',
+    name: 'Cơm trộn Hàn Quốc (Bibimbap)',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'bibimbap com tron han quoc',
+    servingLabel: '1 thố (420g)',
+    servingGrams: 420,
+    caloriesPer100g: 138,
+    proteinPer100g: 6.5,
+    carbsPer100g: 19.2,
+    fatsPer100g: 3.8,
+    fiberPer100g: 1.4,
+  },
+  {
+    id: 'rest-com-chien-duong-chau',
+    name: 'Cơm chiên Dương Châu',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'com chien duong chau com rang nha hang',
+    servingLabel: '1 đĩa (350g)',
+    servingGrams: 350,
+    caloriesPer100g: 185,
+    proteinPer100g: 6.0,
+    carbsPer100g: 26.5,
+    fatsPer100g: 6.2,
+    fiberPer100g: 0.8,
+  },
+  {
+    id: 'rest-dimsum-ha-cao',
+    name: 'Há cảo / Dimsum hấp',
+    category: 'dish',
+    subCategory: 'restaurant',
+    keywords: 'ha cao xiu mai dimsum trung hoa',
+    servingLabel: '1 xửng 4 viên (120g)',
+    servingGrams: 120,
+    caloriesPer100g: 168,
+    proteinPer100g: 8.5,
+    carbsPer100g: 22.0,
+    fatsPer100g: 5.0,
+    fiberPer100g: 0.8,
+  },
+
+  // ================= SUPERMARKET PACKAGED FOODS (ĐỒ ĐÓNG GÓI SIÊU THỊ) =================
+  {
+    id: 'pack-chocopie',
+    name: 'Bánh Chocopie Orion',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'chocopie orion banh keo sieu thi',
+    servingLabel: '1 cái (33g)',
+    servingGrams: 33,
+    caloriesPer100g: 424,
+    proteinPer100g: 4.5,
+    carbsPer100g: 66.7,
+    fatsPer100g: 15.2,
+    fiberPer100g: 1.2,
+  },
+  {
+    id: 'pack-banh-oreo',
+    name: 'Bánh quy Oreo Vani',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'oreo banh quy socola sieu thi',
+    servingLabel: '1 gói 3 cái (28.5g)',
+    servingGrams: 28.5,
+    caloriesPer100g: 484,
+    proteinPer100g: 4.6,
+    carbsPer100g: 71.2,
+    fatsPer100g: 20.0,
+    fiberPer100g: 2.5,
+  },
+  {
+    id: 'pack-banh-gao',
+    name: 'Bánh gạo (One One / Richy / Ichi)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'banh gao one one richy ichi',
+    servingLabel: '1 gói 2 cái (15g)',
+    servingGrams: 15,
+    caloriesPer100g: 465,
+    proteinPer100g: 5.5,
+    carbsPer100g: 78.0,
+    fatsPer100g: 14.5,
+    fiberPer100g: 1.0,
+  },
+  {
+    id: 'pack-snack-khoai-tay',
+    name: "Snack khoai tây (Lay's / Oishi / Poca / Swing)",
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'snack lays oishi poca swing bim bim khoai tay',
+    servingLabel: '1 gói vừa (52g)',
+    servingGrams: 52,
+    caloriesPer100g: 536,
+    proteinPer100g: 6.0,
+    carbsPer100g: 52.0,
+    fatsPer100g: 33.5,
+    fiberPer100g: 3.5,
+  },
+  {
+    id: 'pack-mi-hao-hao',
+    name: 'Mì ăn liền (Hảo Hảo / Omachi / Kokomi)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'mi goi mi tom hao hao omachi kokomi acecook',
+    servingLabel: '1 gói (75g)',
+    servingGrams: 75,
+    caloriesPer100g: 466,
+    proteinPer100g: 9.2,
+    carbsPer100g: 64.5,
+    fatsPer100g: 18.8,
+    fiberPer100g: 2.5,
+  },
+  {
+    id: 'pack-pho-an-lien',
+    name: 'Phở / Hủ tiếu gói ăn liền (Vifon / Đệ Nhất)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'pho goi hu tieu goi vifon de nhat',
+    servingLabel: '1 gói (65g)',
+    servingGrams: 65,
+    caloriesPer100g: 365,
+    proteinPer100g: 6.5,
+    carbsPer100g: 74.0,
+    fatsPer100g: 4.5,
+    fiberPer100g: 1.2,
+  },
+  {
+    id: 'pack-sua-chua-vinamilk',
+    name: 'Sữa chua ăn có đường (Vinamilk / TH)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'sua chua co duong vinamilk th true yogurt',
+    servingLabel: '1 hộp (100g)',
+    servingGrams: 100,
+    caloriesPer100g: 98,
+    proteinPer100g: 3.3,
+    carbsPer100g: 15.0,
+    fatsPer100g: 2.8,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'pack-sua-chua-khong-duong',
+    name: 'Sữa chua ăn không đường / ít đường',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'sua chua khong duong it duong vinamilk th',
+    servingLabel: '1 hộp (100g)',
+    servingGrams: 100,
+    caloriesPer100g: 68,
+    proteinPer100g: 3.6,
+    carbsPer100g: 7.0,
+    fatsPer100g: 2.8,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'pack-sua-tuoi-khong-duong',
+    name: 'Sữa tươi không đường (Vinamilk / TH)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'sua tuoi khong duong vinamilk th true milk hop',
+    servingLabel: '1 hộp (180g)',
+    servingGrams: 180,
+    caloriesPer100g: 60,
+    proteinPer100g: 3.1,
+    carbsPer100g: 4.6,
+    fatsPer100g: 3.3,
+    fiberPer100g: 0,
+  },
+  {
+    id: 'pack-sua-tuoi-co-duong',
+    name: 'Sữa tươi có đường / Sữa Milo hộp',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'sua tuoi co duong milo ovaltine vinamilk hop',
+    servingLabel: '1 hộp (180g)',
+    servingGrams: 180,
+    caloriesPer100g: 75,
+    proteinPer100g: 3.0,
+    carbsPer100g: 9.2,
+    fatsPer100g: 3.0,
+    fiberPer100g: 0.3,
+  },
+  {
+    id: 'pack-xuc-xich-an-lien',
+    name: 'Xúc xích tiệt trùng ăn liền (CP / Vissan)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'xuc xich an lien cp vissan ponnie',
+    servingLabel: '1 cây (35g)',
+    servingGrams: 35,
+    caloriesPer100g: 235,
+    proteinPer100g: 11.5,
+    carbsPer100g: 9.5,
+    fatsPer100g: 16.5,
+    fiberPer100g: 0.3,
+  },
+  {
+    id: 'pack-thanh-protein',
+    name: 'Thanh Protein Bar / Energy Bar',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'protein bar energy bar thanh nang luong',
+    servingLabel: '1 thanh (50g)',
+    servingGrams: 50,
+    caloriesPer100g: 380,
+    proteinPer100g: 32.0,
+    carbsPer100g: 38.0,
+    fatsPer100g: 11.0,
+    fiberPer100g: 7.0,
+  },
+  {
+    id: 'pack-socola-den',
+    name: 'Socola đen 70% Cacao',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'socola den dark chocolate lindt marou keo',
+    servingLabel: '1 phần (25g)',
+    servingGrams: 25,
+    caloriesPer100g: 598,
+    proteinPer100g: 7.8,
+    carbsPer100g: 45.9,
+    fatsPer100g: 42.6,
+    fiberPer100g: 10.9,
+  },
+  {
+    id: 'pack-banh-bong-lan',
+    name: 'Bánh bông lan đóng gói (Solite / Custard)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'banh bong lan solite custard orion kinh do',
+    servingLabel: '1 cái (22g)',
+    servingGrams: 22,
+    caloriesPer100g: 410,
+    proteinPer100g: 6.5,
+    carbsPer100g: 54.0,
+    fatsPer100g: 18.5,
+    fiberPer100g: 0.8,
+  },
+  {
+    id: 'pack-rong-bien',
+    name: 'Rong biển ăn liền (Bibigo / Tao Kae Noi)',
+    category: 'dish',
+    subCategory: 'packaged',
+    keywords: 'rong bien an lien bibigo tao kae noi',
+    servingLabel: '1 gói nhỏ (5g)',
+    servingGrams: 5,
+    caloriesPer100g: 560,
+    proteinPer100g: 20.0,
+    carbsPer100g: 30.0,
+    fatsPer100g: 40.0,
+    fiberPer100g: 12.0,
   },
   {
     id: 'dish-canh-chua-ca',
@@ -1011,65 +1923,193 @@ export function deleteCustomFood(id: string): FoodItem[] {
   return existing;
 }
 
+export type FoodCategoryFilter =
+  | 'all'
+  | 'custom'
+  | 'dish'
+  | 'drink'
+  | 'snack'
+  | 'restaurant'
+  | 'packaged'
+  | 'ingredient';
+
 export function searchFoods(
   query: string,
-  categoryFilter: 'all' | 'dish' | 'ingredient' | 'custom' = 'all'
+  categoryFilter: FoodCategoryFilter = 'all'
 ): FoodItem[] {
   const custom = getCustomFoods();
   const all = categoryFilter === 'custom' ? custom : [...custom, ...BUILTIN_FOOD_DATABASE];
-  const filteredByCategory =
-    categoryFilter === 'all' || categoryFilter === 'custom'
-      ? all
-      : all.filter(item => item.category === categoryFilter);
+
+  const filteredByCategory = (() => {
+    switch (categoryFilter) {
+      case 'all':
+      case 'custom':
+        return all;
+      case 'dish':
+      case 'ingredient':
+        return all.filter(item => item.category === categoryFilter);
+      case 'drink':
+      case 'snack':
+      case 'restaurant':
+      case 'packaged':
+        return all.filter(item => item.subCategory === categoryFilter);
+      default:
+        return all;
+    }
+  })();
 
   const normQuery = normalizeVietnameseText(query);
   if (!normQuery) return filteredByCategory;
 
   const tokens = normQuery.split(/\s+/).filter(Boolean);
   return filteredByCategory.filter(item => {
-    const normName = normalizeVietnameseText(item.name);
-    return tokens.every(tok => normName.includes(tok));
+    const searchable = normalizeVietnameseText(`${item.name} ${item.keywords || ''}`);
+    return tokens.every(tok => searchable.includes(tok));
   });
 }
 
+function mapOpenFoodFactsProduct(p: any): FoodItem | null {
+  if (!p) return null;
+  const name = String(p.product_name_vi || p.product_name || '').trim();
+  const n = p.nutriments || {};
+
+  const servingQuantityRaw = parseFloat(p.serving_quantity);
+  const servingGrams = !isNaN(servingQuantityRaw) && servingQuantityRaw > 0 ? servingQuantityRaw : 100;
+
+  let kcal100 = Number(n['energy-kcal_100g']);
+  if ((!kcal100 || isNaN(kcal100)) && Number(n['energy-kj_100g']) > 0) {
+    kcal100 = Number(n['energy-kj_100g']) / 4.184;
+  }
+  if ((!kcal100 || isNaN(kcal100)) && Number(n['energy-kcal_serving']) > 0) {
+    kcal100 = (Number(n['energy-kcal_serving']) * 100) / servingGrams;
+  }
+  if (!name || !kcal100 || isNaN(kcal100)) return null;
+
+  const scaleFromServing = (servingVal: unknown) => {
+    const num = Number(servingVal);
+    return !isNaN(num) && num >= 0 ? (num * 100) / servingGrams : 0;
+  };
+
+  const p100 = Number(n.proteins_100g ?? scaleFromServing(n.proteins_serving)) || 0;
+  const c100 = Number(n.carbohydrates_100g ?? scaleFromServing(n.carbohydrates_serving)) || 0;
+  const f100 = Number(n.fat_100g ?? scaleFromServing(n.fat_serving)) || 0;
+  const fib100 = Number(n.fiber_100g ?? scaleFromServing(n.fiber_serving)) || 0;
+  const round1 = (x: number) => Math.round(Math.max(0, x) * 10) / 10;
+
+  const brand = p.brands ? String(p.brands).split(',')[0].trim() : '';
+  const code = String(p.code || Math.random().toString(36).slice(2, 8));
+
+  return {
+    id: `off-${code}`,
+    name: brand ? `${name} (${brand})` : name,
+    category: 'dish',
+    subCategory: 'packaged',
+    servingLabel: p.serving_size ? String(p.serving_size) : `${servingGrams}g`,
+    servingGrams,
+    caloriesPer100g: Math.round(kcal100),
+    proteinPer100g: round1(p100),
+    carbsPer100g: round1(c100),
+    fatsPer100g: round1(f100),
+    fiberPer100g: round1(fib100),
+  };
+}
+
 /**
- * Optional free online fallback via OpenFoodFacts for packaged/branded foods.
+ * Free online fallback via OpenFoodFacts for packaged/branded foods (prioritizes Vietnam products).
  */
 export async function searchOpenFoodFacts(query: string): Promise<FoodItem[]> {
   const q = query.trim();
   if (!q) return [];
-  try {
+
+  const fetchBatch = async (countryVietnam: boolean): Promise<FoodItem[]> => {
+    const countryParam = countryVietnam ? '&countries_tags_en=vietnam' : '';
     const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
       q
-    )}&search_simple=1&action=process&json=1&page_size=8`;
+    )}${countryParam}&search_simple=1&action=process&json=1&page_size=10&fields=code,product_name,product_name_vi,brands,serving_size,serving_quantity,nutriments`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) return [];
-    const json = await res.json();
-    const products = Array.isArray(json.products) ? json.products : [];
-    const results: FoodItem[] = [];
-    for (const p of products) {
-      const name = String(p.product_name_vi || p.product_name || '').trim();
-      const n = p.nutriments || {};
-      const kcal = Number(n['energy-kcal_100g'] ?? n['energy-kcal'] ?? 0);
-      if (!name || !kcal || isNaN(kcal)) continue;
-      results.push({
-        id: `off-${p.code || Math.random().toString(36).slice(2, 8)}`,
-        name: p.brands ? `${name} (${String(p.brands).split(',')[0].trim()})` : name,
-        category: 'dish',
-        servingLabel: p.serving_size ? String(p.serving_size) : '100g',
-        servingGrams: parseFloat(p.serving_quantity) || 100,
-        caloriesPer100g: Math.round(kcal),
-        proteinPer100g: Math.round((Number(n.proteins_100g) || 0) * 10) / 10,
-        carbsPer100g: Math.round((Number(n.carbohydrates_100g) || 0) * 10) / 10,
-        fatsPer100g: Math.round((Number(n.fat_100g) || 0) * 10) / 10,
-        fiberPer100g: Math.round((Number(n.fiber_100g) || 0) * 10) / 10,
-      });
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return [];
+      const json = await res.json();
+      const products = Array.isArray(json.products) ? json.products : [];
+      return products
+        .map(mapOpenFoodFactsProduct)
+        .filter((x: FoodItem | null): x is FoodItem => Boolean(x));
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timer);
     }
-    return results;
+  };
+
+  try {
+    const vnResults = await fetchBatch(true);
+    if (vnResults.length >= 6) return vnResults;
+    const globalResults = await fetchBatch(false);
+    const seen = new Set(vnResults.map(r => r.id));
+    const merged = [...vnResults];
+    for (const item of globalResults) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged.slice(0, 12);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Look up a packaged supermarket product directly by EAN/UPC barcode via OpenFoodFacts v2 API.
+ */
+export async function lookupOpenFoodFactsBarcode(barcode: string): Promise<{
+  product: FoodItem | null;
+  error?: string;
+}> {
+  const cleanCode = String(barcode || '').replace(/\D/g, '');
+  if (cleanCode.length < 8) {
+    return {
+      product: null,
+      error: 'Mã vạch không hợp lệ (cần tối thiểu 8 chữ số).',
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
+      cleanCode
+    )}.json?fields=code,product_name,product_name_vi,brands,serving_size,serving_quantity,nutriments`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      return {
+        product: null,
+        error: `Không tìm thấy mã vạch ${cleanCode} trên Open Food Facts.`,
+      };
+    }
+    const json = await res.json();
+    if (json?.status !== 1 || !json?.product) {
+      return {
+        product: null,
+        error: `Sản phẩm mã ${cleanCode} chưa có trên Open Food Facts. Bạn có thể dùng "Chụp ảnh" để AI đọc bảng dinh dưỡng trên bao bì!`,
+      };
+    }
+    const mapped = mapOpenFoodFactsProduct({ ...json.product, code: cleanCode });
+    if (!mapped) {
+      return {
+        product: null,
+        error: `Sản phẩm mã ${cleanCode} có trên hệ thống nhưng thiếu thông số Calo/Nutrition Facts.`,
+      };
+    }
+    return { product: mapped };
+  } catch {
+    return {
+      product: null,
+      error: 'Không thể kết nối Open Food Facts. Vui lòng kiểm tra mạng.',
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }

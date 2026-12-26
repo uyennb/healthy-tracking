@@ -28,6 +28,8 @@ export interface FoodItem {
   id: string;
   name: string;
   category: 'dish' | 'ingredient';
+  subCategory?: 'meal' | 'drink' | 'snack' | 'restaurant' | 'packaged';
+  keywords?: string;
   servingLabel: string; // e.g., "1 tô", "1 đĩa", "1 quả", "100g"
   servingGrams: number;
   // Nutrition values per 100g
