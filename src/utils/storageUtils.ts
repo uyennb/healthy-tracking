@@ -1,4 +1,4 @@
-import { DailyLog, UserGoals, UserProfile, Language } from '../types/health';
+import { DailyLog, MealEntry, UserGoals, UserProfile, Language } from '../types/health';
 import { generateSampleData } from './sampleData';
 import { sanitizeLog, isExactSampleLog, generateSecureToken } from './syncEngine';
 
@@ -189,6 +189,96 @@ export function upsertLog(newLog: Omit<DailyLog, 'id'> & { id?: string }): Daily
     updatedAll[existingIndex] = sanitized;
   } else {
     updatedAll = [sanitized, ...allLogs];
+  }
+
+  saveLogsWithTombstones(updatedAll);
+  return getStoredLogs();
+}
+
+/**
+ * Append a single meal/nutrition entry onto a date's DailyLog,
+ * accumulating nutrition totals while preserving WHOOP TDEE & workout metrics.
+ */
+export function appendNutritionEntryToDate(entry: {
+  date: string;
+  caloIn: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number;
+  note?: string;
+  meal?: MealEntry;
+}): DailyLog[] {
+  const allLogs = getAllStoredLogsWithTombstones();
+  const now = new Date().toISOString();
+  const devId = getDeviceId();
+  const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+
+  const existingIndex = allLogs.findIndex(l => l.date === entry.date);
+  const existing = existingIndex >= 0 ? allLogs[existingIndex] : null;
+  const shouldAccumulate =
+    Boolean(existing) &&
+    !existing!.deletedAt &&
+    existing!.timestampConfidence !== 'sample';
+
+  const mealRecord: MealEntry = entry.meal || {
+    id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: entry.note?.trim() || 'Bữa ăn nhập tay',
+    method: 'database',
+    calories: Math.round(Math.max(0, entry.caloIn)),
+    protein: round1(entry.protein),
+    carbs: round1(entry.carbs),
+    fats: round1(entry.fats),
+    fiber: round1(entry.fiber),
+    createdAt: now,
+  };
+
+  const nextLog: DailyLog = shouldAccumulate
+    ? {
+        ...existing!,
+        caloIn: Math.round(existing!.caloIn + Math.max(0, entry.caloIn)),
+        protein: round1(existing!.protein + Math.max(0, entry.protein)),
+        carbs: round1(existing!.carbs + Math.max(0, entry.carbs)),
+        fats: round1(existing!.fats + Math.max(0, entry.fats)),
+        fiber: round1(existing!.fiber + Math.max(0, entry.fiber)),
+        note:
+          entry.note?.trim() && existing!.note && !existing!.note.includes(entry.note.trim())
+            ? `${existing!.note} • ${entry.note.trim()}`
+            : existing!.note || entry.note?.trim() || '',
+        meals: [...(existing!.meals || []), mealRecord],
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      }
+    : {
+        id: existing?.id || `log-${entry.date}-${Date.now().toString(36)}`,
+        date: entry.date,
+        caloIn: Math.round(Math.max(0, entry.caloIn)),
+        protein: round1(entry.protein),
+        carbs: round1(entry.carbs),
+        fats: round1(entry.fats),
+        fiber: round1(entry.fiber),
+        workoutDuration: 0,
+        workoutCalo: 0,
+        caloOut: 0,
+        note: entry.note?.trim() || '',
+        meals: [mealRecord],
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      };
+
+  const sanitized = sanitizeLog(nextLog);
+  if (!sanitized) return getStoredLogs();
+
+  const updatedAll = [...allLogs];
+  if (existingIndex >= 0) {
+    updatedAll[existingIndex] = sanitized;
+  } else {
+    updatedAll.unshift(sanitized);
   }
 
   saveLogsWithTombstones(updatedAll);

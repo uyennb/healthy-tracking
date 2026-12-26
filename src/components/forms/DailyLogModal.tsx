@@ -21,10 +21,22 @@ import { formatWorkoutDurationHMS, toTotalSeconds, breakSeconds } from '../../ut
 import { MealEntryPanel } from './MealEntryPanel';
 import { fetchWhoopDays } from '../../services/whoopService';
 
+export interface SingleMealSubmission {
+  date: string;
+  caloIn: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number;
+  note?: string;
+  meal?: MealEntry;
+}
+
 interface DailyLogModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (log: Omit<DailyLog, 'id'> & { id?: string }) => void;
+  onAddSingleMeal?: (entry: SingleMealSubmission) => void;
   initialLog?: DailyLog | null;
   language?: Language;
   whoopConnected?: boolean;
@@ -51,10 +63,8 @@ function normalizeNumericInput(raw: string, isDecimal = false): string {
   let val = raw.trim();
 
   if (isDecimal) {
-    // Allow digits, dot, and comma
     val = val.replace(/[^0-9.,]/g, '');
 
-    // Allow at most one decimal separator (. or ,)
     const sepIndex = val.search(/[.,]/);
     if (sepIndex !== -1) {
       const firstSep = val[sepIndex];
@@ -65,7 +75,6 @@ function normalizeNumericInput(raw: string, isDecimal = false): string {
 
     if (val === '') return '';
 
-    // Handle leading zeros while preserving "0", "0.", "0,", "0.x", "0,x"
     if (val.length > 1 && val.startsWith('0') && val[1] !== '.' && val[1] !== ',') {
       val = val.replace(/^0+/, '');
       if (val === '' || val.startsWith('.') || val.startsWith(',')) {
@@ -95,43 +104,46 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onAddSingleMeal,
   initialLog,
   language = 'vi',
   whoopConnected = false,
   onOpenWhoopSync,
 }) => {
   const t = getTranslation(language);
+  const isEditMode = Boolean(initialLog);
 
   const hoursInputRef = useRef<HTMLInputElement>(null);
   const minutesInputRef = useRef<HTMLInputElement>(null);
   const secondsInputRef = useRef<HTMLInputElement>(null);
 
-  const defaultNewEntryDraft: FormDraft = {
+  const emptySingleEntryDraft: FormDraft = {
     date: format(new Date(), 'yyyy-MM-dd'),
-    caloIn: '1300',
-    protein: '95',
-    carbs: '140',
-    fats: '60',
-    fiber: '20',
-    workoutCalo: '200',
-    caloOut: '1400',
+    caloIn: '0',
+    protein: '0',
+    carbs: '0',
+    fats: '0',
+    fiber: '0',
+    workoutCalo: '0',
+    caloOut: '0',
     note: '',
     hours: '00',
-    minutes: '45',
+    minutes: '00',
     seconds: '00',
   };
 
-  const [draft, setDraft] = useState<FormDraft>(defaultNewEntryDraft);
+  const [draft, setDraft] = useState<FormDraft>(emptySingleEntryDraft);
   const [meals, setMeals] = useState<MealEntry[]>([]);
   const [activeMealBuilder, setActiveMealBuilder] = useState<MealInputMethod | null>(null);
   const [showMealDetails, setShowMealDetails] = useState<boolean>(false);
-  const [nutritionManuallyEdited, setNutritionManuallyEdited] = useState<boolean>(false);
+  const [showAdvancedEnergyWorkout, setShowAdvancedEnergyWorkout] = useState<boolean>(false);
   const [isFetchingWhoop, setIsFetchingWhoop] = useState<boolean>(false);
   const [whoopMsg, setWhoopMsg] = useState<string>('');
 
   useEffect(() => {
     setActiveMealBuilder(null);
     setShowMealDetails(false);
+    setShowAdvancedEnergyWorkout(false);
     setWhoopMsg('');
 
     if (initialLog) {
@@ -152,14 +164,12 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         seconds: String(b.seconds).padStart(2, '0'),
       });
       setMeals(Array.isArray(initialLog.meals) ? initialLog.meals : []);
-      setNutritionManuallyEdited(true);
     } else {
       setDraft({
-        ...defaultNewEntryDraft,
+        ...emptySingleEntryDraft,
         date: format(new Date(), 'yyyy-MM-dd'),
       });
       setMeals([]);
-      setNutritionManuallyEdited(false);
     }
   }, [initialLog, isOpen]);
 
@@ -169,39 +179,23 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     isDecimal = false
   ) => {
     const clean = normalizeNumericInput(rawVal, isDecimal);
-    if (field === 'caloIn' || field === 'protein' || field === 'carbs' || field === 'fats' || field === 'fiber') {
-      setNutritionManuallyEdited(true);
-    }
     setDraft(prev => ({ ...prev, [field]: clean }));
   };
 
   const handleAddMeal = (meal: MealEntry) => {
     const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
-    const isReplacingUntouchedDefaults = !initialLog && meals.length === 0 && !nutritionManuallyEdited;
 
-    setDraft(prev => {
-      if (isReplacingUntouchedDefaults) {
-        return {
-          ...prev,
-          caloIn: String(Math.round(meal.calories)),
-          protein: String(round1(meal.protein)),
-          carbs: String(round1(meal.carbs)),
-          fats: String(round1(meal.fats)),
-          fiber: String(round1(meal.fiber)),
-        };
-      }
-      return {
-        ...prev,
-        caloIn: String(Math.round(parseNumericValue(prev.caloIn) + meal.calories)),
-        protein: String(round1(parseNumericValue(prev.protein) + meal.protein)),
-        carbs: String(round1(parseNumericValue(prev.carbs) + meal.carbs)),
-        fats: String(round1(parseNumericValue(prev.fats) + meal.fats)),
-        fiber: String(round1(parseNumericValue(prev.fiber) + meal.fiber)),
-      };
-    });
+    setDraft(prev => ({
+      ...prev,
+      caloIn: String(Math.round(parseNumericValue(prev.caloIn) + meal.calories)),
+      protein: String(round1(parseNumericValue(prev.protein) + meal.protein)),
+      carbs: String(round1(parseNumericValue(prev.carbs) + meal.carbs)),
+      fats: String(round1(parseNumericValue(prev.fats) + meal.fats)),
+      fiber: String(round1(parseNumericValue(prev.fiber) + meal.fiber)),
+      note: prev.note ? `${prev.note}, ${meal.name}` : meal.name,
+    }));
 
     setMeals(prev => [...prev, meal]);
-    setNutritionManuallyEdited(true);
     setActiveMealBuilder(null);
   };
 
@@ -226,7 +220,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       if (onOpenWhoopSync) {
         onOpenWhoopSync();
       } else {
-        setWhoopMsg('Chưa liên kết WHOOP. Hãy vào Hồ sơ → WHOOP Sync để kết nối.');
+        setWhoopMsg('Chưa liên kết WHOOP. Hãy vào Hồ sơ → WHOOP Integration để kết nối.');
       }
       return;
     }
@@ -305,14 +299,10 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     if (e.key === 'Backspace') {
       if (field === 'minutes' && (!draft.minutes || draft.minutes === '')) {
         e.preventDefault();
-        if (hoursInputRef.current) {
-          hoursInputRef.current.focus();
-        }
+        if (hoursInputRef.current) hoursInputRef.current.focus();
       } else if (field === 'seconds' && (!draft.seconds || draft.seconds === '')) {
         e.preventDefault();
-        if (minutesInputRef.current) {
-          minutesInputRef.current.focus();
-        }
+        if (minutesInputRef.current) minutesInputRef.current.focus();
       }
     }
   };
@@ -332,9 +322,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           minutes: String(m).padStart(2, '0'),
           seconds: String(s).padStart(2, '0'),
         }));
-        if (secondsInputRef.current) {
-          secondsInputRef.current.focus();
-        }
+        if (secondsInputRef.current) secondsInputRef.current.focus();
       } else if (parts.length === 2) {
         const m = Math.min(59, parseInt(parts[0], 10) || 0);
         const s = Math.min(59, parseInt(parts[1], 10) || 0);
@@ -344,9 +332,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           minutes: String(m).padStart(2, '0'),
           seconds: String(s).padStart(2, '0'),
         }));
-        if (secondsInputRef.current) {
-          secondsInputRef.current.focus();
-        }
+        if (secondsInputRef.current) secondsInputRef.current.focus();
       }
     }
   };
@@ -361,17 +347,66 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const caloIn = parseNumericValue(draft.caloIn);
+    const protein = parseNumericValue(draft.protein);
+    const carbs = parseNumericValue(draft.carbs);
+    const fats = parseNumericValue(draft.fats);
+    const fiber = parseNumericValue(draft.fiber);
+    const note = draft.note.trim();
+
+    if (!isEditMode && onAddSingleMeal) {
+      let singleMeal: MealEntry | undefined;
+      if (meals.length === 1) {
+        singleMeal = {
+          ...meals[0],
+          calories: Math.round(caloIn),
+          protein,
+          carbs,
+          fats,
+          fiber,
+          name: note || meals[0].name,
+        };
+      } else if (meals.length > 1) {
+        singleMeal = {
+          id: `meal-${Date.now().toString(36)}`,
+          name: note || meals.map(m => m.name).join(' + '),
+          method: meals[0].method,
+          amountLabel: `${meals.length} món`,
+          calories: Math.round(caloIn),
+          protein,
+          carbs,
+          fats,
+          fiber,
+          ingredients: meals.flatMap(m => m.ingredients || []),
+          createdAt: new Date().toISOString(),
+        };
+      }
+
+      onAddSingleMeal({
+        date: draft.date,
+        caloIn,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        note,
+        meal: singleMeal,
+      });
+      onClose();
+      return;
+    }
+
     const finalData = {
       date: draft.date,
-      caloIn: parseNumericValue(draft.caloIn),
-      protein: parseNumericValue(draft.protein),
-      carbs: parseNumericValue(draft.carbs),
-      fats: parseNumericValue(draft.fats),
-      fiber: parseNumericValue(draft.fiber),
+      caloIn,
+      protein,
+      carbs,
+      fats,
+      fiber,
       workoutDuration: currentDurationSec,
       workoutCalo: parseNumericValue(draft.workoutCalo),
       caloOut: parseNumericValue(draft.caloOut),
-      note: draft.note.trim(),
+      note,
       meals: meals.length > 0 ? meals : undefined,
     };
 
@@ -386,11 +421,24 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
-              <Zap className="w-4 h-4" />
+              <Utensils className="w-4 h-4" />
             </div>
-            <h3 className="font-extrabold text-slate-800 text-base">
-              {initialLog ? t.editLogTitle : t.addLogTitle}
-            </h3>
+            <div>
+              <h3 className="font-extrabold text-slate-800 text-base leading-tight">
+                {isEditMode
+                  ? t.editLogTitle
+                  : language === 'vi'
+                  ? 'Nhập Dinh Dưỡng Bữa Ăn'
+                  : 'Add Meal Nutrition'}
+              </h3>
+              {!isEditMode && (
+                <p className="text-[11px] text-slate-400 font-medium">
+                  {language === 'vi'
+                    ? 'Tự động cộng dồn vào ngày · Cân bằng Calo tính ở Trang chủ'
+                    : 'Auto-adds to daily total · Balance calculated on Overview'}
+                </p>
+              )}
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -421,7 +469,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
                 <Utensils className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Tính dinh dưỡng bữa ăn</span>
+                <span>Tính nhanh dinh dưỡng bữa ăn</span>
               </span>
               {meals.length > 0 && (
                 <button
@@ -429,7 +477,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   onClick={() => setShowMealDetails(!showMealDetails)}
                   className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1 transition"
                 >
-                  <span>Chi tiết bữa ăn ({meals.length})</span>
+                  <span>Chi tiết ({meals.length})</span>
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMealDetails ? 'rotate-180' : ''}`} />
                 </button>
               )}
@@ -487,7 +535,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             {showMealDetails && meals.length > 0 && (
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 animate-fadeIn">
                 <p className="text-[11px] font-extrabold text-slate-600">
-                  Danh sách bữa ăn đã cộng vào thông số ngày:
+                  {isEditMode ? 'Danh sách bữa ăn trong ngày:' : 'Các món đã tính trong lần nhập này:'}
                 </p>
                 <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                   {meals.map(m => (
@@ -518,79 +566,37 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             )}
           </div>
 
-          {/* Section: Calorie Balance */}
-          <div className="bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-indigo-600" /> {t.energySection}
-              </h3>
-              <button
-                type="button"
-                disabled={isFetchingWhoop}
-                onClick={handleFetchWhoopForDate}
-                className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 flex items-center gap-1 shadow-xs disabled:opacity-50"
-                title="Tự lấy TDEE & Tập luyện từ WHOOP cho ngày đang chọn"
-              >
-                {isFetchingWhoop ? (
-                  <RefreshCw className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Watch className="w-3 h-3" />
-                )}
-                <span>{whoopConnected ? 'Lấy từ WHOOP' : 'Kết nối WHOOP'}</span>
-              </button>
-            </div>
-            {whoopMsg && (
-              <p className="text-[11px] font-semibold text-slate-600 bg-white/90 px-2.5 py-1.5 rounded-lg border border-indigo-100">
-                {whoopMsg}
-              </p>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-indigo-900 mb-1">
-                  {t.caloInLabel}
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={draft.caloIn}
-                    onFocus={e => e.target.select()}
-                    onChange={e => handleFieldChange('caloIn', e.target.value, false)}
-                    placeholder="0"
-                    className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-sm font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                  <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-rose-900 mb-1">
-                  {t.caloOutLabel}
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={draft.caloOut}
-                    onFocus={e => e.target.select()}
-                    onChange={e => handleFieldChange('caloOut', e.target.value, false)}
-                    placeholder="0"
-                    className="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-sm font-bold text-rose-700 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-                  />
-                  <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section: Nutrients */}
+          {/* Section: Nutrition Only (Calo In + 4 Macros) */}
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
             <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-              <Utensils className="w-3.5 h-3.5 text-emerald-600" /> {t.macroSection}
+              <Zap className="w-3.5 h-3.5 text-indigo-600" />
+              <span>
+                {isEditMode
+                  ? t.macroSection
+                  : language === 'vi'
+                  ? 'Thông Số Dinh Dưỡng Lần Này'
+                  : 'Meal Nutrition'}
+              </span>
             </h3>
+
+            <div>
+              <label className="block text-[11px] font-bold text-indigo-900 mb-1">
+                {t.caloInLabel}
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={draft.caloIn}
+                  onFocus={e => e.target.select()}
+                  onChange={e => handleFieldChange('caloIn', e.target.value, false)}
+                  placeholder="0"
+                  className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-sm font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+                <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
@@ -667,118 +673,168 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             </div>
           </div>
 
-          {/* Section: Workout - HH:MM:SS format */}
-          <div className="bg-purple-50/50 p-3.5 rounded-2xl border border-purple-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-purple-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Dumbbell className="w-3.5 h-3.5 text-purple-600" /> {t.workoutSection}
-              </h3>
-              <span className="text-xs font-black text-purple-800 bg-purple-100/90 px-2.5 py-0.5 rounded-lg border border-purple-200 font-mono shadow-sm">
-                ⏱️ {formatWorkoutDurationHMS(currentDurationSec)}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-bold text-slate-600">
-                {t.workoutDurationLabel} (Giờ : Phút : Giây)
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <div className="relative">
-                    <input
-                      ref={hoursInputRef}
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={2}
-                      value={draft.hours}
-                      onFocus={e => e.target.select()}
-                      onChange={e => handleHoursChange(e.target.value)}
-                      onKeyDown={e => handleTimeKeyDown(e, 'hours')}
-                      onPaste={handleTimePaste}
-                      placeholder="00"
-                      className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                    />
-                    <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Giờ (h)</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="relative">
-                    <input
-                      ref={minutesInputRef}
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={2}
-                      value={draft.minutes}
-                      onFocus={e => e.target.select()}
-                      onChange={e => handleMinutesChange(e.target.value)}
-                      onKeyDown={e => handleTimeKeyDown(e, 'minutes')}
-                      onPaste={handleTimePaste}
-                      placeholder="00"
-                      className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                    />
-                    <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Phút (m)</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="relative">
-                    <input
-                      ref={secondsInputRef}
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={2}
-                      value={draft.seconds}
-                      onFocus={e => e.target.select()}
-                      onChange={e => handleSecondsChange(e.target.value)}
-                      onKeyDown={e => handleTimeKeyDown(e, 'seconds')}
-                      onPaste={handleTimePaste}
-                      placeholder="00"
-                      className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                    />
-                    <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Giây (s)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                {t.workoutCaloLabel} (kcal)
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={draft.workoutCalo}
-                  onFocus={e => e.target.select()}
-                  onChange={e => handleFieldChange('workoutCalo', e.target.value, false)}
-                  placeholder="0"
-                  className="w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-sm font-bold text-purple-600 focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                />
-                <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
-              </div>
-            </div>
-          </div>
-
           {/* Note */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">{t.noteLabel}</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {isEditMode ? t.noteLabel : 'Tên bữa / Ghi chú (Tùy chọn)'}
+            </label>
             <input
               type="text"
               value={draft.note}
               onChange={e => setDraft(prev => ({ ...prev, note: e.target.value }))}
-              placeholder="VD: Chạy bộ sáng 5km, tập ngực 45p..."
+              placeholder={isEditMode ? 'Ghi chú ngày...' : 'VD: Bữa sáng, Phở bò, Cơm trưa...'}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>
 
+          {/* Optional Edit-Only Collapsible Section for TDEE & Workout (hidden during "+" new entry) */}
+          {isEditMode && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedEnergyWorkout(!showAdvancedEnergyWorkout)}
+                className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-between transition"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Dumbbell className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Thông số TDEE & Tập luyện của ngày (WHOOP / Sửa tay)</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${showAdvancedEnergyWorkout ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showAdvancedEnergyWorkout && (
+                <div className="mt-3 space-y-3 animate-fadeIn">
+                  <div className="bg-rose-50/50 p-3.5 rounded-2xl border border-rose-100 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-rose-900">
+                        {t.caloOutLabel}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isFetchingWhoop}
+                        onClick={handleFetchWhoopForDate}
+                        className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 flex items-center gap-1 shadow-xs disabled:opacity-50"
+                      >
+                        {isFetchingWhoop ? (
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Watch className="w-3 h-3" />
+                        )}
+                        <span>{whoopConnected ? 'Lấy từ WHOOP' : 'Kết nối WHOOP'}</span>
+                      </button>
+                    </div>
+                    {whoopMsg && (
+                      <p className="text-[11px] font-semibold text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100">
+                        {whoopMsg}
+                      </p>
+                    )}
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={draft.caloOut}
+                        onFocus={e => e.target.select()}
+                        onChange={e => handleFieldChange('caloOut', e.target.value, false)}
+                        placeholder="0"
+                        className="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-sm font-bold text-rose-700"
+                      />
+                      <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-purple-50/50 p-3.5 rounded-2xl border border-purple-100 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold text-purple-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Dumbbell className="w-3.5 h-3.5 text-purple-600" /> {t.workoutSection}
+                      </h3>
+                      <span className="text-xs font-black text-purple-800 bg-purple-100/90 px-2.5 py-0.5 rounded-lg border border-purple-200 font-mono shadow-sm">
+                        ⏱️ {formatWorkoutDurationHMS(currentDurationSec)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <input
+                          ref={hoursInputRef}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={2}
+                          value={draft.hours}
+                          onFocus={e => e.target.select()}
+                          onChange={e => handleHoursChange(e.target.value)}
+                          onKeyDown={e => handleTimeKeyDown(e, 'hours')}
+                          onPaste={handleTimePaste}
+                          placeholder="00"
+                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                        />
+                        <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Giờ (h)</span>
+                      </div>
+                      <div>
+                        <input
+                          ref={minutesInputRef}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={2}
+                          value={draft.minutes}
+                          onFocus={e => e.target.select()}
+                          onChange={e => handleMinutesChange(e.target.value)}
+                          onKeyDown={e => handleTimeKeyDown(e, 'minutes')}
+                          onPaste={handleTimePaste}
+                          placeholder="00"
+                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                        />
+                        <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Phút (m)</span>
+                      </div>
+                      <div>
+                        <input
+                          ref={secondsInputRef}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={2}
+                          value={draft.seconds}
+                          onFocus={e => e.target.select()}
+                          onChange={e => handleSecondsChange(e.target.value)}
+                          onKeyDown={e => handleTimeKeyDown(e, 'seconds')}
+                          onPaste={handleTimePaste}
+                          placeholder="00"
+                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                        />
+                        <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">Giây (s)</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        {t.workoutCaloLabel} (kcal)
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={draft.workoutCalo}
+                          onFocus={e => e.target.select()}
+                          onChange={e => handleFieldChange('workoutCalo', e.target.value, false)}
+                          placeholder="0"
+                          className="w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-sm font-bold text-purple-600"
+                        />
+                        <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Buttons */}
-          <div className="pt-3 flex gap-2">
+          <div className="pt-2 flex gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -791,7 +847,13 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               className="flex-1 py-3 text-xs font-extrabold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 rounded-xl shadow-md shadow-emerald-500/20 transition flex items-center justify-center gap-1.5"
             >
               <Save className="w-4 h-4" />
-              <span>{initialLog ? t.updateLog : t.saveLog}</span>
+              <span>
+                {isEditMode
+                  ? t.updateLog
+                  : language === 'vi'
+                  ? 'Lưu & Cộng Vào Ngày'
+                  : 'Save Meal'}
+              </span>
             </button>
           </div>
         </form>
@@ -799,4 +861,3 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     </div>
   );
 };
-

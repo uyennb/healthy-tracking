@@ -7,7 +7,7 @@ import { NutritionChart } from './components/charts/NutritionChart';
 import { EnergyBalanceChart } from './components/charts/EnergyBalanceChart';
 import { WorkoutChart } from './components/charts/WorkoutChart';
 import { LogDataTable } from './components/table/LogDataTable';
-import { DailyLogModal } from './components/forms/DailyLogModal';
+import { DailyLogModal, SingleMealSubmission } from './components/forms/DailyLogModal';
 import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
@@ -19,6 +19,7 @@ import {
   getAllStoredLogsWithTombstones,
   saveLogsWithTombstones,
   upsertLog,
+  appendNutritionEntryToDate,
   deleteLog,
   resetToSampleData,
   clearAllLogs,
@@ -197,26 +198,40 @@ export function App() {
 
     if (isGoogleDriveConnected()) {
       runGoogleDriveStartupSync(false);
-      return;
+    } else {
+      const currentSyncCode = getStoredSyncCode();
+      if (currentSyncCode) {
+        setSyncStatus('syncing');
+        reconcileWithCloud(currentSyncCode, getAllStoredLogsWithTombstones(), storedProfile).then(result => {
+          setLogs(result.logs);
+          setProfile(result.profile);
+          setSyncStatus(result.status);
+          if (result.status === 'synced') {
+            const nowIso = new Date().toISOString();
+            setLastSyncTime(nowIso);
+            saveLastSyncTime(nowIso);
+          }
+        }).catch(() => {
+          setSyncStatus('error');
+        });
+      } else {
+        setSyncStatus('pending');
+      }
     }
 
-    const currentSyncCode = getStoredSyncCode();
-    if (currentSyncCode) {
-      setSyncStatus('syncing');
-      reconcileWithCloud(currentSyncCode, getAllStoredLogsWithTombstones(), storedProfile).then(result => {
-        setLogs(result.logs);
-        setProfile(result.profile);
-        setSyncStatus(result.status);
-        if (result.status === 'synced') {
-          const nowIso = new Date().toISOString();
-          setLastSyncTime(nowIso);
-          saveLastSyncTime(nowIso);
+    // Auto-sync WHOOP in background on startup if connected
+    if (isWhoopConnected()) {
+      fetchWhoopDays(14).then(res => {
+        if (res.success && res.days) {
+          const applied = applyWhoopMetricsToLogs(res.days);
+          if (applied.updatedCount > 0) {
+            setLogs(applied.activeLogs);
+            if (isGoogleDriveConnected()) {
+              pushToGoogleDrive(getAllStoredLogsWithTombstones(), getStoredProfile());
+            }
+          }
         }
-      }).catch(() => {
-        setSyncStatus('error');
-      });
-    } else {
-      setSyncStatus('pending');
+      }).catch(() => {});
     }
   }, []);
 
@@ -411,16 +426,47 @@ export function App() {
     }
   };
 
-  // Handle Save (Add/Edit) Log: immediate local save with updatedAt, then cloud merge & sync
+  // Handle Save (Add/Edit) Day Log: full day edit from Data Table
   const handleSaveLog = (logData: Omit<DailyLog, 'id'> & { id?: string }) => {
     const updated = upsertLog(logData);
     setLogs(updated);
     setEditingLog(null);
 
     const dateFormatted = logData.date ? logData.date.split('-').reverse().join('/') : '';
-    showToast(language === 'vi' ? `✅ Đã lưu nhật ký ngày ${dateFormatted} thành công!` : `✅ Saved daily log for ${dateFormatted}!`);
+    showToast(language === 'vi' ? `✅ Đã cập nhật nhật ký ngày ${dateFormatted}!` : `✅ Updated daily log for ${dateFormatted}!`);
 
     pushActiveCloudSync();
+  };
+
+  // Handle Single Meal Nutrition Entry from (+) button: accumulates into the day & lets Overview auto-calculate balance
+  const handleAddSingleMeal = (entry: SingleMealSubmission) => {
+    const updated = appendNutritionEntryToDate(entry);
+    setLogs(updated);
+    setEditingLog(null);
+
+    const dateFormatted = entry.date ? entry.date.split('-').reverse().join('/') : '';
+    showToast(
+      language === 'vi'
+        ? `✅ Đã cộng +${Math.round(entry.caloIn)} kcal vào ngày ${dateFormatted}!`
+        : `✅ Added +${Math.round(entry.caloIn)} kcal to ${dateFormatted}!`
+    );
+
+    if (whoopConnected) {
+      fetchWhoopDays(14)
+        .then(res => {
+          if (res.success && res.days) {
+            const applied = applyWhoopMetricsToLogs(res.days);
+            if (applied.updatedCount > 0) {
+              setLogs(applied.activeLogs);
+            }
+          }
+        })
+        .finally(() => {
+          pushActiveCloudSync();
+        });
+    } else {
+      pushActiveCloudSync();
+    }
   };
 
   // Handle Delete Log: immediate local tombstone with deletedAt, then cloud sync
@@ -763,6 +809,7 @@ export function App() {
         isOpen={isAddModalOpen}
         onClose={handleCloseModal}
         onSave={handleSaveLog}
+        onAddSingleMeal={handleAddSingleMeal}
         initialLog={editingLog}
         language={language}
         whoopConnected={whoopConnected}
