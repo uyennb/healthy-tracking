@@ -13,12 +13,15 @@ import {
   Trash2,
   Watch,
   RefreshCw,
+  BookmarkPlus,
 } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealInputMethod } from '../../types/health';
 import { format } from 'date-fns';
 import { getTranslation } from '../../utils/i18n';
 import { formatWorkoutDurationHMS, toTotalSeconds, breakSeconds } from '../../utils/dateUtils';
 import { MealEntryPanel } from './MealEntryPanel';
+import { SaveToLibraryButton } from './SaveToLibraryButton';
+import { saveMealAsCustomFood } from '../../data/foodDatabase';
 import { fetchWhoopDays } from '../../services/whoopService';
 
 export interface SingleMealSubmission {
@@ -139,12 +142,16 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   const [showAdvancedEnergyWorkout, setShowAdvancedEnergyWorkout] = useState<boolean>(false);
   const [isFetchingWhoop, setIsFetchingWhoop] = useState<boolean>(false);
   const [whoopMsg, setWhoopMsg] = useState<string>('');
+  const [saveToLibrary, setSaveToLibrary] = useState<boolean>(false);
+  const [saveServingGrams, setSaveServingGrams] = useState<string>('100');
 
   useEffect(() => {
     setActiveMealBuilder(null);
     setShowMealDetails(false);
     setShowAdvancedEnergyWorkout(false);
     setWhoopMsg('');
+    setSaveToLibrary(false);
+    setSaveServingGrams('100');
 
     if (initialLog) {
       const dur = initialLog.workoutDuration || 0;
@@ -382,6 +389,25 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         };
       }
 
+      if (saveToLibrary && caloIn > 0) {
+        const grams = Math.max(1, parseNumericValue(saveServingGrams) || 100);
+        const mealForSave = singleMeal || {
+          name: note || 'Món ăn của tôi',
+          calories: Math.round(caloIn),
+          protein,
+          carbs,
+          fats,
+          fiber,
+          amountLabel: `${grams}g`,
+        };
+        saveMealAsCustomFood(
+          mealForSave,
+          note || mealForSave.name,
+          grams,
+          `1 suất (~${grams}g)`
+        );
+      }
+
       onAddSingleMeal({
         date: draft.date,
         caloIn,
@@ -541,15 +567,16 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   {meals.map(m => (
                     <div
                       key={m.id}
-                      className="bg-white border border-slate-200/80 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+                      className="bg-white border border-slate-200/80 rounded-xl px-2.5 py-2 flex items-start justify-between gap-2 text-[11px]"
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <p className="font-bold text-slate-800 truncate">
                           {m.name} {m.amountLabel ? <span className="font-normal text-slate-400">({m.amountLabel})</span> : null}
                         </p>
                         <p className="text-[10px] text-slate-500">
                           {m.calories} kcal · P {m.protein}g · C {m.carbs}g · F {m.fats}g · Xơ {m.fiber}g
                         </p>
+                        <SaveToLibraryButton meal={m} />
                       </div>
                       <button
                         type="button"
@@ -686,6 +713,36 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>
+
+          {!isEditMode && (
+            <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={saveToLibrary}
+                  onChange={e => setSaveToLibrary(e.target.checked)}
+                  className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Lưu thành món mới vào kho</span>
+              </label>
+              {saveToLibrary && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-emerald-700">1 suất ≈</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={saveServingGrams}
+                    onFocus={e => e.target.select()}
+                    onChange={e => setSaveServingGrams(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                    placeholder="100"
+                    className="w-14 bg-white border border-emerald-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 text-center"
+                  />
+                  <span className="text-[11px] font-medium text-emerald-700">g</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Optional Edit-Only Collapsible Section for TDEE & Workout (hidden during "+" new entry) */}
           {isEditMode && (

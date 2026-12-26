@@ -19,6 +19,8 @@ import {
   searchFoods,
   searchOpenFoodFacts,
   saveCustomFood,
+  saveMealAsCustomFood,
+  deleteCustomFood,
 } from '../../data/foodDatabase';
 import {
   analyzeFoodPhoto,
@@ -58,6 +60,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [aiDishName, setAiDishName] = useState<string>('');
   const [aiItems, setAiItems] = useState<MealIngredient[]>([]);
   const [aiNotes, setAiNotes] = useState<string>('');
+  const [saveAiDishToLibrary, setSaveAiDishToLibrary] = useState<boolean>(false);
 
   const handlePhotoFileSelected = async (file?: File | null) => {
     if (!file) return;
@@ -134,7 +137,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const handleConfirmAiMeal = () => {
     if (aiItems.length === 0) return;
     const totalGrams = aiItems.reduce((s, i) => s + i.grams, 0);
-    onAddMeal({
+    const mealObj: MealEntry = {
       id: `meal-${Date.now().toString(36)}`,
       name: aiDishName.trim() || 'Món ăn từ ảnh',
       method: 'photo',
@@ -146,7 +149,14 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       fiber: aiTotals.fiber,
       ingredients: aiItems,
       createdAt: new Date().toISOString(),
-    });
+    };
+
+    if (saveAiDishToLibrary) {
+      saveMealAsCustomFood(mealObj, mealObj.name, totalGrams > 0 ? totalGrams : 100);
+      setCustomFoodVersion(v => v + 1);
+    }
+
+    onAddMeal(mealObj);
     // Reset photo panel
     setPhotoPreview('');
     setPhotoBase64('');
@@ -154,11 +164,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setAiDishName('');
     setAiItems([]);
     setAiNotes('');
+    setSaveAiDishToLibrary(false);
   };
 
   // ================= MODE 2: SEARCH BUILT-IN / ONLINE FOODS =================
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchFilter, setSearchFilter] = useState<'all' | 'dish' | 'ingredient'>('all');
+  const [searchFilter, setSearchFilter] = useState<'all' | 'dish' | 'ingredient' | 'custom'>('all');
   const [onlineFoods, setOnlineFoods] = useState<FoodItem[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
@@ -594,6 +605,17 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 </span>
               </div>
 
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveAiDishToLibrary}
+                  onChange={e => setSaveAiDishToLibrary(e.target.checked)}
+                  className="rounded border-slate-300 text-emerald-600"
+                />
+                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Lưu thành món ăn vào kho để lần sau tìm nhanh</span>
+              </label>
+
               <button
                 type="button"
                 onClick={handleConfirmAiMeal}
@@ -635,9 +657,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap">
               {[
                 { id: 'all', label: 'Tất cả' },
+                { id: 'custom', label: 'Của tôi' },
                 { id: 'dish', label: 'Món ăn' },
                 { id: 'ingredient', label: 'Nguyên liệu' },
               ].map(tab => (
@@ -874,23 +897,47 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 combinedMatches.slice(0, 30).map(food => {
                   const perServing = computeMacrosForGrams(food, food.servingGrams);
                   return (
-                    <button
+                    <div
                       key={food.id}
-                      type="button"
-                      onClick={() => handleSelectFood(food)}
-                      className="w-full text-left bg-white hover:bg-emerald-50/80 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition"
+                      className="w-full bg-white hover:bg-emerald-50/80 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition"
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-800 truncate">{food.name}</p>
-                        <p className="text-[10px] text-slate-500">
-                          {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F{' '}
-                          {perServing.fats}g
-                        </p>
-                      </div>
-                      <span className="text-xs font-extrabold text-indigo-600 flex-shrink-0">
-                        {perServing.calories} kcal
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectFood(food)}
+                        className="min-w-0 flex-1 text-left flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-xs font-bold text-slate-800 truncate">{food.name}</p>
+                            {food.isCustom && (
+                              <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 flex-shrink-0">
+                                Đã lưu
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] text-slate-500">
+                            {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F{' '}
+                            {perServing.fats}g
+                          </p>
+                        </div>
+                        <span className="text-xs font-extrabold text-indigo-600 flex-shrink-0">
+                          {perServing.calories} kcal
+                        </span>
+                      </button>
+                      {food.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteCustomFood(food.id);
+                            setCustomFoodVersion(v => v + 1);
+                          }}
+                          className="p-1 text-slate-300 hover:text-rose-500 flex-shrink-0"
+                          title="Xóa khỏi kho của tôi"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })
               )}

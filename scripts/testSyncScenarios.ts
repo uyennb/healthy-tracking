@@ -18,7 +18,12 @@ import { createGoogleAuthHandler, encryptSessionPayload, decryptSessionPayload }
 import { createAnalyzeFoodHandler } from '../api/analyze-food.js';
 import { createWhoopAuthHandler } from '../api/whoop-auth.js';
 import { createWhoopSyncHandler, aggregateWhoopRecords } from '../api/whoop-sync.js';
-import { searchFoods, computeMacrosForGrams } from '../src/data/foodDatabase';
+import {
+  searchFoods,
+  computeMacrosForGrams,
+  extractGramsFromMeal,
+  mergeCustomFoods,
+} from '../src/data/foodDatabase';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -717,6 +722,40 @@ async function runAllTests() {
       updatedAt: '2026-12-26T05:00:00.000Z',
     });
     assert.ok(logWithMeals && logWithMeals.meals && logWithMeals.meals.length === 1, 'sanitizeLog must preserve meals');
+
+    // Custom dish extraction & Google Drive merge checks (without browser localStorage)
+    assert.strictEqual(
+      extractGramsFromMeal({
+        amountLabel: 'AI Photo (~420g)',
+        ingredients: [
+          { name: 'Cơm trắng', grams: 180, calories: 234, protein: 4.9, carbs: 50.8, fats: 0.5, fiber: 0.7 },
+          { name: 'Ức gà', grams: 150, calories: 248, protein: 46.5, carbs: 0, fats: 5.4, fiber: 0 },
+        ],
+      }),
+      330,
+      'extractGramsFromMeal must sum ingredient grams when available'
+    );
+    assert.strictEqual(
+      extractGramsFromMeal({ amountLabel: '1 tô vừa (~550g)' }),
+      550,
+      'extractGramsFromMeal must parse grams from amountLabel fallback'
+    );
+    assert.strictEqual(
+      extractGramsFromMeal({ amountLabel: '1 suất' }),
+      100,
+      'extractGramsFromMeal must default to 100g when no grams present'
+    );
+
+    const localCustom = [{ ...ucGa!, id: 'custom-a', name: 'Cơm ức gà nhà nấu', isCustom: true }];
+    const remoteCustom = [
+      { ...ucGa!, id: 'custom-a', name: 'Cơm ức gà nhà nấu (sync)', isCustom: true },
+      { ...ucGa!, id: 'custom-b', name: 'Bún thịt nướng nhà làm', isCustom: true },
+    ];
+    const mergedCustom = mergeCustomFoods(localCustom, remoteCustom);
+    assert.strictEqual(mergedCustom.length, 2, 'mergeCustomFoods must union local and remote custom dishes');
+    assert.strictEqual(mergedCustom.find(f => f.id === 'custom-a')?.name, 'Cơm ức gà nhà nấu');
+    assert.ok(mergedCustom.some(f => f.id === 'custom-b'));
+
     console.log('✅ Scenario T PASSED!\n');
   }
 

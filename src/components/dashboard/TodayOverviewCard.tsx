@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 import {
   Flame,
   Zap,
@@ -321,6 +322,9 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                       ))}
                     </div>
                   )}
+                  <div className="pt-1 border-t border-slate-200/60">
+                    <SaveToLibraryButton meal={meal} />
+                  </div>
                 </div>
               ))}
             </div>

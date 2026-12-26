@@ -1,4 +1,4 @@
-import { FoodItem } from '../types/health';
+import { FoodItem, MealEntry } from '../types/health';
 
 const CUSTOM_FOODS_KEY = 'nutrifit_custom_foods_v1';
 
@@ -934,6 +934,12 @@ export function getCustomFoods(): FoodItem[] {
   }
 }
 
+export function setCustomFoods(items: FoodItem[]): void {
+  try {
+    localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(Array.isArray(items) ? items : []));
+  } catch {}
+}
+
 export function saveCustomFood(item: Omit<FoodItem, 'id' | 'isCustom'>): FoodItem {
   const existing = getCustomFoods();
   const newItem: FoodItem = {
@@ -941,27 +947,80 @@ export function saveCustomFood(item: Omit<FoodItem, 'id' | 'isCustom'>): FoodIte
     id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     isCustom: true,
   };
-  try {
-    localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify([newItem, ...existing]));
-  } catch {}
+  setCustomFoods([newItem, ...existing]);
   return newItem;
+}
+
+export function extractGramsFromMeal(meal: Pick<MealEntry, 'ingredients' | 'amountLabel'>): number {
+  if (Array.isArray(meal.ingredients) && meal.ingredients.length > 0) {
+    const sum = meal.ingredients.reduce((acc, it) => acc + (Number(it.grams) || 0), 0);
+    if (sum > 0) return Math.round(sum);
+  }
+  if (meal.amountLabel) {
+    const match = meal.amountLabel.match(/~?\s*(\d+(?:[.,]\d+)?)\s*g/i);
+    if (match) {
+      const parsed = Number(match[1].replace(',', '.'));
+      if (parsed > 0) return Math.round(parsed);
+    }
+  }
+  return 100;
+}
+
+export function saveMealAsCustomFood(
+  meal: Pick<MealEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'ingredients' | 'amountLabel'>,
+  customName?: string,
+  customServingGrams?: number,
+  customServingLabel?: string
+): FoodItem {
+  const finalName = (customName || meal.name || 'Món ăn đã lưu').trim();
+  const grams = Math.max(1, Math.round(customServingGrams || extractGramsFromMeal(meal) || 100));
+  const factor = 100 / grams;
+  const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+
+  return saveCustomFood({
+    name: finalName,
+    category: 'dish',
+    servingLabel: customServingLabel?.trim() || `1 phần (${grams}g)`,
+    servingGrams: grams,
+    caloriesPer100g: Math.round(Math.max(0, meal.calories) * factor),
+    proteinPer100g: round1(meal.protein * factor),
+    carbsPer100g: round1(meal.carbs * factor),
+    fatsPer100g: round1(meal.fats * factor),
+    fiberPer100g: round1(meal.fiber * factor),
+  });
+}
+
+export function isMealNameInLibrary(name: string): boolean {
+  const target = normalizeVietnameseText(name);
+  if (!target) return false;
+  return getCustomFoods().some(f => normalizeVietnameseText(f.name) === target);
+}
+
+export function mergeCustomFoods(local: FoodItem[] = [], remote: FoodItem[] = []): FoodItem[] {
+  const map = new Map<string, FoodItem>();
+  [...remote, ...local].forEach(item => {
+    if (!item || !item.id || !item.name) return;
+    map.set(item.id, { ...item, isCustom: true });
+  });
+  return Array.from(map.values());
 }
 
 export function deleteCustomFood(id: string): FoodItem[] {
   const existing = getCustomFoods().filter(item => item.id !== id);
-  try {
-    localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(existing));
-  } catch {}
+  setCustomFoods(existing);
   return existing;
 }
 
 export function searchFoods(
   query: string,
-  categoryFilter: 'all' | 'dish' | 'ingredient' = 'all'
+  categoryFilter: 'all' | 'dish' | 'ingredient' | 'custom' = 'all'
 ): FoodItem[] {
-  const all = [...getCustomFoods(), ...BUILTIN_FOOD_DATABASE];
+  const custom = getCustomFoods();
+  const all = categoryFilter === 'custom' ? custom : [...custom, ...BUILTIN_FOOD_DATABASE];
   const filteredByCategory =
-    categoryFilter === 'all' ? all : all.filter(item => item.category === categoryFilter);
+    categoryFilter === 'all' || categoryFilter === 'custom'
+      ? all
+      : all.filter(item => item.category === categoryFilter);
 
   const normQuery = normalizeVietnameseText(query);
   if (!normQuery) return filteredByCategory;

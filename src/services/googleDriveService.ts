@@ -1,4 +1,5 @@
-import { DailyLog, SyncStatus, UserProfile } from '../types/health';
+import { DailyLog, FoodItem, SyncStatus, UserProfile } from '../types/health';
+import { getCustomFoods, mergeCustomFoods, setCustomFoods } from '../data/foodDatabase';
 import {
   getAllStoredLogsWithTombstones,
   getStoredProfile,
@@ -53,6 +54,7 @@ interface DriveBackupPayload {
   updatedAt: string;
   logs: DailyLog[];
   profile: UserProfile;
+  customFoods?: FoodItem[];
 }
 
 // Short-lived access token kept strictly in memory
@@ -411,7 +413,9 @@ function doesDriveNeedUpload(
   mergedLogs: DailyLog[],
   remoteLogs: DailyLog[],
   mergedProfile: UserProfile,
-  remoteProfile?: UserProfile
+  remoteProfile?: UserProfile,
+  mergedCustomFoods: FoodItem[] = [],
+  remoteCustomFoods: FoodItem[] = []
 ): boolean {
   const remoteMap = new Map<string, DailyLog>();
   remoteLogs.forEach(r => {
@@ -457,6 +461,10 @@ function doesDriveNeedUpload(
     return true;
   }
 
+  if (mergedCustomFoods.length !== remoteCustomFoods.length) return true;
+  const remoteFoodIds = new Set(remoteCustomFoods.map(f => f.id));
+  if (mergedCustomFoods.some(f => !remoteFoodIds.has(f.id))) return true;
+
   return false;
 }
 
@@ -482,6 +490,7 @@ export function syncWithGoogleDrive(
     let primaryFileId = found.files[0]?.id;
     let remoteLogs: DailyLog[] = [];
     let remoteProfile: UserProfile | undefined;
+    let remoteCustomFoods: FoodItem[] = [];
     let remoteUpdatedAt = '';
 
     // Download & consolidate across any matching backup files in appDataFolder
@@ -500,6 +509,9 @@ export function syncWithGoogleDrive(
         remoteProfile = remoteProfile
           ? mergeProfilesConflictSafe(remoteProfile, dl.payload.profile)
           : dl.payload.profile;
+        if (Array.isArray(dl.payload.customFoods)) {
+          remoteCustomFoods = mergeCustomFoods(remoteCustomFoods, dl.payload.customFoods);
+        }
         if (!remoteUpdatedAt || dl.payload.updatedAt > remoteUpdatedAt) {
           remoteUpdatedAt = dl.payload.updatedAt;
         }
@@ -508,14 +520,23 @@ export function syncWithGoogleDrive(
 
     const mergedLogsAll = mergeLogsConflictSafe(localLogs, remoteLogs);
     const mergedProfile = mergeProfilesConflictSafe(localProfile, remoteProfile);
+    const mergedCustomFoods = mergeCustomFoods(getCustomFoods(), remoteCustomFoods);
 
     saveLogsWithTombstones(mergedLogsAll);
     saveProfile(mergedProfile);
+    setCustomFoods(mergedCustomFoods);
 
     const needsUpload =
       forceUpload ||
       !primaryFileId ||
-      doesDriveNeedUpload(mergedLogsAll, remoteLogs, mergedProfile, remoteProfile);
+      doesDriveNeedUpload(
+        mergedLogsAll,
+        remoteLogs,
+        mergedProfile,
+        remoteProfile,
+        mergedCustomFoods,
+        remoteCustomFoods
+      );
 
     const nowIso = new Date().toISOString();
 
@@ -526,6 +547,7 @@ export function syncWithGoogleDrive(
           updatedAt: nowIso,
           logs: mergedLogsAll,
           profile: mergedProfile,
+          customFoods: mergedCustomFoods,
         },
         primaryFileId
       );
@@ -588,6 +610,7 @@ export function pullFromGoogleDrive(
 
     let remoteLogs: DailyLog[] = [];
     let remoteProfile: UserProfile | undefined;
+    let remoteCustomFoods: FoodItem[] = [];
     let remoteUpdatedAt = '';
 
     for (const f of found.files) {
@@ -605,6 +628,9 @@ export function pullFromGoogleDrive(
         remoteProfile = remoteProfile
           ? mergeProfilesConflictSafe(remoteProfile, dl.payload.profile)
           : dl.payload.profile;
+        if (Array.isArray(dl.payload.customFoods)) {
+          remoteCustomFoods = mergeCustomFoods(remoteCustomFoods, dl.payload.customFoods);
+        }
         if (!remoteUpdatedAt || dl.payload.updatedAt > remoteUpdatedAt) {
           remoteUpdatedAt = dl.payload.updatedAt;
         }
@@ -613,9 +639,11 @@ export function pullFromGoogleDrive(
 
     const mergedLogsAll = mergeLogsConflictSafe(localLogs, remoteLogs);
     const mergedProfile = mergeProfilesConflictSafe(localProfile, remoteProfile);
+    const mergedCustomFoods = mergeCustomFoods(getCustomFoods(), remoteCustomFoods);
 
     saveLogsWithTombstones(mergedLogsAll);
     saveProfile(mergedProfile);
+    setCustomFoods(mergedCustomFoods);
     const syncTime = remoteUpdatedAt || new Date().toISOString();
     saveGoogleDriveLastSyncTime(syncTime);
 

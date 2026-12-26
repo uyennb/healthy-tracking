@@ -3,6 +3,7 @@ import { Edit2, Trash2, Calendar, Zap, Utensils, X } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
 import { formatDateLang, calculateSummary, formatWorkoutDurationHMS } from '../../utils/dateUtils';
 import { getTranslation } from '../../utils/i18n';
+import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 
 interface LogDataTableProps {
   logs: DailyLog[];
@@ -189,6 +190,9 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                       ))}
                     </div>
                   )}
+                  <div className="pt-1 border-t border-slate-200/60">
+                    <SaveToLibraryButton meal={meal} />
+                  </div>
                 </div>
               ))}
             </div>
