@@ -1,5 +1,5 @@
 // Vercel Serverless Function for NutriFit AI Food Photo Analysis
-// Uses Gemini 2.5 Flash Vision API to identify dishes, ingredients, and estimate macros.
+// Uses Gemini 3.5 Flash Lite Vision API to identify dishes, ingredients, and estimate macros.
 
 function sanitizeEnvValue(val) {
   if (!val) return '';
@@ -74,7 +74,7 @@ export function createAnalyzeFoodHandler(deps = {}) {
 
     try {
       const endpoint =
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
       const aiRes = await fetchImpl(endpoint, {
         method: 'POST',
