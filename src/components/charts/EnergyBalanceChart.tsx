@@ -37,9 +37,12 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({ data, mo
     if (active && payload && payload.length) {
       const caloIn = payload.find((p: any) => p.dataKey === 'caloIn')?.value || 0;
       const caloOut = payload.find((p: any) => p.dataKey === 'caloOut')?.value || 0;
+      const hasComplete = caloIn > 0 && caloOut > 0;
       const diff = caloIn - caloOut;
 
-      const diffText = diff <= 0
+      const diffText = !hasComplete
+        ? (language === 'vi' ? 'Chưa đủ Calo-In & TDEE' : 'Incomplete (needs both)')
+        : diff <= 0
         ? t.deficitText.replace('{amount}', String(Math.abs(diff)))
         : t.surplusText.replace('{amount}', String(diff));
 
@@ -57,7 +60,7 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({ data, mo
             </div>
             <div className="pt-1.5 border-t border-slate-700/80 flex items-center justify-between gap-4">
               <span>{t.netBalance}:</span>
-              <span className={`font-black ${diff <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <span className={`font-black ${!hasComplete ? 'text-slate-400' : diff <= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
                 {diffText}
               </span>
             </div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Edit2, Trash2, Calendar, Zap, Utensils, X } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
-import { formatDateLang, calculateSummary, formatWorkoutDurationHMS } from '../../utils/dateUtils';
+import { formatDateLang, calculateSummary, formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
 import { getTranslation } from '../../utils/i18n';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 
@@ -78,8 +78,8 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
               <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-purple-700 font-mono">{formatWorkoutDurationHMS(summary.avgWorkoutDuration)}</td>
               <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-cyan-700">{summary.avgWorkoutCalo}</td>
               <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-rose-700">{summary.avgCaloOut}</td>
-              <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-black ${summary.avgDeficit <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {summary.avgDeficit <= 0 ? `-${Math.abs(summary.avgDeficit)}` : `+${summary.avgDeficit}`}
+              <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-black ${summary.validBalanceDays === 0 ? 'text-slate-400' : summary.avgDeficit <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {summary.validBalanceDays === 0 ? '-' : summary.avgDeficit <= 0 ? `-${Math.abs(summary.avgDeficit)}` : `+${summary.avgDeficit}`}
               </td>
               <td className="log-col-actions py-2 sm:py-2.5 px-2 sm:px-3 text-center text-slate-400 text-[10px]">-</td>
             </tr>
@@ -88,6 +88,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
           {/* Log Rows */}
           <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
             {logs.map((log) => {
+              const hasValidBalance = hasCompleteEnergyBalanceData(log);
               const deficit = log.caloIn - log.caloOut;
               return (
                 <tr key={log.id} className="hover:bg-slate-50/80 transition">
@@ -114,8 +115,8 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                   <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-purple-600 font-mono">{formatWorkoutDurationHMS(log.workoutDuration)}</td>
                   <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-cyan-600">{log.workoutCalo}</td>
                   <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-rose-600">{log.caloOut.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}</td>
-                  <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-extrabold ${deficit <= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {deficit <= 0 ? `-${Math.abs(deficit)}` : `+${deficit}`}
+                  <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-extrabold ${!hasValidBalance ? 'text-slate-300' : deficit <= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    {!hasValidBalance ? '-' : deficit <= 0 ? `-${Math.abs(deficit)}` : `+${deficit}`}
                   </td>
                   <td className="log-col-actions py-2 sm:py-2.5 px-2 sm:px-3 text-center whitespace-nowrap">
                     <div className="flex items-center justify-center gap-0.5 sm:gap-1">

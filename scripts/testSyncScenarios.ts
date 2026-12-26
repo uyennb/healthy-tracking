@@ -24,6 +24,7 @@ import {
   extractGramsFromMeal,
   mergeCustomFoods,
 } from '../src/data/foodDatabase';
+import { calculateSummary, hasCompleteEnergyBalanceData } from '../src/utils/dateUtils';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -946,7 +947,95 @@ async function runAllTests() {
     console.log('✅ Scenario V PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH V) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario W: Energy Deficit Statistics Exclude Incomplete Days (Missing Calo-In or TDEE)
+  {
+    console.log('Testing Scenario W: Deficit statistics exclude days missing Calo-In or TDEE');
+    assert.strictEqual(hasCompleteEnergyBalanceData({ caloIn: 1300, caloOut: 1800 }), true);
+    assert.strictEqual(hasCompleteEnergyBalanceData({ caloIn: 0, caloOut: 2000 }), false);
+    assert.strictEqual(hasCompleteEnergyBalanceData({ caloIn: 1300, caloOut: 0 }), false);
+
+    const mixedSummary = calculateSummary([
+      // Complete day: 1500 - 2000 = -500 kcal deficit
+      {
+        id: 'd1',
+        date: '2026-12-24',
+        caloIn: 1500,
+        caloOut: 2000,
+        protein: 100,
+        carbs: 150,
+        fats: 50,
+        fiber: 20,
+        workoutDuration: 1800,
+        workoutCalo: 200,
+      },
+      // WHOOP synced TDEE only, user has NOT logged nutrition yet (caloIn = 0)
+      {
+        id: 'd2',
+        date: '2026-12-25',
+        caloIn: 0,
+        caloOut: 2100,
+        protein: 0,
+        carbs: 0,
+        fats: 0,
+        fiber: 0,
+        workoutDuration: 2700,
+        workoutCalo: 300,
+      },
+      // Nutrition logged only, WHOOP TDEE NOT synced yet (caloOut = 0)
+      {
+        id: 'd3',
+        date: '2026-12-26',
+        caloIn: 1300,
+        caloOut: 0,
+        protein: 95,
+        carbs: 140,
+        fats: 60,
+        fiber: 20,
+        workoutDuration: 0,
+        workoutCalo: 0,
+      },
+    ]);
+
+    assert.strictEqual(mixedSummary.totalDays, 3);
+    assert.strictEqual(mixedSummary.validBalanceDays, 1);
+    assert.strictEqual(mixedSummary.totalDeficit, -500);
+    assert.strictEqual(mixedSummary.avgDeficit, -500);
+
+    const allIncompleteSummary = calculateSummary([
+      {
+        id: 'inc-1',
+        date: '2026-12-25',
+        caloIn: 0,
+        caloOut: 2100,
+        protein: 0,
+        carbs: 0,
+        fats: 0,
+        fiber: 0,
+        workoutDuration: 0,
+        workoutCalo: 0,
+      },
+      {
+        id: 'inc-2',
+        date: '2026-12-26',
+        caloIn: 1300,
+        caloOut: 0,
+        protein: 95,
+        carbs: 140,
+        fats: 60,
+        fiber: 20,
+        workoutDuration: 0,
+        workoutCalo: 0,
+      },
+    ]);
+
+    assert.strictEqual(allIncompleteSummary.validBalanceDays, 0);
+    assert.strictEqual(allIncompleteSummary.totalDeficit, 0);
+    assert.strictEqual(allIncompleteSummary.avgDeficit, 0);
+
+    console.log('✅ Scenario W PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH W) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

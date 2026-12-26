@@ -14,12 +14,21 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
   const t = getTranslation(language);
   const summary = calculateSummary(logs);
 
+  const hasBalance = summary.validBalanceDays > 0;
   const isDeficit = summary.avgDeficit <= 0;
   const deficitText = isDeficit
     ? t.deficitText.replace('{amount}', String(Math.abs(summary.avgDeficit)))
     : t.surplusText.replace('{amount}', String(summary.avgDeficit));
 
   const numLoc = language === 'vi' ? 'vi-VN' : 'en-US';
+  const totalDeficitAbs = Math.abs(Math.round(summary.totalDeficit)).toLocaleString(numLoc);
+  const totalDeficitSigned = summary.totalDeficit <= 0 ? `-${totalDeficitAbs}` : `+${totalDeficitAbs}`;
+
+  const balanceSubtitle = !hasBalance
+    ? (language === 'vi' ? 'Cần đủ Calo-In & TDEE từ WHOOP' : 'Needs Calo-In & WHOOP TDEE')
+    : (language === 'vi'
+        ? `Tổng ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} ngày đủ dữ liệu)`
+        : `Total ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} complete days)`);
 
   return (
     <div className="space-y-3 mb-5">
@@ -27,8 +36,20 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
           {t.avgPeriod} ({summary.totalDays} {language === 'vi' ? 'ngày' : 'days'})
         </h2>
-        <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-          {isDeficit ? t.fatLossBadge : t.muscleGainBadge}
+        <span
+          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+            !hasBalance
+              ? 'text-slate-600 bg-slate-100'
+              : isDeficit
+              ? 'text-emerald-600 bg-emerald-50'
+              : 'text-amber-700 bg-amber-50'
+          }`}
+        >
+          {!hasBalance
+            ? (language === 'vi' ? 'Chưa đủ Calo-In & TDEE' : 'Incomplete balance data')
+            : isDeficit
+            ? t.fatLossBadge
+            : t.muscleGainBadge}
         </span>
       </div>
 
@@ -57,15 +78,19 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
       <div className="grid grid-cols-2 gap-2.5">
         <MetricCard
           title={t.netBalance}
-          value={deficitText}
-          subtitle={language === 'vi' ? 'Calo-In trừ TDEE' : 'Calo-In minus TDEE'}
+          value={hasBalance ? deficitText : '-- kcal'}
+          subtitle={balanceSubtitle}
           icon={Scale}
-          iconBgColor={isDeficit ? 'bg-emerald-50' : 'bg-amber-50'}
-          iconColor={isDeficit ? 'text-emerald-600' : 'text-amber-600'}
-          badge={{
-            text: isDeficit ? t.deficitLabel : t.surplusLabel,
-            type: isDeficit ? 'positive' : 'negative',
-          }}
+          iconBgColor={!hasBalance ? 'bg-slate-100' : isDeficit ? 'bg-emerald-50' : 'bg-amber-50'}
+          iconColor={!hasBalance ? 'text-slate-500' : isDeficit ? 'text-emerald-600' : 'text-amber-600'}
+          badge={
+            !hasBalance
+              ? { text: language === 'vi' ? 'Thiếu dữ liệu' : 'Incomplete', type: 'neutral' }
+              : {
+                  text: isDeficit ? t.deficitLabel : t.surplusLabel,
+                  type: isDeficit ? 'positive' : 'negative',
+                }
+          }
         />
 
         <MetricCard

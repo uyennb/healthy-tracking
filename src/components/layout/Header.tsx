@@ -16,6 +16,9 @@ interface HeaderProps {
   gdriveConnected?: boolean;
   gdriveUser?: GoogleUser | null;
   onOpenCloudSync?: () => void;
+  hasAppUpdate?: boolean;
+  isCheckingUpdate?: boolean;
+  onRefreshApp?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -28,6 +31,9 @@ export const Header: React.FC<HeaderProps> = ({
   gdriveConnected = false,
   gdriveUser,
   onOpenCloudSync,
+  hasAppUpdate = false,
+  isCheckingUpdate = false,
+  onRefreshApp,
 }) => {
   const t = getTranslation(language);
   const hasAnySync = Boolean(gdriveConnected || syncCode);
@@ -88,6 +94,32 @@ export const Header: React.FC<HeaderProps> = ({
                   <Cloud className="w-3.5 h-3.5 text-white flex-shrink-0" />
                   <span className="text-xs font-black whitespace-nowrap">Sync Cloud</span>
                 </>
+              )}
+            </button>
+          )}
+
+          {/* App Update / Force Refresh Button (especially helpful for Home Screen PWAs) */}
+          {onRefreshApp && (
+            <button
+              type="button"
+              onClick={onRefreshApp}
+              disabled={isCheckingUpdate}
+              className={`flex items-center gap-1 text-xs font-bold px-2 py-1.5 rounded-xl transition active:scale-95 ${
+                hasAppUpdate
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm animate-pulse'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+              title={
+                hasAppUpdate
+                  ? (language === 'vi' ? 'Có bản cập nhật mới — Bấm để tải lại app' : 'Update available — Tap to reload')
+                  : (language === 'vi' ? 'Kiểm tra bản mới & làm mới app' : 'Check for updates & refresh app')
+              }
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+              {hasAppUpdate && (
+                <span className="text-[11px] font-extrabold whitespace-nowrap">
+                  {language === 'vi' ? 'Bản mới' : 'Update'}
+                </span>
               )}
             </button>
           )}

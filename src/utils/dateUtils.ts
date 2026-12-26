@@ -122,12 +122,25 @@ export function processChartData(logs: DailyLog[]): AggregatedData[] {
 }
 
 /**
+ * A day can only be included in calorie balance / deficit statistics when BOTH
+ * nutrition intake (caloIn > 0) and TDEE expenditure (caloOut > 0) are recorded.
+ */
+export function hasCompleteEnergyBalanceData(
+  log?: Pick<DailyLog, 'caloIn' | 'caloOut'> | null
+): boolean {
+  if (!log) return false;
+  return (Number(log.caloIn) || 0) > 0 && (Number(log.caloOut) || 0) > 0;
+}
+
+/**
  * Calculate totals and averages over filtered logs
  */
 export function calculateSummary(logs: DailyLog[]) {
   if (logs.length === 0) {
     return {
       totalDays: 0,
+      validBalanceDays: 0,
+      totalDeficit: 0,
       avgCaloIn: 0,
       avgCaloOut: 0,
       avgDeficit: 0,
@@ -143,10 +156,16 @@ export function calculateSummary(logs: DailyLog[]) {
   }
 
   const count = logs.length;
+  const validBalanceLogs = logs.filter(hasCompleteEnergyBalanceData);
+  const validBalanceDays = validBalanceLogs.length;
+  const totalDeficit = validBalanceLogs.reduce(
+    (acc, curr) => acc + ((Number(curr.caloIn) || 0) - (Number(curr.caloOut) || 0)),
+    0
+  );
+
   const sum = logs.reduce((acc, curr) => ({
     caloIn: acc.caloIn + curr.caloIn,
     caloOut: acc.caloOut + curr.caloOut,
-    deficit: acc.deficit + (curr.caloIn - curr.caloOut),
     protein: acc.protein + curr.protein,
     carbs: acc.carbs + curr.carbs,
     fats: acc.fats + curr.fats,
@@ -156,7 +175,6 @@ export function calculateSummary(logs: DailyLog[]) {
   }), {
     caloIn: 0,
     caloOut: 0,
-    deficit: 0,
     protein: 0,
     carbs: 0,
     fats: 0,
@@ -167,9 +185,11 @@ export function calculateSummary(logs: DailyLog[]) {
 
   return {
     totalDays: count,
+    validBalanceDays,
+    totalDeficit: Math.round(totalDeficit),
     avgCaloIn: Math.round(sum.caloIn / count),
     avgCaloOut: Math.round(sum.caloOut / count),
-    avgDeficit: Math.round(sum.deficit / count),
+    avgDeficit: validBalanceDays > 0 ? Math.round(totalDeficit / validBalanceDays) : 0,
     avgProtein: Math.round(sum.protein / count),
     avgCarbs: Math.round(sum.carbs / count),
     avgFats: Math.round(sum.fats / count),

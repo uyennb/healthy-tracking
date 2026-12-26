@@ -37,6 +37,7 @@ import {
   saveLastSyncTime,
 } from './utils/storageUtils';
 import { filterLogsByPeriod, processChartData } from './utils/dateUtils';
+import { checkForAppUpdate, forceReloadApp } from './utils/appUpdate';
 import { getTranslation } from './utils/i18n';
 import { format, subDays } from 'date-fns';
 import { BarChart3, LineChart as LineChartIcon, Table as TableIcon, Database, Download } from 'lucide-react';
@@ -101,6 +102,8 @@ export function App() {
   const [isSyncModalOpen, setIsSyncModalOpen] = useState<boolean>(false);
   const [isWhoopModalOpen, setIsWhoopModalOpen] = useState<boolean>(false);
   const [isSyncingWhoopToday, setIsSyncingWhoopToday] = useState<boolean>(false);
+  const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
 
   const [toastMsg, setToastMsg] = useState<string>('');
 
@@ -154,6 +157,15 @@ export function App() {
 
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
+      if (params.has('_refresh')) {
+        params.delete('_refresh');
+        const cleanQuery = params.toString();
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`
+        );
+      }
       const gdriveParam = params.get('gdrive_connected');
       const gdriveErr = params.get('gdrive_error');
       const whoopParam = params.get('whoop_connected');
@@ -630,6 +642,76 @@ export function App() {
     }
   };
 
+  useEffect(() => {
+    let lastCheckedAt = 0;
+
+    const runCheck = async () => {
+      const now = Date.now();
+      if (now - lastCheckedAt < 30000) return;
+      lastCheckedAt = now;
+      const res = await checkForAppUpdate();
+      if (res.hasUpdate) {
+        setHasAppUpdate(true);
+      }
+    };
+
+    runCheck();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runCheck();
+      }
+    };
+
+    window.addEventListener('focus', runCheck);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', runCheck);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const handleRefreshApp = async () => {
+    if (isCheckingUpdate) return;
+    setIsCheckingUpdate(true);
+    try {
+      const res = await checkForAppUpdate();
+      if (res.hasUpdate) {
+        setHasAppUpdate(true);
+        showToast(
+          language === 'vi'
+            ? '🚀 Phát hiện bản cập nhật mới — đang tải lại app...'
+            : '🚀 Update available — reloading app...'
+        );
+        setTimeout(() => {
+          forceReloadApp();
+        }, 250);
+        return;
+      }
+
+      if (res.offline) {
+        showToast(
+          language === 'vi'
+            ? '⚠️ Không có kết nối mạng để kiểm tra bản mới.'
+            : '⚠️ Offline — cannot check for app updates.'
+        );
+        return;
+      }
+
+      pushActiveCloudSync();
+      if (whoopConnected) {
+        handleQuickRefreshWhoop();
+      }
+      showToast(
+        language === 'vi'
+          ? '✅ App đã ở phiên bản mới nhất! Đang đồng bộ dữ liệu...'
+          : '✅ App is up to date! Syncing latest data...'
+      );
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
   const handleEditClick = (log: DailyLog) => {
     setEditingLog(log);
     setIsAddModalOpen(true);
@@ -661,7 +743,29 @@ export function App() {
         gdriveConnected={gdriveConnected}
         gdriveUser={gdriveUser}
         onOpenCloudSync={() => setIsSyncModalOpen(true)}
+        hasAppUpdate={hasAppUpdate}
+        isCheckingUpdate={isCheckingUpdate}
+        onRefreshApp={handleRefreshApp}
       />
+
+      {hasAppUpdate && (
+        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-2 shadow-sm">
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-bold">
+            <span>
+              {language === 'vi'
+                ? '🚀 Có phiên bản mới của NutriFit!'
+                : '🚀 A new version of NutriFit is live!'}
+            </span>
+            <button
+              type="button"
+              onClick={() => forceReloadApp()}
+              className="bg-white text-amber-700 hover:bg-amber-50 font-extrabold px-3 py-1 rounded-lg shadow-xs active:scale-95 transition whitespace-nowrap"
+            >
+              {language === 'vi' ? 'Cập nhật ngay' : 'Update now'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Container */}
       <main className="app-main-container max-w-xl mx-auto px-3.5 pt-4">

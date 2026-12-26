@@ -198,7 +198,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         {/* Auto-calculated Net Balance */}
         <div
           className={`rounded-2xl p-3 border ${
-            !hasAnyData || (caloIn === 0 && caloOut === 0)
+            !hasAnyData || caloIn <= 0 || caloOut <= 0
               ? 'bg-slate-50 border-slate-200'
               : isDeficit
               ? 'bg-emerald-50/80 border-emerald-200'
@@ -210,7 +210,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <Scale className="w-3.5 h-3.5 text-emerald-600" />
               {isVI ? 'Cân bằng Calo' : 'Net Balance'}
             </span>
-            {hasAnyData && (caloIn > 0 || caloOut > 0) && (
+            {hasAnyData && caloIn > 0 && caloOut > 0 ? (
               <span
                 className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
                   isDeficit ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
@@ -218,19 +218,25 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               >
                 {isDeficit ? t.deficitLabel : t.surplusLabel}
               </span>
-            )}
+            ) : (caloIn > 0 || caloOut > 0) ? (
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-600">
+                {caloIn <= 0
+                  ? (isVI ? 'Chưa có Calo-In' : 'No Calo-In')
+                  : (isVI ? 'Chờ TDEE WHOOP' : 'Needs TDEE')}
+              </span>
+            ) : null}
           </div>
           <div
             className={`text-base font-black leading-tight ${
-              !hasAnyData || (caloIn === 0 && caloOut === 0)
+              !hasAnyData || caloIn <= 0 || caloOut <= 0
                 ? 'text-slate-500'
                 : isDeficit
                 ? 'text-emerald-700'
                 : 'text-amber-700'
             }`}
           >
-            {!hasAnyData || (caloIn === 0 && caloOut === 0)
-              ? '0 kcal'
+            {!hasAnyData || caloIn <= 0 || caloOut <= 0
+              ? '-- kcal'
               : isDeficit
               ? `-${Math.abs(netBalance).toLocaleString(numLoc)} kcal`
               : `+${netBalance.toLocaleString(numLoc)} kcal`}
