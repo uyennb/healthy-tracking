@@ -1,5 +1,5 @@
-import React from 'react';
-import { Edit2, Trash2, Calendar, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { Edit2, Trash2, Calendar, Zap, Utensils, X } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
 import { formatDateLang, calculateSummary, formatWorkoutDurationHMS } from '../../utils/dateUtils';
 import { getTranslation } from '../../utils/i18n';
@@ -19,6 +19,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
 }) => {
   const t = getTranslation(language);
   const summary = calculateSummary(logs);
+  const [inspectingMealsLog, setInspectingMealsLog] = useState<DailyLog | null>(null);
 
   if (logs.length === 0) {
     return (
@@ -92,6 +93,17 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                   <td className="log-col-date py-2 sm:py-2.5 px-2 sm:px-3 font-semibold text-slate-800 whitespace-nowrap">
                     <div>{formatDateLang(log.date, language)}</div>
                     {log.note && <span className="log-date-note block text-[10px] text-slate-400 truncate max-w-[120px]">{log.note}</span>}
+                    {log.meals && log.meals.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setInspectingMealsLog(log)}
+                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-200/80 transition"
+                        title="Xem chi tiết các bữa ăn đã nhập"
+                      >
+                        <Utensils className="w-2.5 h-2.5" />
+                        <span>{log.meals.length} món</span>
+                      </button>
+                    )}
                   </td>
                   <td className="log-col-caloin py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-indigo-600">{log.caloIn.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}</td>
                   <td className="log-col-protein py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-blue-600">{log.protein}g</td>
@@ -132,6 +144,57 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Hidden Meal Details Popover Modal (opened only when user taps the "X món" button) */}
+      {inspectingMealsLog && inspectingMealsLog.meals && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white rounded-3xl max-w-md w-full p-4 shadow-2xl border border-slate-100 max-h-[85vh] overflow-y-auto space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
+                  <Utensils className="w-4 h-4 text-emerald-600" />
+                  <span>Chi tiết bữa ăn ({formatDateLang(inspectingMealsLog.date, language)})</span>
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Tổng: {inspectingMealsLog.caloIn} kcal · P {inspectingMealsLog.protein}g · C {inspectingMealsLog.carbs}g · F {inspectingMealsLog.fats}g · Xơ {inspectingMealsLog.fiber}g
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectingMealsLog(null)}
+                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {inspectingMealsLog.meals.map(meal => (
+                <div key={meal.id} className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs text-slate-800">{meal.name}</span>
+                    <span className="text-xs font-extrabold text-indigo-600">{meal.calories} kcal</span>
+                  </div>
+                  {meal.amountLabel && <p className="text-[10px] text-slate-400">{meal.amountLabel}</p>}
+                  <p className="text-[11px] text-slate-600 font-medium">
+                    P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · Xơ {meal.fiber}g
+                  </p>
+                  {meal.ingredients && meal.ingredients.length > 0 && (
+                    <div className="pt-1 mt-1 border-t border-slate-200/60 space-y-0.5">
+                      {meal.ingredients.map((ing, idx) => (
+                        <p key={`${ing.name}-${idx}`} className="text-[10px] text-slate-500 flex justify-between">
+                          <span>• {ing.name} ({ing.grams}g)</span>
+                          <span>{ing.calories} kcal</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

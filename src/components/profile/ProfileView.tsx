@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download } from 'lucide-react';
+import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch } from 'lucide-react';
 import { UserProfile, Language } from '../../types/health';
 import { GoogleUser } from '../../services/googleDriveService';
+import { WhoopUser } from '../../services/whoopService';
 import { getTranslation } from '../../utils/i18n';
 import { differenceInYears, parseISO } from 'date-fns';
 
@@ -60,6 +61,9 @@ interface ProfileViewProps {
   syncCode?: string;
   gdriveConnected?: boolean;
   gdriveUser?: GoogleUser | null;
+  onOpenWhoopSync?: () => void;
+  whoopConnected?: boolean;
+  whoopUser?: WhoopUser | null;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -71,6 +75,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   syncCode,
   gdriveConnected = false,
   gdriveUser,
+  onOpenWhoopSync,
+  whoopConnected = false,
+  whoopUser,
 }) => {
   const t = getTranslation(language);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -368,6 +375,33 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             className="flex items-center gap-1.5 text-xs font-black px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95"
           >
             <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage Sync') : (language === 'vi' ? 'Bật Sync' : 'Enable Sync')}</span>
+          </button>
+        </div>
+      )}
+
+      {/* WHOOP Integration Card */}
+      {onOpenWhoopSync && (
+        <div className="bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-800 flex items-center justify-between text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
+              <Watch className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="font-extrabold text-white text-xs">WHOOP Integration</h4>
+              <p className="text-[10px] text-slate-300 font-medium">
+                {whoopConnected
+                  ? (whoopUser?.name || whoopUser?.email || (language === 'vi' ? 'Đã liên kết WHOOP' : 'WHOOP Connected'))
+                  : (language === 'vi' ? 'Tự lấy Thời gian tập, Calo tập & TDEE' : 'Auto-sync Workout Duration, Burn & TDEE')}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenWhoopSync}
+            className="flex items-center gap-1.5 text-xs font-black px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm transition active:scale-95"
+          >
+            <span>{whoopConnected ? (language === 'vi' ? 'Đồng bộ' : 'Sync') : (language === 'vi' ? 'Liên kết' : 'Connect')}</span>
           </button>
         </div>
       )}

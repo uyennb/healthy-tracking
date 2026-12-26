@@ -15,6 +15,10 @@ import { createSyncHandler } from '../api/sync.js';
 import { KvAdapter } from '../api/kvAdapter.js';
 import healthHandler from '../api/health.js';
 import { createGoogleAuthHandler, encryptSessionPayload, decryptSessionPayload } from '../api/google-auth.js';
+import { createAnalyzeFoodHandler } from '../api/analyze-food.js';
+import { createWhoopAuthHandler } from '../api/whoop-auth.js';
+import { createWhoopSyncHandler, aggregateWhoopRecords } from '../api/whoop-sync.js';
+import { searchFoods, computeMacrosForGrams } from '../src/data/foodDatabase';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -675,7 +679,235 @@ async function runAllTests() {
     console.log('✅ Scenario S PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH S) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario T: Food Database, Macro Scaling & Meal Preservation in sanitizeLog
+  {
+    console.log('Testing Scenario T: Food Database search (Vietnamese accent-insensitive), macro scaling & sanitizeLog meals preservation');
+    const phoMatches = searchFoods('pho bo', 'dish');
+    assert.ok(phoMatches.some(f => f.id === 'dish-pho-bo'), 'Accent-insensitive search must find Phở bò');
+
+    const ucGa = searchFoods('uc ga', 'ingredient').find(f => f.id === 'ing-uc-ga-chin');
+    assert.ok(ucGa, 'Must find Ức gà chín ingredient');
+    const macros200 = computeMacrosForGrams(ucGa!, 200);
+    assert.strictEqual(macros200.calories, 330);
+    assert.strictEqual(macros200.protein, 62);
+
+    const logWithMeals = sanitizeLog({
+      id: 'meal-test-1',
+      date: '2026-12-26',
+      caloIn: 451,
+      caloOut: 1900,
+      protein: 24.8,
+      carbs: 57.8,
+      fats: 12.7,
+      fiber: 2.2,
+      meals: [
+        {
+          id: 'm1',
+          name: 'Phở bò tái chín',
+          method: 'database',
+          amountLabel: '1 tô vừa (550g)',
+          calories: 451,
+          protein: 24.8,
+          carbs: 57.8,
+          fats: 12.7,
+          fiber: 2.2,
+          createdAt: '2026-12-26T05:00:00.000Z',
+        },
+      ],
+      updatedAt: '2026-12-26T05:00:00.000Z',
+    });
+    assert.ok(logWithMeals && logWithMeals.meals && logWithMeals.meals.length === 1, 'sanitizeLog must preserve meals');
+    console.log('✅ Scenario T PASSED!\n');
+  }
+
+  // Scenario U: AI Food Photo Analysis Handler (api/analyze-food.js)
+  {
+    console.log('Testing Scenario U: AI Food Photo Analysis Handler (api/analyze-food.js)');
+    const unconfiguredHandler = createAnalyzeFoodHandler({ apiKey: '' });
+    const unconfHttp = createMockHttp();
+    unconfHttp.req.method = 'POST';
+    unconfHttp.req.body = { imageBase64: 'A'.repeat(64) };
+    await unconfiguredHandler(unconfHttp.req, unconfHttp.res);
+    assert.strictEqual(unconfHttp.res.getStatusCode(), 503);
+    assert.strictEqual(unconfHttp.res.getData().configured, false);
+
+    const mockAiHandler = createAnalyzeFoodHandler({
+      apiKey: 'mock_gemini_key',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      dishName: 'Cơm ức gà bông cải',
+                      items: [
+                        { name: 'Cơm trắng', grams: 150, calories: 195, protein: 4.1, carbs: 42.3, fats: 0.5, fiber: 0.6 },
+                        { name: 'Ức gà áp chảo', grams: 150, calories: 248, protein: 46.5, carbs: 0, fats: 5.4, fiber: 0 },
+                      ],
+                      notes: 'Ước lượng phần cơm 1 chén vừa',
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      }),
+    });
+
+    const aiHttp = createMockHttp();
+    aiHttp.req.method = 'POST';
+    aiHttp.req.body = { imageBase64: 'data:image/jpeg;base64,' + 'A'.repeat(64), mimeType: 'image/jpeg' };
+    await mockAiHandler(aiHttp.req, aiHttp.res);
+    assert.strictEqual(aiHttp.res.getStatusCode(), 200);
+    const aiData = aiHttp.res.getData();
+    assert.strictEqual(aiData.dishName, 'Cơm ức gà bông cải');
+    assert.strictEqual(aiData.totals.calories, 443);
+    assert.strictEqual(aiData.totals.protein, 50.6);
+    console.log('✅ Scenario U PASSED!\n');
+  }
+
+  // Scenario V: WHOOP OAuth2 & Cycle/Workout kJ -> kcal Aggregation (api/whoop-auth.js & api/whoop-sync.js)
+  {
+    console.log('Testing Scenario V: WHOOP OAuth2 Handler & Physiological Cycle/Workout kJ -> kcal Aggregation');
+    const agg = aggregateWhoopRecords(
+      [
+        {
+          id: 1,
+          start: '2026-12-25T16:00:00.000Z', // 23:00 +07:00 Dec 25
+          end: '2026-12-26T15:30:00.000Z',   // 22:30 +07:00 Dec 26
+          timezone_offset: '+07:00',
+          score: { kilojoule: 8368 }, // 8368 / 4.184 = 2000 kcal
+        },
+      ],
+      [
+        {
+          id: 'w1',
+          start: '2026-12-26T00:30:00.000Z', // 07:30 +07:00 Dec 26
+          end: '2026-12-26T01:15:00.000Z',   // 45 mins = 2700s
+          timezone_offset: '+07:00',
+          sport_name: 'Running',
+          score: { kilojoule: 1673.6 }, // 1673.6 / 4.184 = 400 kcal
+        },
+      ]
+    );
+    assert.strictEqual(agg.length, 1);
+    assert.strictEqual(agg[0].date, '2026-12-26');
+    assert.strictEqual(agg[0].caloOut, 2000);
+    assert.strictEqual(agg[0].workoutDuration, 2700);
+    assert.strictEqual(agg[0].workoutCalo, 400);
+    assert.deepStrictEqual(agg[0].sports, ['Running']);
+
+    const mockWhoopSecret = 'whoop_secret_test_12345';
+    const whoopFetch = async (url: string) => {
+      if (url.includes('oauth/oauth2/token')) {
+        return {
+          ok: true,
+          json: async () => ({
+            access_token: 'whoop_access_123',
+            refresh_token: 'whoop_refresh_123',
+            expires_in: 3600,
+          }),
+        };
+      }
+      if (url.includes('user/profile/basic')) {
+        return {
+          ok: true,
+          json: async () => ({ user_id: 99, email: 'baouyen@whoop.test', first_name: 'Bao', last_name: 'Uyen' }),
+        };
+      }
+      if (url.includes('/v2/cycle')) {
+        return {
+          ok: true,
+          json: async () => ({
+            records: [
+              {
+                id: 10,
+                start: '2026-12-25T16:00:00.000Z',
+                end: '2026-12-26T15:30:00.000Z',
+                timezone_offset: '+07:00',
+                score: { kilojoule: 8368 },
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/v2/activity/workout')) {
+        return {
+          ok: true,
+          json: async () => ({
+            records: [
+              {
+                id: 'w-10',
+                start: '2026-12-26T00:30:00.000Z',
+                end: '2026-12-26T01:15:00.000Z',
+                timezone_offset: '+07:00',
+                sport_name: 'Strength Trainer',
+                score: { kilojoule: 1255.2 },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    };
+
+    const wAuth = createWhoopAuthHandler({
+      config: { clientId: 'whoop_cid', clientSecret: mockWhoopSecret, cookieSecret: mockWhoopSecret },
+      fetchImpl: whoopFetch,
+    });
+    const wSync = createWhoopSyncHandler({
+      config: { clientId: 'whoop_cid', clientSecret: mockWhoopSecret, cookieSecret: mockWhoopSecret },
+      fetchImpl: whoopFetch,
+    });
+
+    const wLogin = createMockHttp();
+    wLogin.req.headers = { host: 'healthy-tracking-tau.vercel.app', 'x-forwarded-proto': 'https' };
+    wLogin.req.query = { action: 'login', mode: 'redirect' };
+    await wAuth(wLogin.req, wLogin.res);
+    assert.strictEqual(wLogin.res.getStatusCode(), 302);
+    const wStateCookie = (wLogin.res.getHeaders()['set-cookie'] as string[]).find(c =>
+      c.startsWith('nutrifit_whoop_state=')
+    )!;
+    const wState = decodeURIComponent(wStateCookie.split(';')[0].split('=')[1]);
+
+    const wCb = createMockHttp();
+    wCb.req.headers = {
+      host: 'healthy-tracking-tau.vercel.app',
+      'x-forwarded-proto': 'https',
+      cookie: `nutrifit_whoop_state=${encodeURIComponent(wState)}`,
+    };
+    wCb.req.query = { action: 'callback', code: 'w_code', state: wState };
+    await wAuth(wCb.req, wCb.res);
+    assert.strictEqual(wCb.res.getStatusCode(), 302);
+    const wSessionCookie = (wCb.res.getHeaders()['set-cookie'] as string[]).find(c =>
+      c.startsWith('nutrifit_whoop_session=')
+    )!;
+    assert.ok(wSessionCookie && wSessionCookie.includes('HttpOnly'));
+    const wSessionVal = decodeURIComponent(wSessionCookie.split(';')[0].split('=')[1]);
+
+    const wSyncHttp = createMockHttp();
+    wSyncHttp.req.headers = {
+      host: 'healthy-tracking-tau.vercel.app',
+      'x-forwarded-proto': 'https',
+      cookie: `nutrifit_whoop_session=${encodeURIComponent(wSessionVal)}`,
+    };
+    wSyncHttp.req.query = { days: '7' };
+    await wSync(wSyncHttp.req, wSyncHttp.res);
+    assert.strictEqual(wSyncHttp.res.getStatusCode(), 200);
+    const syncedDays = wSyncHttp.res.getData().days;
+    assert.strictEqual(syncedDays[0].caloOut, 2000);
+    assert.strictEqual(syncedDays[0].workoutDuration, 2700);
+    assert.strictEqual(syncedDays[0].workoutCalo, 300);
+
+    console.log('✅ Scenario V PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH V) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

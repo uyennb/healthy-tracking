@@ -10,6 +10,7 @@ import { LogDataTable } from './components/table/LogDataTable';
 import { DailyLogModal } from './components/forms/DailyLogModal';
 import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
+import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
 import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, Language, SyncStatus } from './types/health';
@@ -58,6 +59,14 @@ import {
   subscribeToGoogleDriveSync,
   disconnectGoogleDrive,
 } from './services/googleDriveService';
+import {
+  WhoopUser,
+  isWhoopConnected,
+  getStoredWhoopUser,
+  checkWhoopAuthStatus,
+  fetchWhoopDays,
+  applyWhoopMetricsToLogs,
+} from './services/whoopService';
 
 export function App() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
@@ -67,6 +76,8 @@ export function App() {
   const [gdriveConnected, setGdriveConnected] = useState<boolean>(isGoogleDriveConnected());
   const [gdriveUser, setGdriveUser] = useState<GoogleUser | null>(getStoredGoogleUser());
   const [gdriveNeedsReauth, setGdriveNeedsReauth] = useState<boolean>(false);
+  const [whoopConnected, setWhoopConnected] = useState<boolean>(isWhoopConnected());
+  const [whoopUser, setWhoopUser] = useState<WhoopUser | null>(getStoredWhoopUser());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced');
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(
     getGoogleDriveLastSyncTime() || getLastSyncTime()
@@ -86,6 +97,7 @@ export function App() {
   const [editingLog, setEditingLog] = useState<DailyLog | null>(null);
   const [isDataModalOpen, setIsDataModalOpen] = useState<boolean>(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState<boolean>(false);
+  const [isWhoopModalOpen, setIsWhoopModalOpen] = useState<boolean>(false);
 
   const [toastMsg, setToastMsg] = useState<string>('');
 
@@ -141,6 +153,8 @@ export function App() {
       const params = new URLSearchParams(window.location.search);
       const gdriveParam = params.get('gdrive_connected');
       const gdriveErr = params.get('gdrive_error');
+      const whoopParam = params.get('whoop_connected');
+      const whoopErr = params.get('whoop_error');
 
       if (gdriveParam === '1') {
         window.history.replaceState({}, '', window.location.pathname);
@@ -153,6 +167,31 @@ export function App() {
         window.history.replaceState({}, '', window.location.pathname);
         showToast(`⚠️ ${gdriveErr}`);
         setIsSyncModalOpen(true);
+      }
+
+      if (whoopParam === '1') {
+        window.history.replaceState({}, '', window.location.pathname);
+        setWhoopConnected(true);
+        checkWhoopAuthStatus().then(async status => {
+          if (status.authenticated) {
+            setWhoopUser(status.user);
+            const res = await fetchWhoopDays(14);
+            if (res.success && res.days) {
+              const applied = applyWhoopMetricsToLogs(res.days);
+              setLogs(applied.activeLogs);
+              showToast(`⌚ Đã liên kết WHOOP và đồng bộ ${applied.updatedCount} ngày!`);
+              if (isGoogleDriveConnected()) {
+                runGoogleDriveStartupSync(false);
+              }
+            }
+          }
+        });
+      }
+
+      if (whoopErr) {
+        window.history.replaceState({}, '', window.location.pathname);
+        showToast(`⚠️ ${whoopErr}`);
+        setIsWhoopModalOpen(true);
       }
     }
 
@@ -507,6 +546,18 @@ export function App() {
     setSyncStatus('pending');
   };
 
+  const handleWhoopSynced = (activeLogs: DailyLog[], user?: WhoopUser | null) => {
+    setWhoopConnected(true);
+    if (user) setWhoopUser(user);
+    setLogs(activeLogs);
+    pushActiveCloudSync();
+  };
+
+  const handleDisconnectWhoop = () => {
+    setWhoopConnected(false);
+    setWhoopUser(null);
+  };
+
   const handleEditClick = (log: DailyLog) => {
     setEditingLog(log);
     setIsAddModalOpen(true);
@@ -554,6 +605,9 @@ export function App() {
             syncCode={syncCode}
             gdriveConnected={gdriveConnected}
             gdriveUser={gdriveUser}
+            onOpenWhoopSync={() => setIsWhoopModalOpen(true)}
+            whoopConnected={whoopConnected}
+            whoopUser={whoopUser}
           />
         )}
 
@@ -710,6 +764,19 @@ export function App() {
         onClose={handleCloseModal}
         onSave={handleSaveLog}
         initialLog={editingLog}
+        language={language}
+        whoopConnected={whoopConnected}
+        onOpenWhoopSync={() => setIsWhoopModalOpen(true)}
+      />
+
+      {/* WHOOP Integration Sync Modal */}
+      <WhoopSyncModal
+        isOpen={isWhoopModalOpen}
+        onClose={() => setIsWhoopModalOpen(false)}
+        whoopConnected={whoopConnected}
+        whoopUser={whoopUser}
+        onWhoopSynced={handleWhoopSynced}
+        onDisconnectWhoop={handleDisconnectWhoop}
         language={language}
       />
 

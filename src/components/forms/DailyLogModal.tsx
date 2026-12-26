@@ -1,9 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Save, Calendar, Dumbbell, Utensils, Zap, ShieldCheck } from 'lucide-react';
-import { DailyLog, Language } from '../../types/health';
+import {
+  X,
+  Save,
+  Calendar,
+  Dumbbell,
+  Utensils,
+  Zap,
+  Camera,
+  Search,
+  ChefHat,
+  ChevronDown,
+  Trash2,
+  Watch,
+  RefreshCw,
+} from 'lucide-react';
+import { DailyLog, Language, MealEntry, MealInputMethod } from '../../types/health';
 import { format } from 'date-fns';
 import { getTranslation } from '../../utils/i18n';
 import { formatWorkoutDurationHMS, toTotalSeconds, breakSeconds } from '../../utils/dateUtils';
+import { MealEntryPanel } from './MealEntryPanel';
+import { fetchWhoopDays } from '../../services/whoopService';
 
 interface DailyLogModalProps {
   isOpen: boolean;
@@ -11,6 +27,8 @@ interface DailyLogModalProps {
   onSave: (log: Omit<DailyLog, 'id'> & { id?: string }) => void;
   initialLog?: DailyLog | null;
   language?: Language;
+  whoopConnected?: boolean;
+  onOpenWhoopSync?: () => void;
 }
 
 interface FormDraft {
@@ -79,6 +97,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   onSave,
   initialLog,
   language = 'vi',
+  whoopConnected = false,
+  onOpenWhoopSync,
 }) => {
   const t = getTranslation(language);
 
@@ -102,8 +122,18 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   };
 
   const [draft, setDraft] = useState<FormDraft>(defaultNewEntryDraft);
+  const [meals, setMeals] = useState<MealEntry[]>([]);
+  const [activeMealBuilder, setActiveMealBuilder] = useState<MealInputMethod | null>(null);
+  const [showMealDetails, setShowMealDetails] = useState<boolean>(false);
+  const [nutritionManuallyEdited, setNutritionManuallyEdited] = useState<boolean>(false);
+  const [isFetchingWhoop, setIsFetchingWhoop] = useState<boolean>(false);
+  const [whoopMsg, setWhoopMsg] = useState<string>('');
 
   useEffect(() => {
+    setActiveMealBuilder(null);
+    setShowMealDetails(false);
+    setWhoopMsg('');
+
     if (initialLog) {
       const dur = initialLog.workoutDuration || 0;
       const b = breakSeconds(dur);
@@ -121,11 +151,15 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         minutes: String(b.minutes).padStart(2, '0'),
         seconds: String(b.seconds).padStart(2, '0'),
       });
+      setMeals(Array.isArray(initialLog.meals) ? initialLog.meals : []);
+      setNutritionManuallyEdited(true);
     } else {
       setDraft({
         ...defaultNewEntryDraft,
         date: format(new Date(), 'yyyy-MM-dd'),
       });
+      setMeals([]);
+      setNutritionManuallyEdited(false);
     }
   }, [initialLog, isOpen]);
 
@@ -135,7 +169,95 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     isDecimal = false
   ) => {
     const clean = normalizeNumericInput(rawVal, isDecimal);
+    if (field === 'caloIn' || field === 'protein' || field === 'carbs' || field === 'fats' || field === 'fiber') {
+      setNutritionManuallyEdited(true);
+    }
     setDraft(prev => ({ ...prev, [field]: clean }));
+  };
+
+  const handleAddMeal = (meal: MealEntry) => {
+    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+    const isReplacingUntouchedDefaults = !initialLog && meals.length === 0 && !nutritionManuallyEdited;
+
+    setDraft(prev => {
+      if (isReplacingUntouchedDefaults) {
+        return {
+          ...prev,
+          caloIn: String(Math.round(meal.calories)),
+          protein: String(round1(meal.protein)),
+          carbs: String(round1(meal.carbs)),
+          fats: String(round1(meal.fats)),
+          fiber: String(round1(meal.fiber)),
+        };
+      }
+      return {
+        ...prev,
+        caloIn: String(Math.round(parseNumericValue(prev.caloIn) + meal.calories)),
+        protein: String(round1(parseNumericValue(prev.protein) + meal.protein)),
+        carbs: String(round1(parseNumericValue(prev.carbs) + meal.carbs)),
+        fats: String(round1(parseNumericValue(prev.fats) + meal.fats)),
+        fiber: String(round1(parseNumericValue(prev.fiber) + meal.fiber)),
+      };
+    });
+
+    setMeals(prev => [...prev, meal]);
+    setNutritionManuallyEdited(true);
+    setActiveMealBuilder(null);
+  };
+
+  const handleRemoveMeal = (mealId: string) => {
+    const target = meals.find(m => m.id === mealId);
+    if (!target) return;
+    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+
+    setDraft(prev => ({
+      ...prev,
+      caloIn: String(Math.max(0, Math.round(parseNumericValue(prev.caloIn) - target.calories))),
+      protein: String(round1(parseNumericValue(prev.protein) - target.protein)),
+      carbs: String(round1(parseNumericValue(prev.carbs) - target.carbs)),
+      fats: String(round1(parseNumericValue(prev.fats) - target.fats)),
+      fiber: String(round1(parseNumericValue(prev.fiber) - target.fiber)),
+    }));
+    setMeals(prev => prev.filter(m => m.id !== mealId));
+  };
+
+  const handleFetchWhoopForDate = async () => {
+    if (!whoopConnected) {
+      if (onOpenWhoopSync) {
+        onOpenWhoopSync();
+      } else {
+        setWhoopMsg('Chưa liên kết WHOOP. Hãy vào Hồ sơ → WHOOP Sync để kết nối.');
+      }
+      return;
+    }
+
+    setIsFetchingWhoop(true);
+    setWhoopMsg('');
+    const res = await fetchWhoopDays(30);
+    setIsFetchingWhoop(false);
+
+    if (!res.success || !res.days) {
+      setWhoopMsg(res.error || 'Không thể lấy dữ liệu WHOOP.');
+      return;
+    }
+
+    const match = res.days.find(d => d.date === draft.date);
+    if (!match) {
+      setWhoopMsg(`WHOOP chưa có dữ liệu cho ngày ${draft.date.split('-').reverse().join('/')}.`);
+      return;
+    }
+
+    const b = breakSeconds(match.workoutDuration);
+    setDraft(prev => ({
+      ...prev,
+      caloOut: match.caloOut > 0 ? String(match.caloOut) : prev.caloOut,
+      workoutCalo: String(match.workoutCalo),
+      hours: String(b.hours).padStart(2, '0'),
+      minutes: String(b.minutes).padStart(2, '0'),
+      seconds: String(b.seconds).padStart(2, '0'),
+      note: prev.note || (match.sports.length > 0 ? `WHOOP: ${match.sports.join(', ')}` : prev.note),
+    }));
+    setWhoopMsg(`Đã điền từ WHOOP (${match.caloOut} TDEE, ${match.workoutCalo} kcal tập).`);
   };
 
   const handleHoursChange = (rawVal: string) => {
@@ -250,6 +372,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       workoutCalo: parseNumericValue(draft.workoutCalo),
       caloOut: parseNumericValue(draft.caloOut),
       note: draft.note.trim(),
+      meals: meals.length > 0 ? meals : undefined,
     };
 
     onSave(initialLog?.id ? { ...finalData, id: initialLog.id } : finalData);
@@ -293,11 +416,134 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             />
           </div>
 
+          {/* Quick Food / Meal Nutrition Input Options */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
+                <Utensils className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Tính dinh dưỡng bữa ăn</span>
+              </span>
+              {meals.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowMealDetails(!showMealDetails)}
+                  className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1 transition"
+                >
+                  <span>Chi tiết bữa ăn ({meals.length})</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMealDetails ? 'rotate-180' : ''}`} />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveMealBuilder(prev => (prev === 'photo' ? null : 'photo'))}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
+                  activeMealBuilder === 'photo'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Chụp ảnh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMealBuilder(prev => (prev === 'database' ? null : 'database'))}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
+                  activeMealBuilder === 'database'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Tìm món</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMealBuilder(prev => (prev === 'recipe' ? null : 'recipe'))}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
+                  activeMealBuilder === 'recipe'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                <ChefHat className="w-3.5 h-3.5" />
+                <span>Tự nấu</span>
+              </button>
+            </div>
+
+            {activeMealBuilder && (
+              <MealEntryPanel
+                key={activeMealBuilder}
+                initialMethod={activeMealBuilder}
+                onAddMeal={handleAddMeal}
+                onClose={() => setActiveMealBuilder(null)}
+              />
+            )}
+
+            {/* Collapsible Hidden Meal Breakdown */}
+            {showMealDetails && meals.length > 0 && (
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 animate-fadeIn">
+                <p className="text-[11px] font-extrabold text-slate-600">
+                  Danh sách bữa ăn đã cộng vào thông số ngày:
+                </p>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                  {meals.map(m => (
+                    <div
+                      key={m.id}
+                      className="bg-white border border-slate-200/80 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-800 truncate">
+                          {m.name} {m.amountLabel ? <span className="font-normal text-slate-400">({m.amountLabel})</span> : null}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {m.calories} kcal · P {m.protein}g · C {m.carbs}g · F {m.fats}g · Xơ {m.fiber}g
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMeal(m.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600 flex-shrink-0"
+                        title="Xóa món & trừ lại thông số"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Section: Calorie Balance */}
           <div className="bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100 space-y-3">
-            <h3 className="text-xs font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-indigo-600" /> {t.energySection}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-indigo-600" /> {t.energySection}
+              </h3>
+              <button
+                type="button"
+                disabled={isFetchingWhoop}
+                onClick={handleFetchWhoopForDate}
+                className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 flex items-center gap-1 shadow-xs disabled:opacity-50"
+                title="Tự lấy TDEE & Tập luyện từ WHOOP cho ngày đang chọn"
+              >
+                {isFetchingWhoop ? (
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Watch className="w-3 h-3" />
+                )}
+                <span>{whoopConnected ? 'Lấy từ WHOOP' : 'Kết nối WHOOP'}</span>
+              </button>
+            </div>
+            {whoopMsg && (
+              <p className="text-[11px] font-semibold text-slate-600 bg-white/90 px-2.5 py-1.5 rounded-lg border border-indigo-100">
+                {whoopMsg}
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>

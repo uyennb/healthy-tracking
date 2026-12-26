@@ -436,7 +436,9 @@ function doesDriveNeedUpload(
       m.fiber !== r.fiber ||
       m.workoutDuration !== r.workoutDuration ||
       m.workoutCalo !== r.workoutCalo ||
-      (m.note || '') !== (r.note || '')
+      (m.note || '') !== (r.note || '') ||
+      (m.meals?.length || 0) !== (r.meals?.length || 0) ||
+      (m.whoopSyncedAt || '') !== (r.whoopSyncedAt || '')
     ) {
       return true;
     }

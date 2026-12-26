@@ -1,3 +1,44 @@
+export type MealInputMethod = 'photo' | 'database' | 'recipe';
+
+export interface MealIngredient {
+  name: string;
+  grams: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number;
+}
+
+export interface MealEntry {
+  id: string;
+  name: string;
+  method: MealInputMethod;
+  amountLabel?: string; // e.g., "1 tô (500g)" or "200g" or "4 nguyên liệu"
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number;
+  ingredients?: MealIngredient[];
+  createdAt: string;
+}
+
+export interface FoodItem {
+  id: string;
+  name: string;
+  category: 'dish' | 'ingredient';
+  servingLabel: string; // e.g., "1 tô", "1 đĩa", "1 quả", "100g"
+  servingGrams: number;
+  // Nutrition values per 100g
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatsPer100g: number;
+  fiberPer100g: number;
+  isCustom?: boolean;
+}
+
 export interface DailyLog {
   id: string;
   date: string; // ISO format 'YYYY-MM-DD'
@@ -10,6 +51,8 @@ export interface DailyLog {
   workoutCalo: number; // kcal
   caloOut: number; // TDEE in kcal
   note?: string;
+  meals?: MealEntry[];
+  whoopSyncedAt?: string;
   createdAt?: string; // ISO 8601 format
   updatedAt?: string; // ISO 8601 format
   deletedAt?: string | null; // ISO 8601 format tombstone

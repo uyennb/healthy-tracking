@@ -1,4 +1,4 @@
-import { DailyLog, UserProfile } from '../types/health';
+import { DailyLog, MealEntry, MealIngredient, UserProfile } from '../types/health';
 import { USER_REAL_LOGS } from './sampleData';
 
 /**
@@ -53,6 +53,49 @@ export function isExactSampleLog(log: any): boolean {
   return isMatch;
 }
 
+function sanitizeMealIngredient(ing: any): MealIngredient | null {
+  if (!ing || typeof ing !== 'object') return null;
+  const name = String(ing.name || '').trim();
+  if (!name) return null;
+  return {
+    name,
+    grams: Math.max(0, Number(ing.grams) || 0),
+    calories: Math.max(0, Number(ing.calories) || 0),
+    protein: Math.max(0, Number(ing.protein) || 0),
+    carbs: Math.max(0, Number(ing.carbs) || 0),
+    fats: Math.max(0, Number(ing.fats) || 0),
+    fiber: Math.max(0, Number(ing.fiber) || 0),
+  };
+}
+
+function sanitizeMeals(meals: any): MealEntry[] | undefined {
+  if (!Array.isArray(meals) || meals.length === 0) return undefined;
+  const cleaned: MealEntry[] = [];
+  for (const m of meals) {
+    if (!m || typeof m !== 'object') continue;
+    const name = String(m.name || '').trim();
+    if (!name) continue;
+    const method = m.method === 'photo' || m.method === 'recipe' ? m.method : 'database';
+    const ingredients = Array.isArray(m.ingredients)
+      ? m.ingredients.map(sanitizeMealIngredient).filter((i: MealIngredient | null): i is MealIngredient => i !== null)
+      : undefined;
+    cleaned.push({
+      id: String(m.id || `meal-${Math.random().toString(36).slice(2, 8)}`),
+      name,
+      method,
+      amountLabel: m.amountLabel ? String(m.amountLabel) : undefined,
+      calories: Math.max(0, Number(m.calories) || 0),
+      protein: Math.max(0, Number(m.protein) || 0),
+      carbs: Math.max(0, Number(m.carbs) || 0),
+      fats: Math.max(0, Number(m.fats) || 0),
+      fiber: Math.max(0, Number(m.fiber) || 0),
+      ...(ingredients && ingredients.length > 0 ? { ingredients } : {}),
+      createdAt: typeof m.createdAt === 'string' ? m.createdAt : new Date().toISOString(),
+    });
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 /**
  * Robust sanitizer for DailyLog with timestamp confidence tracking
  */
@@ -82,6 +125,8 @@ export function sanitizeLog(log: any): DailyLog | null {
   const updatedAt = log.updatedAt && typeof log.updatedAt === 'string' ? log.updatedAt : createdAt;
   const deletedAt = log.deletedAt && typeof log.deletedAt === 'string' ? log.deletedAt : null;
   const deviceId = log.deviceId && typeof log.deviceId === 'string' ? log.deviceId : undefined;
+  const meals = sanitizeMeals(log.meals);
+  const whoopSyncedAt = typeof log.whoopSyncedAt === 'string' ? log.whoopSyncedAt : undefined;
 
   return {
     id: String(log.id || `log-${date}-${Math.random().toString(36).substring(2, 7)}`),
@@ -95,6 +140,8 @@ export function sanitizeLog(log: any): DailyLog | null {
     workoutDuration: Math.max(0, Number(log.workoutDuration) || 0),
     workoutCalo: Math.max(0, Number(log.workoutCalo) || 0),
     note: String(log.note || ''),
+    ...(meals ? { meals } : {}),
+    ...(whoopSyncedAt ? { whoopSyncedAt } : {}),
     createdAt,
     updatedAt,
     deletedAt,
