@@ -3,6 +3,7 @@ import { Header } from './components/layout/Header';
 import { BottomNav, TabType } from './components/layout/BottomNav';
 import { PeriodFilter } from './components/common/PeriodFilter';
 import { SummaryCards } from './components/dashboard/SummaryCards';
+import { TodayOverviewCard } from './components/dashboard/TodayOverviewCard';
 import { NutritionChart } from './components/charts/NutritionChart';
 import { EnergyBalanceChart } from './components/charts/EnergyBalanceChart';
 import { WorkoutChart } from './components/charts/WorkoutChart';
@@ -99,6 +100,7 @@ export function App() {
   const [isDataModalOpen, setIsDataModalOpen] = useState<boolean>(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState<boolean>(false);
   const [isWhoopModalOpen, setIsWhoopModalOpen] = useState<boolean>(false);
+  const [isSyncingWhoopToday, setIsSyncingWhoopToday] = useState<boolean>(false);
 
   const [toastMsg, setToastMsg] = useState<string>('');
 
@@ -604,6 +606,30 @@ export function App() {
     setWhoopUser(null);
   };
 
+  const handleQuickRefreshWhoop = async () => {
+    if (!whoopConnected || isSyncingWhoopToday) return;
+    setIsSyncingWhoopToday(true);
+    try {
+      const res = await fetchWhoopDays(7);
+      if (res.success && res.days) {
+        const applied = applyWhoopMetricsToLogs(res.days);
+        setLogs(applied.activeLogs);
+        showToast(
+          language === 'vi'
+            ? `⌚ Đã cập nhật WHOOP (${applied.updatedCount} ngày thay đổi)`
+            : `⌚ WHOOP synced (${applied.updatedCount} updated)`
+        );
+        if (applied.updatedCount > 0) {
+          pushActiveCloudSync();
+        }
+      } else if (res.error) {
+        showToast(`⚠️ ${res.error}`);
+      }
+    } finally {
+      setIsSyncingWhoopToday(false);
+    }
+  };
+
   const handleEditClick = (log: DailyLog) => {
     setEditingLog(log);
     setIsAddModalOpen(true);
@@ -658,8 +684,16 @@ export function App() {
         )}
 
         {activeTab === 'dashboard' && (
-          /* Overview / Dashboard Tab */
+          /* Overview / Dashboard Tab: Today's Live Card on top, Period Statistics below */
           <>
+            <TodayOverviewCard
+              logs={logs}
+              language={language}
+              whoopConnected={whoopConnected}
+              isSyncingWhoop={isSyncingWhoopToday}
+              onRefreshWhoop={handleQuickRefreshWhoop}
+              onEditLog={handleEditClick}
+            />
             <PeriodFilter
               period={period}
               onChangePeriod={setPeriod}
