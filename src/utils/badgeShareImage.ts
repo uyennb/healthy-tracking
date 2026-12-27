@@ -72,6 +72,29 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawCanvasSparkle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string
+) {
+  const ir = r * 0.28;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx + ir, cy - ir, cx + r, cy);
+  ctx.quadraticCurveTo(cx + ir, cy + ir, cx, cy + r);
+  ctx.quadraticCurveTo(cx - ir, cy + ir, cx - r, cy);
+  ctx.quadraticCurveTo(cx - ir, cy - ir, cx, cy - r);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawScallopedMedallion(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -79,9 +102,29 @@ function drawScallopedMedallion(
   rOuter: number,
   rInner: number,
   lobes: number,
-  palette: { primary: string; softBg: string; border: string }
+  palette: { primary: string; softBg: string; border: string },
+  unlocked: boolean
 ) {
   ctx.save();
+
+  // Multi-stop iridescent ombre gradient across the medallion
+  const ombreGrad = ctx.createLinearGradient(
+    cx - rOuter,
+    cy - rOuter,
+    cx + rOuter,
+    cy + rOuter
+  );
+  if (unlocked) {
+    ombreGrad.addColorStop(0, '#38BDF8');
+    ombreGrad.addColorStop(0.35, palette.primary);
+    ombreGrad.addColorStop(0.7, '#C084FC');
+    ombreGrad.addColorStop(1, '#FDE047');
+  } else {
+    ombreGrad.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
+    ombreGrad.addColorStop(1, 'rgba(100, 116, 139, 0.35)');
+  }
+
+  // Outer 20-lobe scalloped silhouette
   ctx.beginPath();
   for (let i = 0; i < lobes; i++) {
     const a1 = (i * 2 * Math.PI) / lobes;
@@ -99,24 +142,43 @@ function drawScallopedMedallion(
     ctx.quadraticCurveTo(xc, yc, x2, y2);
   }
   ctx.closePath();
-  ctx.fillStyle = palette.softBg;
+  ctx.fillStyle = unlocked ? 'rgba(16, 21, 31, 0.85)' : palette.softBg;
   ctx.fill();
   ctx.lineWidth = 6;
-  ctx.strokeStyle = palette.border;
+  ctx.strokeStyle = ombreGrad;
   ctx.stroke();
 
-  // Inner luminous ring
-  ctx.beginPath();
-  ctx.arc(cx, cy, rInner * 0.78, 0, Math.PI * 2);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = palette.primary;
-  ctx.stroke();
+  // Concentric WHOOP spirograph / guilloché ombre rings around inner core
+  if (unlocked) {
+    const ringAngles = [-0.45, -0.15, 0.15, 0.45, 0.78];
+    ringAngles.forEach((angle, i) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rInner * 0.92, rInner * 0.74, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.42)' : 'rgba(192, 132, 252, 0.38)';
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
 
-  // Inner subtle core circle
+  // Dark inner disc + luminous ombre ring
   ctx.beginPath();
   ctx.arc(cx, cy, rInner * 0.68, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(18, 22, 29, 0.78)';
+  ctx.fillStyle = 'rgba(14, 18, 26, 0.94)';
   ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = unlocked ? ombreGrad : palette.border;
+  ctx.stroke();
+
+  if (unlocked) {
+    drawCanvasSparkle(ctx, cx, cy - rOuter - 6, 16, '#FFFFFF');
+    drawCanvasSparkle(ctx, cx + rOuter * 0.85, cy - rOuter * 0.55, 11, '#FDE047');
+    drawCanvasSparkle(ctx, cx - rOuter * 0.82, cy + rOuter * 0.62, 10, '#38BDF8');
+  }
+
   ctx.restore();
 }
 
@@ -295,9 +357,15 @@ export async function generateBadgeShareImage(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(100, 162, width - 200, 2);
 
-  // Hero Medallion
-  drawScallopedMedallion(ctx, width / 2, 420, 178, 154, 14, palette);
-  drawBadgeVectorSymbol(ctx, badge.iconKey, width / 2, 420, palette.primary);
+  // Hero Medallion (20-lobe scalloped WHOOP ombre + guilloche + sparkles)
+  drawScallopedMedallion(ctx, width / 2, 420, 182, 162, 20, palette, badge.unlocked);
+  drawBadgeVectorSymbol(
+    ctx,
+    badge.iconKey,
+    width / 2,
+    420,
+    badge.unlocked ? '#FFFFFF' : palette.primary
+  );
 
   // Status Pill above hero metric
   const pillText = badge.unlocked

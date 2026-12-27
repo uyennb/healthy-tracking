@@ -159,7 +159,12 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       {/* WHOOP Profile-style Top 3 Streaks Row */}
       <div className="grid grid-cols-3 gap-2 glass-subcard rounded-2xl p-3 text-center tabular-nums">
         <div className="flex flex-col items-center gap-1">
-          <WhoopBadgeIcon icon={Flame} tone={summary.bestDeficitStreak > 0 ? 'emerald' : 'slate'} size="sm" />
+          <WhoopBadgeIcon
+            icon={Flame}
+            tone={summary.bestDeficitStreak > 0 ? 'emerald' : 'slate'}
+            variant={summary.bestDeficitStreak > 0 ? 'ombre' : 'clean'}
+            size="sm"
+          />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.bestDeficitStreak} {isVI ? 'ngày' : 'd'}
           </span>
@@ -169,7 +174,12 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
 
         <div className="flex flex-col items-center gap-1 border-x border-slate-200/70 dark:border-white/[0.08]">
-          <WhoopBadgeIcon icon={Dumbbell} tone={summary.bestWorkoutStreak > 0 ? 'violet' : 'slate'} size="sm" />
+          <WhoopBadgeIcon
+            icon={Dumbbell}
+            tone={summary.bestWorkoutStreak > 0 ? 'violet' : 'slate'}
+            variant={summary.bestWorkoutStreak > 0 ? 'ombre' : 'clean'}
+            size="sm"
+          />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.bestWorkoutStreak} {isVI ? 'ngày' : 'd'}
           </span>
@@ -179,7 +189,12 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <WhoopBadgeIcon icon={CheckCircle2} tone={summary.totalCompleteDays > 0 ? 'gold' : 'slate'} size="sm" />
+          <WhoopBadgeIcon
+            icon={CheckCircle2}
+            tone={summary.totalCompleteDays > 0 ? 'gold' : 'slate'}
+            variant={summary.totalCompleteDays > 0 ? 'ombre' : 'clean'}
+            size="sm"
+          />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.totalCompleteDays} {isVI ? 'ngày' : 'd'}
           </span>
@@ -267,7 +282,8 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   <WhoopBadgeIcon
                     icon={IconComp}
                     tone={badge.unlocked ? badge.tone : 'slate'}
-                    size="md"
+                    variant={badge.unlocked ? 'ombre' : 'clean'}
+                    size="lg"
                   />
                   {!badge.unlocked && (
                     <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-800 dark:bg-[#12161D] border border-white/20 flex items-center justify-center">
