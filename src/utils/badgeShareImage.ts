@@ -181,8 +181,40 @@ function drawBadgeVectorSymbol(
     ctx.lineTo(cx - 3, cy + 12);
     ctx.lineTo(cx + 15, cy - 10);
     ctx.stroke();
+  } else if (iconKey === 'crown') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, cy + 24);
+    ctx.lineTo(cx - 38, cy - 18);
+    ctx.lineTo(cx - 14, cy + 4);
+    ctx.lineTo(cx, cy - 30);
+    ctx.lineTo(cx + 14, cy + 4);
+    ctx.lineTo(cx + 38, cy - 18);
+    ctx.lineTo(cx + 34, cy + 24);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (iconKey === 'target') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (iconKey === 'calendar') {
+    drawRoundedRect(ctx, cx - 32, cy - 26, 64, 58, 10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 32, cy - 6);
+    ctx.lineTo(cx + 32, cy - 6);
+    ctx.moveTo(cx - 16, cy - 36);
+    ctx.lineTo(cx - 16, cy - 18);
+    ctx.moveTo(cx + 16, cy - 36);
+    ctx.lineTo(cx + 16, cy - 18);
+    ctx.stroke();
   } else {
-    // Trophy / Award / Sparkles crown medal
+    // Trophy / Award / Medal / Sparkles crown medal
     ctx.beginPath();
     ctx.arc(cx, cy - 8, 28, 0, Math.PI * 2);
     ctx.stroke();

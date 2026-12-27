@@ -2,14 +2,18 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Award,
+  Calendar,
   CheckCircle2,
+  Crown,
   Download,
   Dumbbell,
   Flame,
   Lock,
+  Medal,
   Share2,
   ShieldCheck,
   Sparkles,
+  Target,
   Trophy,
   X,
   Zap,
@@ -18,6 +22,7 @@ import {
 import { DailyLog, Language, UserProfile } from '../../types/health';
 import {
   AchievementBadge,
+  BadgeCategory,
   BadgeIconKey,
   evaluateBadges,
 } from '../../utils/achievementBadges';
@@ -43,6 +48,10 @@ const ICON_MAP: Record<BadgeIconKey, LucideIcon> = {
   activity: Activity,
   shield: ShieldCheck,
   sparkles: Sparkles,
+  crown: Crown,
+  medal: Medal,
+  target: Target,
+  calendar: Calendar,
 };
 
 export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
@@ -58,6 +67,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     [logs, profile, language]
   );
 
+  const [categoryFilter, setCategoryFilter] = useState<'all' | BadgeCategory>('all');
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
   const [renderedCard, setRenderedCard] = useState<RenderedBadgeCard | null>(null);
   const [isRendering, setIsRendering] = useState(false);
@@ -160,9 +170,35 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
       </div>
 
+      {/* Category Filter Tabs */}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+        {([
+          { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${summary.totalCount})` },
+          { id: 'streak', label: isVI ? 'Chuỗi ngày' : 'Streaks' },
+          { id: 'deficit', label: isVI ? 'Thâm hụt' : 'Deficit' },
+          { id: 'workout', label: isVI ? 'Tập luyện' : 'Workout' },
+          { id: 'longterm', label: isVI ? 'Dài hạn' : 'Long-Term' },
+        ] as { id: 'all' | BadgeCategory; label: string }[]).map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setCategoryFilter(tab.id)}
+            className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
+              categoryFilter === tab.id
+                ? 'glass-btn-primary font-semibold'
+                : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Achievements Catalog Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {summary.badges.map(badge => {
+        {summary.badges
+          .filter(b => categoryFilter === 'all' || b.category === categoryFilter)
+          .map(badge => {
           const IconComp = ICON_MAP[badge.iconKey];
           return (
             <button

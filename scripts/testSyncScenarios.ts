@@ -1117,14 +1117,18 @@ async function runAllTests() {
     ];
 
     const summary = evaluateBadges(badgeLogs as any, sampleProf, 'en');
+    assert.strictEqual(summary.totalCount, 20, 'Badge catalog should contain 20 short & long-term milestones');
     assert.strictEqual(summary.bestDeficitStreak, 3);
     assert.strictEqual(summary.bestWorkoutStreak, 3);
     assert.strictEqual(summary.cumulativeDeficitKcal, 3600);
+    assert.strictEqual(summary.cumulativeWorkoutCalo, 1190);
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'fat-loss-3500')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-streak-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-500')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-7')?.unlocked, false);
+    assert.strictEqual(summary.badges.find(b => b.id === 'tracker-consistent-30')?.unlocked, false);
+    assert.strictEqual(summary.badges.find(b => b.id === 'tracker-consistent-365')?.progressLabel, '3/365 days');
 
     console.log('✅ Scenario X PASSED!\n');
   }
