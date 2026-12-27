@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   Award,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
   Crown,
   Download,
   Dumbbell,
@@ -16,7 +18,6 @@ import {
   Sparkles,
   Target,
   Trophy,
-  X,
   Zap,
   LucideIcon,
 } from 'lucide-react';
@@ -28,7 +29,6 @@ import {
   evaluateBadges,
 } from '../../utils/achievementBadges';
 import {
-  RenderedBadgeCard,
   generateBadgeShareImage,
   shareOrDownloadBadgeCard,
 } from '../../utils/badgeShareImage';
@@ -72,9 +72,26 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
 
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
-  const [renderedCard, setRenderedCard] = useState<RenderedBadgeCard | null>(null);
-  const [isRendering, setIsRendering] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedBadge) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [selectedBadge]);
+
+  const relatedTrackBadges = useMemo(() => {
+    if (!selectedBadge) return [];
+    const trackList = summary.badges.filter(b => b.trackId === selectedBadge.trackId);
+    const activeIdx = trackList.findIndex(b => b.id === selectedBadge.id);
+    if (trackList.length <= 6) return trackList;
+    const start = Math.max(0, Math.min(trackList.length - 6, activeIdx - 2));
+    return trackList.slice(start, start + 6);
+  }, [summary.badges, selectedBadge]);
 
   const filteredBadges = useMemo(() => {
     if (filterMode === 'all') return summary.badges;
@@ -91,35 +108,24 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     return summary.badges.filter(b => b.category === filterMode);
   }, [summary.badges, filterMode]);
 
-  const handleOpenBadgePreview = async (badge: AchievementBadge) => {
+  const handleOpenBadgePreview = (badge: AchievementBadge) => {
     setSelectedBadge(badge);
-    setRenderedCard(null);
     setExportNote(null);
-    setIsRendering(true);
+  };
+
+  const handleShareOrDownload = async (preferShareSheet: boolean) => {
+    if (!selectedBadge || isExporting) return;
+    setExportNote(null);
+    setIsExporting(true);
     try {
       const card = await generateBadgeShareImage(
-        badge,
+        selectedBadge,
         summary,
         profile.name || 'NutriFit',
         language
       );
-      setRenderedCard(card);
-    } catch (err) {
-      console.error('Badge render error:', err);
-      setExportNote(
-        isVI ? 'Không thể tạo ảnh thẻ thành tích.' : 'Unable to generate share image.'
-      );
-    } finally {
-      setIsRendering(false);
-    }
-  };
-
-  const handleShareOrDownload = async (preferShareSheet: boolean) => {
-    if (!renderedCard || !selectedBadge) return;
-    setExportNote(null);
-    try {
       const result = await shareOrDownloadBadgeCard(
-        renderedCard,
+        card,
         selectedBadge,
         preferShareSheet
       );
@@ -131,6 +137,8 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     } catch (err) {
       console.error('Badge export error:', err);
       setExportNote(isVI ? 'Xuất ảnh thất bại, vui lòng thử lại.' : 'Export failed, please retry.');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -327,75 +335,199 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         )}
       </div>
 
-      {/* Shareable Badge PNG Preview & Export Modal */}
-      {selectedBadge && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md animate-fadeIn">
-          <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[92vh] overflow-y-auto space-y-3.5 animate-sheetUp">
-            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden" />
-
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Trophy className="w-4 h-4 text-amber-500 dark:text-[#FACC15]" />
-                  <span>{isVI ? 'Thẻ Ảnh Thành Tích' : 'Share Badge Card'}</span>
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {selectedBadge.title} · 1080×1350 PNG
-                </p>
-              </div>
+      {/* Full-Screen WHOOP-style Achievement Detail Portal */}
+      {selectedBadge &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col"
+            style={{
+              backgroundImage: selectedBadge.unlocked
+                ? selectedBadge.tone === 'emerald'
+                  ? 'radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.34), transparent 56%)'
+                  : selectedBadge.tone === 'violet'
+                  ? 'radial-gradient(circle at 50% 18%, rgba(139, 92, 246, 0.34), transparent 56%)'
+                  : selectedBadge.tone === 'coral'
+                  ? 'radial-gradient(circle at 50% 18%, rgba(244, 63, 94, 0.32), transparent 56%)'
+                  : selectedBadge.tone === 'blue'
+                  ? 'radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.32), transparent 56%)'
+                  : 'radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.32), transparent 56%)'
+                : 'radial-gradient(circle at 50% 18%, rgba(148, 163, 184, 0.16), transparent 52%)',
+            }}
+          >
+            {/* Top Bar */}
+            <div className="sticky top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md bg-[#0B0F17]/40">
               <button
                 type="button"
                 onClick={() => setSelectedBadge(null)}
-                className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
+                className="p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
+                aria-label={isVI ? 'Quay lại' : 'Back'}
               >
-                <X className="w-4 h-4" />
+                <ChevronLeft className="w-6 h-6" strokeWidth={2} />
               </button>
+
+              <span className="text-xs font-semibold tracking-[0.18em] uppercase text-white/90">
+                {isVI ? 'THÀNH TÍCH' : 'ACHIEVEMENT'}
+              </span>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => handleShareOrDownload(false)}
+                  className="p-2 rounded-full hover:bg-white/10 active:scale-90 transition text-white/85 disabled:opacity-40"
+                  title={isVI ? 'Tải ảnh PNG' : 'Download PNG'}
+                >
+                  <Download className="w-5 h-5" strokeWidth={1.8} />
+                </button>
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => handleShareOrDownload(true)}
+                  className="p-2 -mr-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white disabled:opacity-40"
+                  title={isVI ? 'Chia sẻ' : 'Share'}
+                >
+                  <Share2 className="w-5 h-5" strokeWidth={1.8} />
+                </button>
+              </div>
             </div>
 
-            {/* Rendered PNG Preview */}
-            <div className="glass-subcard rounded-2xl p-2 flex items-center justify-center min-h-[280px]">
-              {isRendering ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {isVI ? 'Đang kết xuất thẻ PNG...' : 'Rendering badge card...'}
-                </p>
-              ) : renderedCard ? (
-                <img
-                  src={renderedCard.dataUrl}
-                  alt={selectedBadge.title}
-                  className="w-full max-w-[300px] rounded-xl shadow-xl border border-white/10"
+            {/* Centered Hero Medallion + Metric + Related Milestones */}
+            <div className="flex-1 max-w-md w-full mx-auto px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6">
+              <div className="flex flex-col items-center text-center pt-2">
+                <WhoopBadgeIcon
+                  icon={ICON_MAP[selectedBadge.iconKey]}
+                  tone={selectedBadge.unlocked ? selectedBadge.tone : 'slate'}
+                  variant={selectedBadge.unlocked ? 'ombre' : 'clean'}
+                  size="xl"
                 />
-              ) : null}
-            </div>
 
-            {exportNote && (
-              <p className="text-center text-xs font-medium text-emerald-600 dark:text-[#4ADE80]">
-                {exportNote}
-              </p>
-            )}
+                <div className="-mt-3 text-[40px] font-bold tracking-tight leading-none text-white tabular-nums drop-shadow-md">
+                  {selectedBadge.heroMetric}
+                </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                disabled={!renderedCard || isRendering}
-                onClick={() => handleShareOrDownload(false)}
-                className="py-2.5 px-3 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
-              >
-                <Download className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Tải ảnh PNG' : 'Download PNG'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={!renderedCard || isRendering}
-                onClick={() => handleShareOrDownload(true)}
-                className="py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>{isVI ? 'Chia sẻ ngay' : 'Share Image'}</span>
-              </button>
+                <h4 className="mt-3 text-xl font-semibold text-white tracking-tight">
+                  {selectedBadge.title}
+                </h4>
+                <p className="mt-1 text-xs text-slate-300 font-normal">
+                  {selectedBadge.subtitle}
+                </p>
+
+                {/* Unlocked Date / Progress Pill */}
+                <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/10 text-xs tabular-nums">
+                  {selectedBadge.unlocked ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#4ADE80]" />
+                      <span className="font-medium text-white">
+                        {isVI ? 'Đã đạt' : 'Unlocked'}
+                        {selectedBadge.unlockedDate
+                          ? ` · ${selectedBadge.unlockedDate.split('-').reverse().join('/')}`
+                          : ''}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-medium text-slate-200">
+                      {isVI ? 'Tiến độ' : 'Progress'}: {selectedBadge.progressLabel} ({selectedBadge.progressPct}%)
+                    </span>
+                  )}
+                </div>
+
+                {/* Compact Real Stats Summary */}
+                <div className="mt-5 w-full grid grid-cols-3 gap-2 rounded-2xl bg-white/[0.05] border border-white/[0.08] p-3 tabular-nums">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                      {isVI ? 'Chuỗi' : 'Streak'}
+                    </p>
+                    <p className="text-sm font-semibold text-[#4ADE80] mt-0.5">
+                      {summary.bestDeficitStreak} {isVI ? 'ngày' : 'd'}
+                    </p>
+                  </div>
+                  <div className="border-x border-white/[0.08]">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                      {isVI ? 'Tích lũy' : 'Deficit'}
+                    </p>
+                    <p className="text-sm font-semibold text-[#FACC15] mt-0.5">
+                      -{summary.cumulativeDeficitKcal.toLocaleString(numLoc)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                      {isVI ? 'Tập luyện' : 'Workouts'}
+                    </p>
+                    <p className="text-sm font-semibold text-[#A78BFA] mt-0.5">
+                      {summary.totalWorkoutDays} {isVI ? 'buổi' : 'd'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* WHOOP-style Share Action Button */}
+                <div className="mt-5 w-full space-y-2">
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => handleShareOrDownload(true)}
+                    className="w-full py-3 px-4 rounded-xl bg-white/[0.09] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold tracking-wider uppercase text-white flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>
+                      {isExporting
+                        ? isVI ? 'Đang tạo ảnh...' : 'Generating PNG...'
+                        : isVI ? 'CHIA SẺ THÀNH TÍCH (PNG)' : 'SHARE ACHIEVEMENT'}
+                    </span>
+                  </button>
+
+                  {exportNote && (
+                    <p className="text-xs font-medium text-[#4ADE80]">{exportNote}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Related Milestones Track Strip (matching WHOOP bottom Milestones) */}
+              <div className="pt-3 border-t border-white/[0.08] space-y-3">
+                <h5 className="text-sm font-semibold text-white">
+                  {isVI ? 'Các cột mốc cùng nhánh' : 'Milestones'}
+                </h5>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {relatedTrackBadges.map(rel => {
+                    const isCurrent = rel.id === selectedBadge.id;
+                    const RelIcon = ICON_MAP[rel.iconKey];
+                    return (
+                      <button
+                        key={rel.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBadge(rel);
+                          setExportNote(null);
+                        }}
+                        className={`flex flex-col items-center text-center p-2 rounded-2xl transition active:scale-95 ${
+                          isCurrent
+                            ? 'bg-white/[0.10] border border-white/25'
+                            : 'hover:bg-white/[0.05] border border-transparent'
+                        }`}
+                      >
+                        <WhoopBadgeIcon
+                          icon={RelIcon}
+                          tone={rel.unlocked ? rel.tone : 'slate'}
+                          variant={rel.unlocked ? 'ombre' : 'clean'}
+                          size="md"
+                        />
+                        <span className="mt-1.5 text-xs font-bold text-white tabular-nums leading-tight">
+                          {rel.heroMetric}
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
+                          {rel.unlocked && rel.unlockedDate
+                            ? rel.unlockedDate.split('-').reverse().join('/')
+                            : `${rel.progressPct}%`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

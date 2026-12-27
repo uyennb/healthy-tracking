@@ -6,7 +6,7 @@ export type WhoopBadgeTone = 'emerald' | 'blue' | 'gold' | 'coral' | 'violet' | 
 interface WhoopBadgeIconProps {
   icon: LucideIcon;
   tone?: WhoopBadgeTone;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   iconFill?: boolean;
   variant?: 'clean' | 'ombre';
 }
@@ -124,8 +124,22 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
   const cfg = TONE_MAP[tone];
 
   if (variant === 'ombre') {
-    const boxSize = size === 'lg' ? 'w-12 h-12' : size === 'md' ? 'w-11 h-11' : 'w-9 h-9';
-    const iconSize = size === 'lg' ? 'w-4 h-4' : size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5';
+    const boxSize =
+      size === 'xl'
+        ? 'w-36 h-36'
+        : size === 'lg'
+        ? 'w-12 h-12'
+        : size === 'md'
+        ? 'w-11 h-11'
+        : 'w-9 h-9';
+    const iconSize =
+      size === 'xl'
+        ? 'w-11 h-11'
+        : size === 'lg'
+        ? 'w-4 h-4'
+        : size === 'md'
+        ? 'w-4 h-4'
+        : 'w-3.5 h-3.5';
     const gradMain = `ombre-main-${uid}`;
     const gradHalo = `ombre-halo-${uid}`;
 
@@ -214,8 +228,22 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
     );
   }
 
-  const boxSize = size === 'lg' ? 'w-12 h-12' : size === 'md' ? 'w-10 h-10' : 'w-8 h-8';
-  const iconSize = size === 'lg' ? 'w-4 h-4' : size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5';
+  const boxSize =
+    size === 'xl'
+      ? 'w-36 h-36'
+      : size === 'lg'
+      ? 'w-12 h-12'
+      : size === 'md'
+      ? 'w-10 h-10'
+      : 'w-8 h-8';
+  const iconSize =
+    size === 'xl'
+      ? 'w-11 h-11'
+      : size === 'lg'
+      ? 'w-4 h-4'
+      : size === 'md'
+      ? 'w-4 h-4'
+      : 'w-3.5 h-3.5';
 
   return (
     <div className={`relative ${boxSize} flex items-center justify-center flex-shrink-0`}>
