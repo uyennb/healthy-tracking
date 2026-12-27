@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, RefreshCw, Sun, Moon } from 'lucide-react';
+import { Flame, RefreshCw, Sun, Moon } from 'lucide-react';
 import { Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
@@ -26,9 +26,9 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#12161D]/80 backdrop-blur-2xl border-b border-slate-200/80 dark:border-white/[0.08] px-4 py-2.5 transition-colors">
       <div className="app-header-container max-w-4xl mx-auto flex items-center justify-between gap-2">
-        {/* Clean WHOOP-inspired Brand Lockup (Sunlit Gold) */}
+        {/* Clean WHOOP-inspired Brand Lockup (Gold Scallop + Gold Flame) */}
         <div className="flex items-center gap-2 min-w-0">
-          <WhoopBadgeIcon icon={Activity} tone="gold" size="md" />
+          <WhoopBadgeIcon icon={Flame} tone="gold" size="md" iconFill={true} />
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="font-semibold text-slate-900 dark:text-white text-[17px] tracking-tight leading-none">
               NutriFit

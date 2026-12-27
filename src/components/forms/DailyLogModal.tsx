@@ -556,6 +556,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 key={activeMealBuilder}
                 initialMethod={activeMealBuilder}
                 language={language}
+                hideModeTabs={true}
                 onAddMeal={handleAddMeal}
                 onClose={() => setActiveMealBuilder(null)}
               />

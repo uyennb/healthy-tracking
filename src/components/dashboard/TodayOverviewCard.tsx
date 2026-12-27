@@ -27,49 +27,6 @@ interface TodayOverviewCardProps {
   onUpdateLog?: (updatedLog: DailyLog) => void;
 }
 
-type RingDemoMode = 'real' | '45' | '85' | '112';
-
-const RING_DEMO_PRESETS: Record<
-  Exclude<RingDemoMode, 'real'>,
-  {
-    ratio: number;
-    protein: number;
-    carbs: number;
-    fats: number;
-    fiber: number;
-    workoutDuration: number;
-    workoutCalo: number;
-  }
-> = {
-  '45': {
-    ratio: 0.45,
-    protein: 78,
-    carbs: 95,
-    fats: 28,
-    fiber: 18,
-    workoutDuration: 2700,
-    workoutCalo: 320,
-  },
-  '85': {
-    ratio: 0.85,
-    protein: 112,
-    carbs: 165,
-    fats: 52,
-    fiber: 24,
-    workoutDuration: 3600,
-    workoutCalo: 410,
-  },
-  '112': {
-    ratio: 1.12,
-    protein: 125,
-    carbs: 235,
-    fats: 78,
-    fiber: 21,
-    workoutDuration: 1800,
-    workoutCalo: 210,
-  },
-};
-
 export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   logs,
   profile,
@@ -87,7 +44,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [showMealsModal, setShowMealsModal] = useState<boolean>(false);
-  const [demoMode, setDemoMode] = useState<RingDemoMode>('real');
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -96,33 +52,31 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   }, []);
 
   const dayLog = logs.find(l => l.date === selectedDate && !l.deletedAt);
-  const demo = demoMode === 'real' ? null : RING_DEMO_PRESETS[demoMode];
   const isToday = selectedDate === todayStr;
 
-  const workoutDuration = demo ? demo.workoutDuration : dayLog?.workoutDuration || 0;
-  const workoutCalo = demo ? demo.workoutCalo : dayLog?.workoutCalo || 0;
+  const workoutDuration = dayLog?.workoutDuration || 0;
+  const workoutCalo = dayLog?.workoutCalo || 0;
 
   const liveTdeeEstimate = estimateRealtimeTdee(profile, workoutCalo, now);
   const savedCaloOut = dayLog?.caloOut || 0;
-  const isEstimatedLiveTdee = demo !== null || (isToday && savedCaloOut <= 0);
-  const caloOut = demo
-    ? liveTdeeEstimate.realtimeTdee
-    : savedCaloOut > 0
-    ? savedCaloOut
-    : isToday
-    ? liveTdeeEstimate.realtimeTdee
-    : 0;
+  const isEstimatedLiveTdee = isToday && savedCaloOut <= 0;
+  const caloOut =
+    savedCaloOut > 0
+      ? savedCaloOut
+      : isToday
+      ? liveTdeeEstimate.realtimeTdee
+      : 0;
 
-  const caloIn = demo ? Math.round(caloOut * demo.ratio) : dayLog?.caloIn || 0;
-  const protein = demo ? demo.protein : dayLog?.protein || 0;
-  const carbs = demo ? demo.carbs : dayLog?.carbs || 0;
-  const fats = demo ? demo.fats : dayLog?.fats || 0;
-  const fiber = demo ? demo.fiber : dayLog?.fiber || 0;
+  const caloIn = dayLog?.caloIn || 0;
+  const protein = dayLog?.protein || 0;
+  const carbs = dayLog?.carbs || 0;
+  const fats = dayLog?.fats || 0;
+  const fiber = dayLog?.fiber || 0;
   const workoutDurationVal = workoutDuration;
   const workoutCaloVal = workoutCalo;
-  const meals = demo ? [] : dayLog?.meals || [];
+  const meals = dayLog?.meals || [];
 
-  const hasAnyData = Boolean(demo || dayLog);
+  const hasAnyData = Boolean(dayLog);
   const hasValidBalance = hasCompleteEnergyBalanceData({ caloIn, caloOut });
   const netBalance = caloIn - caloOut;
   const isDeficit = netBalance <= 0;
@@ -151,7 +105,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     : 'ringEmerald';
 
   const shiftDay = (delta: number) => {
-    setDemoMode('real');
     try {
       const next = format(addDays(parseISO(selectedDate), delta), 'yyyy-MM-dd');
       setSelectedDate(next);
@@ -233,7 +186,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             </button>
           )}
 
-          {dayLog && onEditLog && !demo && (
+          {dayLog && onEditLog && (
             <button
               type="button"
               onClick={() => onEditLog(dayLog)}
@@ -256,10 +209,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             {!isToday && (
               <button
                 type="button"
-                onClick={() => {
-                  setDemoMode('real');
-                  setSelectedDate(todayStr);
-                }}
+                onClick={() => setSelectedDate(todayStr)}
                 className="px-1.5 text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] hover:underline"
               >
                 {isVI ? 'Hôm nay' : 'Today'}
@@ -275,34 +225,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.8} />
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Interactive Ring Progress Preview Bar */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-          {isVI ? 'Thử tiến độ vòng:' : 'Ring demo:'}
-        </span>
-        <div className="flex items-center gap-1 glass-subcard p-0.5 rounded-lg">
-          {([
-            { id: 'real', label: isVI ? 'Thật' : 'Live' },
-            { id: '45', label: '45%' },
-            { id: '85', label: '85%' },
-            { id: '112', label: '112%' },
-          ] as { id: RingDemoMode; label: string }[]).map(opt => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setDemoMode(opt.id)}
-              className={`px-2 py-0.5 rounded-md text-[10px] transition ${
-                demoMode === opt.id
-                  ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -452,9 +374,9 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               </div>
             </div>
 
-            {(dayLog?.whoopSyncedAt || demo) && (
+            {dayLog?.whoopSyncedAt && (
               <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
-                {demo ? 'DEMO' : 'WHOOP'}
+                WHOOP
               </span>
             )}
           </div>

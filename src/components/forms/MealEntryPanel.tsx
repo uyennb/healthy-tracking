@@ -35,6 +35,7 @@ import {
 interface MealEntryPanelProps {
   initialMethod?: MealInputMethod;
   language?: Language;
+  hideModeTabs?: boolean;
   onAddMeal: (meal: MealEntry) => void;
   onClose?: () => void;
 }
@@ -46,6 +47,7 @@ function round1(n: number): number {
 export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   initialMethod = 'photo',
   language = 'vi',
+  hideModeTabs = false,
   onAddMeal,
   onClose,
 }) => {
@@ -419,57 +421,84 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   return (
     <div className="glass-subcard rounded-2xl p-3 space-y-3 animate-fadeIn">
-      {/* Mode Switcher Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="grid grid-cols-3 gap-1 flex-1 glass-card p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setActiveMode('photo')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
-              activeMode === 'photo'
-                ? 'glass-btn-primary font-semibold'
-                : 'text-slate-600 dark:text-slate-300 font-medium'
-            }`}
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>{isVI ? 'Chụp ảnh' : 'Photo AI'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveMode('database')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
-              activeMode === 'database'
-                ? 'glass-btn-primary font-semibold'
-                : 'text-slate-600 dark:text-slate-300 font-medium'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>{isVI ? 'Tìm món' : 'Search'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveMode('recipe')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
-              activeMode === 'recipe'
-                ? 'glass-btn-primary font-semibold'
-                : 'text-slate-600 dark:text-slate-300 font-medium'
-            }`}
-          >
-            <ChefHat className="w-3.5 h-3.5" />
-            <span>{isVI ? 'Tự nấu' : 'Recipe'}</span>
-          </button>
+      {/* Header Row: either full Mode Switcher or compact active-mode bar when parent already provides tabs */}
+      {hideModeTabs ? (
+        <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-200/60 dark:border-white/[0.06]">
+          <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] flex items-center gap-1.5">
+            {activeMode === 'photo' && <Camera className="w-3.5 h-3.5" />}
+            {activeMode === 'database' && <Search className="w-3.5 h-3.5" />}
+            {activeMode === 'recipe' && <ChefHat className="w-3.5 h-3.5" />}
+            <span>
+              {activeMode === 'photo'
+                ? isVI ? 'Phân tích ảnh AI' : 'Photo AI Analysis'
+                : activeMode === 'database'
+                ? isVI ? 'Tìm món trong kho' : 'Food Library Search'
+                : isVI ? 'Tính công thức tự nấu' : 'Homemade Recipe'}
+            </span>
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              title={isVI ? 'Đóng' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
-            title={isVI ? 'Đóng' : 'Close'}
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <div className="grid grid-cols-3 gap-1 flex-1 glass-card p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setActiveMode('photo')}
+              className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
+                activeMode === 'photo'
+                  ? 'glass-btn-primary font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 font-medium'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>{isVI ? 'Chụp ảnh' : 'Photo AI'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMode('database')}
+              className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
+                activeMode === 'database'
+                  ? 'glass-btn-primary font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 font-medium'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>{isVI ? 'Tìm món' : 'Search'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMode('recipe')}
+              className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
+                activeMode === 'recipe'
+                  ? 'glass-btn-primary font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 font-medium'
+              }`}
+            >
+              <ChefHat className="w-3.5 h-3.5" />
+              <span>{isVI ? 'Tự nấu' : 'Recipe'}</span>
+            </button>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              title={isVI ? 'Đóng' : 'Close'}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ================= TAB 1: AI FOOD PHOTO ================= */}
       {activeMode === 'photo' && (

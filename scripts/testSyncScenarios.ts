@@ -1117,7 +1117,7 @@ async function runAllTests() {
     ];
 
     const summary = evaluateBadges(badgeLogs as any, sampleProf, 'en');
-    assert.strictEqual(summary.totalCount, 20, 'Badge catalog should contain 20 short & long-term milestones');
+    assert.ok(summary.totalCount >= 68, 'Endless badge library should start with 68+ progressive milestones');
     assert.strictEqual(summary.bestDeficitStreak, 3);
     assert.strictEqual(summary.bestWorkoutStreak, 3);
     assert.strictEqual(summary.cumulativeDeficitKcal, 3600);
@@ -1125,10 +1125,24 @@ async function runAllTests() {
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'fat-loss-3500')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-streak-3')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'workout-500')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-burn-1000')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-peak-500')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-7')?.unlocked, false);
-    assert.strictEqual(summary.badges.find(b => b.id === 'tracker-consistent-30')?.unlocked, false);
-    assert.strictEqual(summary.badges.find(b => b.id === 'tracker-consistent-365')?.progressLabel, '3/365 days');
+    assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-30')?.unlocked, false);
+    assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-365')?.progressLabel, '3/365 days');
+    assert.strictEqual(summary.notableStats.length, 4);
+    assert.strictEqual(summary.notableStats.find(s => s.id === 'best-deficit-day')?.valueLabel, '-1,600 kcal');
+
+    // Verify perpetual dynamic tier generation when surpassing top baseline (e.g. 260,000 workout kcal)
+    const extremeSummary = evaluateBadges(
+      [{ ...badgeLogs[0], workoutCalo: 260000 }] as any,
+      sampleProf,
+      'en'
+    );
+    assert.ok(
+      extremeSummary.badges.some(b => b.id === 'workout-burn-350000' && !b.unlocked),
+      'Perpetual track must dynamically spawn higher upcoming levels'
+    );
 
     console.log('✅ Scenario X PASSED!\n');
   }

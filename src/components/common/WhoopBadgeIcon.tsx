@@ -7,6 +7,7 @@ interface WhoopBadgeIconProps {
   icon: LucideIcon;
   tone?: WhoopBadgeTone;
   size?: 'sm' | 'md';
+  iconFill?: boolean;
 }
 
 const TONE_MAP: Record<
@@ -85,6 +86,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
   icon: Icon,
   tone = 'blue',
   size = 'sm',
+  iconFill = false,
 }) => {
   const cfg = TONE_MAP[tone];
   const boxSize = size === 'md' ? 'w-10 h-10' : 'w-8 h-8';
@@ -111,6 +113,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
       </svg>
       <Icon
         className={`absolute ${iconSize} ${cfg.iconClass}`}
+        fill={iconFill ? 'currentColor' : 'none'}
         strokeWidth={1.65}
       />
     </div>

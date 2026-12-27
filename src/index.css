@@ -20,6 +20,15 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     letter-spacing: -0.006em;
   }
+
+  /* Constrain native iOS/WebKit date inputs inside responsive grid cells */
+  input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 /* Crisp Layered Charcoal-Slate Atmospheric Background (WHOOP / Sunlit Gold) */
