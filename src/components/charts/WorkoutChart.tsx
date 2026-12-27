@@ -89,13 +89,13 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
   const minUnit = language === 'vi' ? ' p' : ' m';
 
   return (
-    <div className="bg-white dark:bg-[#131822] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] mb-4 transition-colors">
+    <div className="glass-card rounded-2xl p-4 mb-4 transition-colors">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
+          <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
             {t.chartWorkoutTitle}
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
             {t.chartWorkoutSub}
           </p>
         </div>
@@ -105,25 +105,35 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           {mode === 'bar' ? (
             <BarChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="barDuration" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#D8B4FE" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#A855F7" stopOpacity={0.65} />
+                </linearGradient>
+                <linearGradient id="barBurn" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#2DD4BF" stopOpacity={0.65} />
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
-              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A855F7' }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#00E599' }} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 600, color: tickColor }} />
-              <Bar yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="#A855F7" radius={[6, 6, 0, 0]} />
-              <Bar yAxisId="right" dataKey="workoutCalo" name={t.legendWorkoutCalo} fill="#00E599" radius={[6, 6, 0, 0]} />
+              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#C084FC' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#5EEAD4' }} axisLine={false} tickLine={false} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
+              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
+              <Bar yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="url(#barDuration)" radius={[6, 6, 0, 0]} />
+              <Bar yAxisId="right" dataKey="workoutCalo" name={t.legendWorkoutCalo} fill="url(#barBurn)" radius={[6, 6, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
-              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A855F7' }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#00E599' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#C084FC' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#5EEAD4' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 600, color: tickColor }} />
-              <Line yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A855F7" strokeWidth={3} dot={{ r: 3.5 }} />
-              <Line yAxisId="right" type="monotone" dataKey="workoutCalo" name={t.legendWorkoutCalo} stroke="#00E599" strokeWidth={3} dot={{ r: 3.5 }} />
+              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
+              <Line yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#C084FC" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line yAxisId="right" type="monotone" dataKey="workoutCalo" name={t.legendWorkoutCalo} stroke="#5EEAD4" strokeWidth={2.75} dot={{ r: 3.5 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

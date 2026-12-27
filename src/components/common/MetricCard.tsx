@@ -21,30 +21,30 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   unit,
   subtitle,
   icon: Icon,
-  iconBgColor = 'bg-emerald-500/10 dark:bg-[#00E599]/10',
-  iconColor = 'text-emerald-600 dark:text-[#00E599]',
+  iconBgColor = 'bg-teal-500/12 dark:bg-teal-400/15',
+  iconColor = 'text-teal-600 dark:text-teal-300',
   badge,
 }) => {
   return (
-    <div className="bg-white dark:bg-[#131822] rounded-2xl p-3.5 border border-slate-200/80 dark:border-white/[0.08] flex flex-col justify-between transition-colors">
+    <div className="glass-card rounded-2xl p-3.5 flex flex-col justify-between transition-colors">
       <div className="flex items-start justify-between gap-1.5 mb-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <div className={`w-7 h-7 rounded-lg ${iconBgColor} ${iconColor} flex items-center justify-center flex-shrink-0`}>
-            <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+          <div className={`w-7 h-7 rounded-xl ${iconBgColor} ${iconColor} border border-white/25 dark:border-white/10 flex items-center justify-center flex-shrink-0`}>
+            <Icon className="w-3.5 h-3.5" strokeWidth={1.85} />
           </div>
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 line-clamp-1 uppercase tracking-wide">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 line-clamp-1">
             {title}
           </span>
         </div>
 
         {badge && (
           <span
-            className={`text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 ${
+            className={`text-[10px] font-medium px-2 py-0.5 rounded-full border flex-shrink-0 ${
               badge.type === 'positive'
-                ? 'bg-emerald-500/15 dark:bg-[#00E599]/15 text-emerald-700 dark:text-[#00E599]'
+                ? 'bg-teal-500/12 dark:bg-teal-400/15 text-teal-700 dark:text-teal-300 border-teal-500/20'
                 : badge.type === 'negative'
-                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                : 'bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400'
+                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/20'
+                : 'bg-slate-200/60 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 border-slate-300/40 dark:border-white/10'
             }`}
           >
             {badge.text}
@@ -54,11 +54,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
       <div>
         <div className="flex items-baseline gap-1 tabular-nums">
-          <span className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">{value}</span>
-          {unit && <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">{unit}</span>}
+          <span className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">{value}</span>
+          {unit && <span className="text-[11px] font-normal text-slate-400 dark:text-slate-400">{unit}</span>}
         </div>
         {subtitle && (
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-semibold leading-snug">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-normal leading-snug">
             {subtitle}
           </p>
         )}

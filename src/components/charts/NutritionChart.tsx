@@ -66,13 +66,13 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[#131822] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] mb-4 transition-colors">
+    <div className="glass-card rounded-2xl p-4 mb-4 transition-colors">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
+          <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
             {t.chartNutritionTitle}
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
             {t.chartNutritionSub}
           </p>
         </div>
@@ -82,15 +82,33 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           {mode === 'bar' ? (
             <BarChart data={data} margin={{ top: 10, right: 10, left: -5, bottom: 0 }}>
+              <defs>
+                <linearGradient id="barProtein" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#7DD3FC" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#38BDF8" stopOpacity={0.65} />
+                </linearGradient>
+                <linearGradient id="barCarbs" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FDE047" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#F59E0B" stopOpacity={0.65} />
+                </linearGradient>
+                <linearGradient id="barFats" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FDA4AF" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#F472B6" stopOpacity={0.65} />
+                </linearGradient>
+                <linearGradient id="barFiber" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#2DD4BF" stopOpacity={0.65} />
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
               <YAxis unit="g" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 600, color: tickColor }} />
-              <Bar dataKey="protein" name="Protein" fill="#38BDF8" radius={[5, 5, 0, 0]} />
-              <Bar dataKey="carbs" name="Carbs" fill="#F59E0B" radius={[5, 5, 0, 0]} />
-              <Bar dataKey="fats" name="Fats" fill="#FB7185" radius={[5, 5, 0, 0]} />
-              <Bar dataKey="fiber" name="Fiber" fill="#00E599" radius={[5, 5, 0, 0]} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
+              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
+              <Bar dataKey="protein" name="Protein" fill="url(#barProtein)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="carbs" name="Carbs" fill="url(#barCarbs)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="fats" name="Fats" fill="url(#barFats)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="fiber" name="Fiber" fill="url(#barFiber)" radius={[6, 6, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={data} margin={{ top: 10, right: 10, left: -5, bottom: 0 }}>
@@ -98,11 +116,11 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
               <YAxis unit="g" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 600, color: tickColor }} />
-              <Line type="monotone" dataKey="protein" name="Protein" stroke="#38BDF8" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#F59E0B" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fats" name="Fats" stroke="#FB7185" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fiber" name="Fiber" stroke="#00E599" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
+              <Line type="monotone" dataKey="protein" name="Protein" stroke="#7DD3FC" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#FDE047" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fats" name="Fats" stroke="#FDA4AF" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fiber" name="Fiber" stroke="#5EEAD4" strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

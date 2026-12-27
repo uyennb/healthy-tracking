@@ -740,36 +740,28 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0A0D12] text-slate-900 dark:text-slate-100 pb-24 font-['Plus_Jakarta_Sans',sans-serif] transition-colors">
+    <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors">
       {/* Toast Notification Banner */}
       {toastMsg && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-950/95 backdrop-blur-md text-[#00E599] font-extrabold text-xs px-4 py-2.5 rounded-2xl shadow-xl border border-[#00E599]/30 animate-fadeIn flex items-center gap-2">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-card text-teal-700 dark:text-teal-300 font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
           <span>{toastMsg}</span>
         </div>
       )}
 
-      {/* Top Mobile Header */}
+      {/* Top Mobile Header (Deduplicated: Sync is in Profile, Profile is in BottomNav) */}
       <Header
-        logCount={logs.length}
-        profile={profile}
-        onOpenProfile={() => setActiveTab('profile')}
         language={language}
         onChangeLanguage={handleChangeLanguage}
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        syncCode={syncCode}
-        syncStatus={syncStatus}
-        gdriveConnected={gdriveConnected}
-        gdriveUser={gdriveUser}
-        onOpenCloudSync={() => setIsSyncModalOpen(true)}
         hasAppUpdate={hasAppUpdate}
         isCheckingUpdate={isCheckingUpdate}
         onRefreshApp={handleRefreshApp}
       />
 
       {hasAppUpdate && (
-        <div className="bg-amber-500 text-slate-950 px-4 py-2 shadow-sm">
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-extrabold">
+        <div className="bg-amber-400/90 dark:bg-amber-400 text-slate-950 px-4 py-2 backdrop-blur-md">
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-semibold">
             <span>
               {language === 'vi'
                 ? '🚀 Có phiên bản mới của NutriFit!'
@@ -778,7 +770,7 @@ export function App() {
             <button
               type="button"
               onClick={() => forceReloadApp()}
-              className="bg-slate-950 text-amber-400 hover:bg-slate-900 font-extrabold px-3 py-1 rounded-lg active:scale-95 transition whitespace-nowrap"
+              className="bg-slate-950 text-amber-300 hover:bg-slate-900 font-semibold px-3 py-1 rounded-lg active:scale-95 transition whitespace-nowrap"
             >
               {language === 'vi' ? 'Cập nhật ngay' : 'Update now'}
             </button>
@@ -843,32 +835,32 @@ export function App() {
 
             {/* Display Mode Selection: Bar vs Line */}
             <div className="flex items-center justify-between mt-4 mb-3 px-1">
-              <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 {t.displayTitle}
               </span>
 
-              <div className="flex items-center gap-1 bg-white dark:bg-[#131822] p-1 rounded-xl border border-slate-200/80 dark:border-white/[0.08]">
+              <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl">
                 <button
                   onClick={() => setDisplayMode('bar')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'bar'
-                      ? 'bg-[#00E599] text-slate-950 shadow-xs'
+                      ? 'glass-btn text-teal-600 dark:text-teal-300'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeBar}
                 >
-                  <BarChart3 className="w-4 h-4" />
+                  <BarChart3 className="w-4 h-4" strokeWidth={1.85} />
                 </button>
                 <button
                   onClick={() => setDisplayMode('line')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'line'
-                      ? 'bg-[#00E599] text-slate-950 shadow-xs'
+                      ? 'glass-btn text-teal-600 dark:text-teal-300'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeLine}
                 >
-                  <LineChartIcon className="w-4 h-4" />
+                  <LineChartIcon className="w-4 h-4" strokeWidth={1.85} />
                 </button>
               </div>
             </div>
@@ -878,40 +870,40 @@ export function App() {
               <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 <button
                   onClick={() => setChartCategory('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
+                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'all'
-                      ? 'bg-slate-900 dark:bg-[#00E599] text-white dark:text-slate-950 border-transparent'
-                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
+                      ? 'glass-btn-primary font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   {t.catAll}
                 </button>
                 <button
                   onClick={() => setChartCategory('nutrition')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
+                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'nutrition'
-                      ? 'bg-[#38BDF8] text-slate-950 border-transparent'
-                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
+                      ? 'bg-sky-400/20 border border-sky-400/50 text-sky-700 dark:text-sky-300 font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   {t.catNutrition}
                 </button>
                 <button
                   onClick={() => setChartCategory('energy')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
+                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'energy'
-                      ? 'bg-[#FF3B5C] text-white border-transparent'
-                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
+                      ? 'bg-rose-400/20 border border-rose-400/50 text-rose-700 dark:text-rose-300 font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   {t.catEnergy}
                 </button>
                 <button
                   onClick={() => setChartCategory('workout')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
+                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'workout'
-                      ? 'bg-purple-500 text-white border-transparent'
-                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
+                      ? 'bg-purple-400/20 border border-purple-400/50 text-purple-700 dark:text-purple-300 font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   {t.catWorkout}

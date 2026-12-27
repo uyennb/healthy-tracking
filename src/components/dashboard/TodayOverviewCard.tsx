@@ -57,26 +57,26 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const netBalance = caloIn - caloOut;
   const isDeficit = netBalance <= 0;
 
-  // SVG Ring calculation (Apple Fitness / WHOOP Gauge)
+  // SVG Ring calculation with luminous linearGradient
   const radius = 48;
   const circumference = 2 * Math.PI * radius;
   const intakeRatio =
     caloOut > 0
-      ? Math.min(1, Math.max(0.04, caloIn / caloOut))
+      ? Math.min(1, Math.max(0.05, caloIn / caloOut))
       : caloIn > 0
       ? 0.55
       : 0;
   const dashOffset = circumference * (1 - intakeRatio);
 
-  const ringStroke = !hasValidBalance
+  const ringGradId = !hasValidBalance
     ? caloIn > 0
-      ? '#38BDF8'
+      ? 'ringSky'
       : caloOut > 0
-      ? '#FF3B5C'
-      : '#64748B'
+      ? 'ringCoral'
+      : 'ringMuted'
     : isDeficit
-    ? '#00E599'
-    : '#F59E0B';
+    ? 'ringAqua'
+    : 'ringAmber';
 
   const shiftDay = (delta: number) => {
     try {
@@ -96,25 +96,49 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const isToday = selectedDate === todayStr;
 
   const macroBars = [
-    { label: 'Protein', val: protein, ref: 130, bar: 'bg-[#38BDF8]', text: 'text-sky-600 dark:text-[#38BDF8]' },
-    { label: 'Carbs', val: carbs, ref: 200, bar: 'bg-[#F59E0B]', text: 'text-amber-600 dark:text-[#F59E0B]' },
-    { label: 'Fats', val: fats, ref: 70, bar: 'bg-[#FB7185]', text: 'text-rose-500 dark:text-[#FB7185]' },
-    { label: 'Fiber', val: fiber, ref: 28, bar: 'bg-[#00E599]', text: 'text-emerald-600 dark:text-[#00E599]' },
+    {
+      label: 'Protein',
+      val: protein,
+      ref: 130,
+      bar: 'bg-gradient-to-r from-sky-400 to-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.35)]',
+      text: 'text-sky-600 dark:text-sky-300',
+    },
+    {
+      label: 'Carbs',
+      val: carbs,
+      ref: 200,
+      bar: 'bg-gradient-to-r from-amber-400 to-yellow-300 shadow-[0_0_10px_rgba(251,191,36,0.35)]',
+      text: 'text-amber-600 dark:text-amber-300',
+    },
+    {
+      label: 'Fats',
+      val: fats,
+      ref: 70,
+      bar: 'bg-gradient-to-r from-rose-400 to-pink-300 shadow-[0_0_10px_rgba(251,113,133,0.35)]',
+      text: 'text-rose-500 dark:text-rose-300',
+    },
+    {
+      label: 'Fiber',
+      val: fiber,
+      ref: 28,
+      bar: 'bg-gradient-to-r from-emerald-400 to-teal-300 shadow-[0_0_10px_rgba(45,212,191,0.35)]',
+      text: 'text-teal-600 dark:text-teal-300',
+    },
   ];
 
   return (
-    <div className="bg-white dark:bg-[#131822] rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-white/[0.08] mb-4 space-y-4 transition-colors">
-      {/* Top Row: Live Status + Date Stepper + Quick WHOOP Sync */}
+    <div className="glass-card rounded-3xl p-4 sm:p-5 mb-4 space-y-4 transition-colors">
+      {/* Top Row: Live Status + Date Stepper + Quick WHOOP Refresh */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {isToday && (
-              <span className="w-2 h-2 rounded-full bg-[#00E599] shadow-[0_0_8px_rgba(0,229,153,0.8)] flex-shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.85)] flex-shrink-0" />
             )}
-            <h2 className="text-xs font-extrabold text-slate-800 dark:text-white uppercase tracking-wider truncate">
+            <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider truncate">
               {isToday ? (isVI ? 'Hôm nay' : 'Today') : (isVI ? 'Theo dõi ngày' : 'Daily Log')}
             </h2>
-            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tabular-nums">
+            <span className="text-xs font-medium text-slate-400 dark:text-slate-400 tabular-nums">
               {formattedDate}
             </span>
           </div>
@@ -126,13 +150,13 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               type="button"
               disabled={isSyncingWhoop}
               onClick={onRefreshWhoop}
-              className="px-2 py-1.5 rounded-xl bg-slate-900 dark:bg-[#0A0D12] text-[#00E599] hover:bg-slate-800 border border-slate-800 dark:border-white/10 text-[10px] font-extrabold flex items-center gap-1 transition active:scale-95 disabled:opacity-50"
+              className="px-2.5 py-1.5 rounded-xl glass-btn text-teal-600 dark:text-teal-300 text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
               title={isVI ? 'Đồng bộ WHOOP mới nhất' : 'Sync latest WHOOP'}
             >
               {isSyncingWhoop ? (
                 <RefreshCw className="w-3 h-3 animate-spin" />
               ) : (
-                <Watch className="w-3 h-3" />
+                <Watch className="w-3 h-3" strokeWidth={1.85} />
               )}
               <span className="hidden xs:inline">WHOOP</span>
             </button>
@@ -142,27 +166,27 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             <button
               type="button"
               onClick={() => onEditLog(dayLog)}
-              className="p-1.5 rounded-xl bg-slate-100 dark:bg-[#1A2130] hover:bg-slate-200 dark:hover:bg-[#222B3E] text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-white/[0.06] transition"
+              className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
               title={t.editTooltip}
             >
-              <Edit2 className="w-3.5 h-3.5" strokeWidth={1.85} />
+              <Edit2 className="w-3.5 h-3.5" strokeWidth={1.75} />
             </button>
           )}
 
-          <div className="flex items-center bg-slate-100 dark:bg-[#0A0D12] rounded-xl p-0.5 border border-slate-200/60 dark:border-white/[0.06]">
+          <div className="flex items-center glass-subcard rounded-xl p-0.5">
             <button
               type="button"
               onClick={() => shiftDay(-1)}
-              className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#1A2130] transition"
+              className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition"
               title={isVI ? 'Ngày trước' : 'Previous day'}
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.85} />
             </button>
             {!isToday && (
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
-                className="px-1.5 text-[10px] font-extrabold text-emerald-700 dark:text-[#00E599] hover:underline"
+                className="px-1.5 text-[10px] font-semibold text-teal-600 dark:text-teal-300 hover:underline"
               >
                 {isVI ? 'Hôm nay' : 'Today'}
               </button>
@@ -171,47 +195,71 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               type="button"
               disabled={selectedDate >= todayStr}
               onClick={() => shiftDay(1)}
-              className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#1A2130] transition disabled:opacity-30"
+              className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition disabled:opacity-30"
               title={isVI ? 'Ngày sau' : 'Next day'}
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.85} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Hero Apple Fitness / WHOOP Activity Ring + Calo-In / TDEE Split */}
-      <div className="flex items-center gap-4 bg-slate-50/90 dark:bg-[#0A0D12]/90 rounded-2xl p-3.5 border border-slate-200/70 dark:border-white/[0.06]">
-        {/* Animated SVG Energy Ring */}
+      {/* Hero Luminous Activity Ring + Calo-In / TDEE Split */}
+      <div className="flex items-center gap-4 glass-subcard rounded-2xl p-3.5">
+        {/* Animated SVG Energy Ring with crystal gradients */}
         <div className="relative w-[114px] h-[114px] flex-shrink-0 flex items-center justify-center">
           <svg className="w-full h-full" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="ringAqua" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#5EEAD4" />
+                <stop offset="100%" stopColor="#34D399" />
+              </linearGradient>
+              <linearGradient id="ringAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FDE047" />
+                <stop offset="100%" stopColor="#FB923C" />
+              </linearGradient>
+              <linearGradient id="ringSky" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#7DD3FC" />
+                <stop offset="100%" stopColor="#60A5FA" />
+              </linearGradient>
+              <linearGradient id="ringCoral" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FDA4AF" />
+                <stop offset="100%" stopColor="#FB7185" />
+              </linearGradient>
+              <linearGradient id="ringMuted" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#94A3B8" />
+                <stop offset="100%" stopColor="#64748B" />
+              </linearGradient>
+            </defs>
+
             <circle
               cx="60"
               cy="60"
               r={radius}
               fill="none"
-              className="stroke-slate-200/90 dark:stroke-white/[0.08]"
-              strokeWidth="10"
+              className="stroke-slate-200/80 dark:stroke-white/[0.08]"
+              strokeWidth="9"
             />
             <circle
               cx="60"
               cy="60"
               r={radius}
               fill="none"
-              stroke={ringStroke}
-              strokeWidth="10"
+              stroke={`url(#${ringGradId})`}
+              strokeWidth="9"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
               transform="rotate(-90 60 60)"
               style={{
-                transition: 'stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease',
-                filter: hasValidBalance ? `drop-shadow(0 0 6px ${ringStroke}55)` : undefined,
+                transition: 'stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1)',
+                filter: hasValidBalance ? 'drop-shadow(0 0 8px rgba(94, 234, 212, 0.35))' : undefined,
               }}
             />
           </svg>
+
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2 tabular-nums">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-400">
               {!hasValidBalance
                 ? (caloIn > 0 ? (isVI ? 'Chờ TDEE' : 'No TDEE') : caloOut > 0 ? (isVI ? 'Chờ ăn' : 'No Intake') : 'Balance')
                 : isDeficit
@@ -219,19 +267,19 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                 : t.surplusLabel}
             </span>
             <span
-              className={`text-lg font-black leading-tight tracking-tight ${
+              className={`text-lg font-bold leading-tight tracking-tight ${
                 !hasValidBalance
-                  ? 'text-slate-500 dark:text-slate-400'
+                  ? 'text-slate-500 dark:text-slate-300'
                   : isDeficit
-                  ? 'text-emerald-600 dark:text-[#00E599]'
-                  : 'text-amber-600 dark:text-amber-400'
+                  ? 'text-teal-600 dark:text-teal-300'
+                  : 'text-amber-500 dark:text-amber-300'
               }`}
             >
               {!hasValidBalance
                 ? '--'
                 : `${isDeficit ? '-' : '+'}${Math.abs(netBalance).toLocaleString(numLoc)}`}
             </span>
-            <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500">kcal</span>
+            <span className="text-[9px] font-normal text-slate-400 dark:text-slate-400">kcal</span>
           </div>
         </div>
 
@@ -239,13 +287,13 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         <div className="flex-1 min-w-0 space-y-2.5 tabular-nums">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
+              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" />
                 <span>{isVI ? 'Nạp vào (In)' : 'Calo-In'}</span>
               </div>
-              <div className="text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">
+              <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
                 {caloIn.toLocaleString(numLoc)}{' '}
-                <span className="text-[11px] font-semibold text-slate-400">kcal</span>
+                <span className="text-[11px] font-normal text-slate-400">kcal</span>
               </div>
             </div>
 
@@ -253,30 +301,30 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMealsModal(true)}
-                className="text-[10px] font-extrabold text-emerald-700 dark:text-[#00E599] bg-white dark:bg-[#131822] px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 flex items-center gap-1 hover:border-emerald-400 transition active:scale-95 flex-shrink-0"
+                className="text-[11px] font-medium text-teal-700 dark:text-teal-300 glass-btn px-2.5 py-1 rounded-xl flex items-center gap-1 active:scale-95 flex-shrink-0"
               >
-                <Utensils className="w-3 h-3" />
+                <Utensils className="w-3 h-3" strokeWidth={1.85} />
                 <span>{meals.length} món</span>
               </button>
             )}
           </div>
 
-          <div className="h-px bg-slate-200/70 dark:bg-white/[0.06]" />
+          <div className="h-px bg-slate-200/70 dark:bg-white/[0.07]" />
 
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#FF3B5C]" />
+              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.65)]" />
                 <span>{isVI ? 'Tiêu thụ (TDEE)' : 'TDEE Out'}</span>
               </div>
-              <div className="text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">
+              <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
                 {caloOut.toLocaleString(numLoc)}{' '}
-                <span className="text-[11px] font-semibold text-slate-400">kcal</span>
+                <span className="text-[11px] font-normal text-slate-400">kcal</span>
               </div>
             </div>
 
             {dayLog?.whoopSyncedAt && (
-              <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#00E599]/10 text-emerald-700 dark:text-[#00E599] border border-[#00E599]/20">
+              <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-500/12 dark:bg-teal-400/15 text-teal-700 dark:text-teal-300 border border-teal-500/20">
                 WHOOP
               </span>
             )}
@@ -284,15 +332,15 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         </div>
       </div>
 
-      {/* Garmin-style Macro Progress Bars */}
+      {/* Garmin-style Luminous Macro Progress Bars */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
         {macroBars.map(m => {
           const pct = Math.min(100, Math.round((m.val / m.ref) * 100));
           return (
-            <div key={m.label} className="bg-slate-50/80 dark:bg-[#0A0D12]/80 rounded-xl p-2.5 border border-slate-200/60 dark:border-white/[0.06] space-y-1.5">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{m.label}</span>
-                <span className={`font-black text-xs ${m.text}`}>{m.val}g</span>
+            <div key={m.label} className="glass-subcard rounded-xl p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-medium text-slate-500 dark:text-slate-400">{m.label}</span>
+                <span className={`font-semibold text-xs ${m.text}`}>{m.val}g</span>
               </div>
               <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
                 <div
@@ -306,37 +354,37 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
       </div>
 
       {/* Minimal Workout Strain Row */}
-      <div className="flex items-center justify-between bg-slate-50/80 dark:bg-[#0A0D12]/80 rounded-xl px-3.5 py-2.5 border border-slate-200/60 dark:border-white/[0.06] tabular-nums">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-          <Dumbbell className="w-4 h-4 text-purple-600 dark:text-purple-400" strokeWidth={2} />
+      <div className="flex items-center justify-between glass-subcard rounded-xl px-3.5 py-2.5 tabular-nums">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <Dumbbell className="w-4 h-4 text-purple-500 dark:text-purple-300" strokeWidth={1.85} />
           <span>{isVI ? 'Luyện tập' : 'Workout'}</span>
         </div>
         <div className="flex items-center gap-3 text-xs">
-          <span className="font-mono font-extrabold text-purple-600 dark:text-purple-400">
+          <span className="font-mono font-semibold text-purple-600 dark:text-purple-300">
             {formatWorkoutDurationHMS(workoutDuration)}
           </span>
           <span className="text-slate-300 dark:text-white/15">|</span>
-          <span className="font-bold text-slate-600 dark:text-slate-300">
+          <span className="font-medium text-slate-600 dark:text-slate-300">
             ~{workoutCalo.toLocaleString(numLoc)} kcal
           </span>
         </div>
       </div>
 
       {!hasAnyData && (
-        <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 font-medium">
+        <p className="text-[11px] text-center text-slate-400 dark:text-slate-400 font-normal">
           {isVI ? 'Chưa có dữ liệu ngày này — bấm (+) bên dưới để nhập bữa ăn.' : 'No data yet — tap (+) below to log a meal.'}
         </p>
       )}
 
       {/* Hidden Meal Details iOS Bottom Sheet */}
       {showMealsModal && meals.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white dark:bg-[#131822] rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 shadow-2xl border-t sm:border border-slate-200 dark:border-white/10 max-h-[85vh] overflow-y-auto space-y-3 animate-sheetUp">
-            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto sm:hidden" />
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/[0.08]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn">
+          <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[85vh] overflow-y-auto space-y-3 animate-sheetUp">
+            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden" />
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200/70 dark:border-white/[0.08]">
               <div>
-                <h4 className="font-extrabold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-emerald-600 dark:text-[#00E599]" />
+                <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
+                  <Utensils className="w-4 h-4 text-teal-600 dark:text-teal-300" strokeWidth={1.85} />
                   <span>{isVI ? `Bữa ăn ngày ${formattedDate}` : `Meals (${formattedDate})`}</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -346,7 +394,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMealsModal(false)}
-                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -354,13 +402,13 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
 
             <div className="space-y-2">
               {meals.map(meal => (
-                <div key={meal.id} className="bg-slate-50 dark:bg-[#0A0D12] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-3 space-y-1.5">
+                <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-extrabold text-sky-600 dark:text-[#38BDF8] tabular-nums">{meal.calories} kcal</span>
+                    <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
+                    <span className="text-xs font-semibold text-sky-600 dark:text-sky-300 tabular-nums">{meal.calories} kcal</span>
                   </div>
                   {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">
                     P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · Xơ {meal.fiber}g
                   </p>
                   {meal.ingredients && meal.ingredients.length > 0 && (

@@ -33,11 +33,11 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
   }
 
   return (
-    <div className="bg-white dark:bg-[#131822] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] overflow-hidden mb-6 transition-colors">
-      <div className="p-4 bg-slate-50/80 dark:bg-[#0F141D] border-b border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between">
+    <div className="glass-card rounded-2xl overflow-hidden mb-6 transition-colors">
+      <div className="p-4 bg-slate-50/60 dark:bg-white/[0.03] border-b border-slate-200/70 dark:border-white/[0.07] flex items-center justify-between">
         <div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">{t.tableTitle}</h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+          <h3 className="font-semibold text-slate-900 dark:text-white text-sm">{t.tableTitle}</h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
             {t.tableSubtitle.replace('{count}', String(logs.length))}
           </p>
         </div>
@@ -46,23 +46,23 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
       <div className="log-table-wrapper overflow-x-auto w-full">
         <table className="log-table w-full text-left border-collapse text-xs tabular-nums">
           <thead>
-            <tr className="bg-slate-100/80 dark:bg-[#0A0D12] text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-white/[0.08]">
+            <tr className="bg-slate-100/70 dark:bg-[#0D1424]/70 text-slate-600 dark:text-slate-400 font-medium border-b border-slate-200/80 dark:border-white/[0.08]">
               <th className="log-col-date py-2.5 sm:py-3 px-2 sm:px-3 min-w-[95px] whitespace-nowrap">{t.tableDate}</th>
-              <th className="log-col-caloin py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-600 dark:text-[#38BDF8] min-w-[65px] whitespace-nowrap">{t.tableCaloIn}</th>
-              <th className="log-col-protein py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-700 dark:text-sky-400 min-w-[55px] whitespace-nowrap">{t.tableProtein}</th>
-              <th className="log-col-carbs py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-amber-600 dark:text-amber-400 min-w-[55px] whitespace-nowrap">{t.tableCarbs}</th>
-              <th className="log-col-fats py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-400 min-w-[52px] whitespace-nowrap">{t.tableFats}</th>
-              <th className="log-col-fiber py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-emerald-600 dark:text-[#00E599] min-w-[52px] whitespace-nowrap">{t.tableFiber}</th>
-              <th className="log-col-workout py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-purple-600 dark:text-purple-400 min-w-[62px] whitespace-nowrap">{t.tableWorkoutMin}</th>
-              <th className="log-col-burn py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-cyan-600 dark:text-cyan-400 min-w-[55px] whitespace-nowrap">{t.tableWorkoutCalo}</th>
-              <th className="log-col-tdee py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-600 dark:text-[#FF3B5C] min-w-[65px] whitespace-nowrap">{t.tableTDEE}</th>
+              <th className="log-col-caloin py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-600 dark:text-sky-300 min-w-[65px] whitespace-nowrap">{t.tableCaloIn}</th>
+              <th className="log-col-protein py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-600 dark:text-sky-300 min-w-[55px] whitespace-nowrap">{t.tableProtein}</th>
+              <th className="log-col-carbs py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-amber-600 dark:text-amber-300 min-w-[55px] whitespace-nowrap">{t.tableCarbs}</th>
+              <th className="log-col-fats py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-300 min-w-[52px] whitespace-nowrap">{t.tableFats}</th>
+              <th className="log-col-fiber py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-teal-600 dark:text-teal-300 min-w-[52px] whitespace-nowrap">{t.tableFiber}</th>
+              <th className="log-col-workout py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-purple-600 dark:text-purple-300 min-w-[62px] whitespace-nowrap">{t.tableWorkoutMin}</th>
+              <th className="log-col-burn py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-cyan-600 dark:text-cyan-300 min-w-[55px] whitespace-nowrap">{t.tableWorkoutCalo}</th>
+              <th className="log-col-tdee py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-300 min-w-[65px] whitespace-nowrap">{t.tableTDEE}</th>
               <th className="log-col-deficit py-2.5 sm:py-3 px-1.5 sm:px-2 text-right min-w-[65px] whitespace-nowrap">{t.tableNetDeficit}</th>
               <th className="log-col-actions py-2.5 sm:py-3 px-2 sm:px-3 text-center min-w-[55px] whitespace-nowrap">{t.tableActions}</th>
             </tr>
           </thead>
 
           {/* Average Row */}
-          <tbody className="bg-emerald-50/60 dark:bg-[#00E599]/[0.06] font-bold border-b-2 border-emerald-200 dark:border-[#00E599]/25 text-slate-800 dark:text-slate-100">
+          <tbody className="bg-teal-500/8 dark:bg-teal-400/[0.07] font-semibold border-b-2 border-teal-500/25 text-slate-800 dark:text-slate-100">
             <tr>
               <td className="log-col-date py-2 sm:py-2.5 px-2 sm:px-3 text-emerald-800 dark:text-[#00E599] font-extrabold whitespace-nowrap">
                 <div className="flex items-center gap-1">
