@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Crown,
   Download,
   Dumbbell,
@@ -71,18 +72,46 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   );
 
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
+  const [showAllModal, setShowAllModal] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!selectedBadge) return;
+    if (!selectedBadge && !showAllModal) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [selectedBadge]);
+  }, [selectedBadge, showAllModal]);
+
+  // Compact 4-badge preview shown directly on Profile so the page scrolls effortlessly
+  const featuredBadges = useMemo(() => {
+    const unlockedHighestByTrack = new Map<string, AchievementBadge>();
+    for (const b of summary.badges) {
+      if (b.unlocked) {
+        unlockedHighestByTrack.set(b.trackId, b);
+      }
+    }
+    const unlockedList = Array.from(unlockedHighestByTrack.values()).sort(
+      (a, b) => b.level - a.level
+    );
+    const upcomingList = summary.badges
+      .filter(b => !b.unlocked && b.progressPct > 0)
+      .sort((a, b) => b.progressPct - a.progressPct);
+    const fallbackLocked = summary.badges.filter(b => !b.unlocked);
+
+    const picked: AchievementBadge[] = [];
+    const seen = new Set<string>();
+    for (const item of [...unlockedList, ...upcomingList, ...fallbackLocked]) {
+      if (seen.has(item.id)) continue;
+      picked.push(item);
+      seen.add(item.id);
+      if (picked.length >= 4) break;
+    }
+    return picked;
+  }, [summary.badges]);
 
   const relatedTrackBadges = useMemo(() => {
     if (!selectedBadge) return [];
@@ -142,8 +171,68 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     }
   };
 
+  const renderFullBadgeCard = (badge: AchievementBadge) => {
+    const IconComp = ICON_MAP[badge.iconKey];
+    return (
+      <button
+        key={badge.id}
+        type="button"
+        onClick={() => handleOpenBadgePreview(badge)}
+        className={`text-left rounded-2xl p-3 transition-all active:scale-[0.98] flex items-center gap-3 ${
+          badge.unlocked
+            ? 'bg-white/[0.06] border border-amber-400/30 hover:border-amber-400/60'
+            : 'bg-white/[0.03] border border-white/[0.07] opacity-80 hover:opacity-100'
+        }`}
+      >
+        <div className="flex-shrink-0 relative">
+          <WhoopBadgeIcon
+            icon={IconComp}
+            tone={badge.unlocked ? badge.tone : 'slate'}
+            variant={badge.unlocked ? 'ombre' : 'clean'}
+            size="lg"
+          />
+          {!badge.unlocked && (
+            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0B0F17] border border-white/20 flex items-center justify-center">
+              <Lock className="w-2.5 h-2.5 text-slate-400" />
+            </span>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-xs font-semibold text-white truncate">
+              {badge.title}
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          </div>
+          <p className="text-[10px] text-slate-400 truncate">
+            {badge.subtitle}
+          </p>
+
+          <div className="flex items-center gap-2 pt-0.5 tabular-nums">
+            <div className="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  badge.unlocked
+                    ? 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B]'
+                    : 'bg-slate-500'
+                }`}
+                style={{
+                  width: `${Math.max(badge.progressPct > 0 ? 8 : 0, badge.progressPct)}%`,
+                }}
+              />
+            </div>
+            <span className="text-[10px] font-medium text-slate-300 whitespace-nowrap">
+              {badge.unlocked ? badge.heroMetric : badge.progressLabel}
+            </span>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
   return (
-    <div className="glass-card rounded-3xl p-4 space-y-4">
+    <div className="glass-card rounded-3xl p-4 space-y-3.5">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -153,19 +242,24 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               <span>{isVI ? 'Thành Tích & Huy Hiệu' : 'Streaks & Badges'}</span>
               <InfinityIcon className="w-3.5 h-3.5 text-amber-500 dark:text-[#FACC15]" />
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
               {summary.unlockedCount}/{summary.totalCount}+{' '}
-              {isVI ? 'cấp bậc · Mở mốc mới bất tận' : 'tiers · Endless progression'}
+              {isVI ? 'đã mở' : 'unlocked'} · -{summary.cumulativeDeficitKcal.toLocaleString(numLoc)} kcal
             </p>
           </div>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30 tabular-nums flex-shrink-0">
-          -{summary.cumulativeDeficitKcal.toLocaleString(numLoc)} kcal
-        </span>
+        <button
+          type="button"
+          onClick={() => setShowAllModal(true)}
+          className="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] flex items-center gap-0.5 active:scale-95 flex-shrink-0"
+        >
+          <span>{isVI ? 'View all' : 'View all'}</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* WHOOP Profile-style Top 3 Streaks Row */}
-      <div className="grid grid-cols-3 gap-2 glass-subcard rounded-2xl p-3 text-center tabular-nums">
+      <div className="grid grid-cols-3 gap-2 glass-subcard rounded-2xl p-2.5 text-center tabular-nums">
         <div className="flex flex-col items-center gap-1">
           <WhoopBadgeIcon
             icon={Flame}
@@ -212,135 +306,153 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
       </div>
 
-      {/* WHOOP Notable Stats / Personal Records */}
-      <div className="space-y-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
-          {isVI ? 'Kỷ Lục Cá Nhân (Notable Stats)' : 'Notable Stats (Personal Records)'}
-        </p>
-        <div className="grid grid-cols-2 gap-2 tabular-nums">
-          {summary.notableStats.map(stat => {
-            const StatIcon = ICON_MAP[stat.iconKey];
-            return (
-              <div
-                key={stat.id}
-                className="glass-subcard rounded-xl px-2.5 py-2 flex items-center gap-2 min-w-0"
-              >
-                <WhoopBadgeIcon icon={StatIcon} tone={stat.tone} size="sm" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                    {stat.valueLabel}
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {stat.label}
-                  </p>
-                </div>
+      {/* Compact Notable Stats (2x2) */}
+      <div className="grid grid-cols-2 gap-2 tabular-nums">
+        {summary.notableStats.map(stat => {
+          const StatIcon = ICON_MAP[stat.iconKey];
+          return (
+            <div
+              key={stat.id}
+              className="glass-subcard rounded-xl px-2.5 py-2 flex items-center gap-2 min-w-0"
+            >
+              <WhoopBadgeIcon icon={StatIcon} tone={stat.tone} size="sm" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  {stat.valueLabel}
+                </p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {stat.label}
+                </p>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Endless Filter Chips */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        {([
-          { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${summary.totalCount}+)` },
-          { id: 'unlocked', label: `${isVI ? 'Đã đạt' : 'Unlocked'} (${summary.unlockedCount})` },
-          { id: 'next', label: isVI ? 'Mục tiêu kế' : 'Next Up' },
-          { id: 'streak', label: isVI ? 'Chuỗi ngày' : 'Streaks' },
-          { id: 'deficit', label: isVI ? 'Thâm hụt' : 'Deficit' },
-          { id: 'workout', label: isVI ? 'Tập luyện' : 'Workout' },
-          { id: 'longterm', label: isVI ? 'Dài hạn' : 'Long-Term' },
-        ] as { id: FilterMode; label: string }[]).map(tab => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFilterMode(tab.id)}
-            className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
-              filterMode === tab.id
-                ? 'glass-btn-primary font-semibold'
-                : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Compact 4 Featured Badges Strip on Profile */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {featuredBadges.map(badge => {
+          const IconComp = ICON_MAP[badge.iconKey];
+          return (
+            <button
+              key={badge.id}
+              type="button"
+              onClick={() => handleOpenBadgePreview(badge)}
+              className={`rounded-2xl p-2.5 text-center flex flex-col items-center gap-1.5 transition active:scale-95 ${
+                badge.unlocked
+                  ? 'glass-subcard border border-amber-500/30 dark:border-amber-400/25'
+                  : 'glass-subcard opacity-80'
+              }`}
+            >
+              <div className="relative">
+                <WhoopBadgeIcon
+                  icon={IconComp}
+                  tone={badge.unlocked ? badge.tone : 'slate'}
+                  variant={badge.unlocked ? 'ombre' : 'clean'}
+                  size="md"
+                />
+                {!badge.unlocked && (
+                  <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-slate-800 dark:bg-[#12161D] border border-white/20 flex items-center justify-center">
+                    <Lock className="w-2 h-2 text-slate-400" />
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] font-semibold text-slate-900 dark:text-white line-clamp-1 w-full">
+                {badge.title}
+              </span>
+              <span className="text-[10px] font-medium text-amber-600 dark:text-[#FACC15] tabular-nums">
+                {badge.unlocked ? badge.heroMetric : `${badge.progressPct}%`}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Scrollable Endless Achievements Catalog Grid */}
-      <div className="max-h-[430px] overflow-y-auto pr-0.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {filteredBadges.length === 0 ? (
-          <p className="col-span-full text-center text-xs text-slate-400 py-6">
-            {isVI ? 'Chưa có huy hiệu ở mục này — tiếp tục ghi chép nhé!' : 'No badges here yet — keep logging!'}
-          </p>
-        ) : (
-          filteredBadges.map(badge => {
-            const IconComp = ICON_MAP[badge.iconKey];
-            return (
-              <button
-                key={badge.id}
-                type="button"
-                onClick={() => handleOpenBadgePreview(badge)}
-                className={`text-left rounded-2xl p-3 transition-all active:scale-[0.98] flex items-center gap-3 ${
-                  badge.unlocked
-                    ? 'glass-subcard border border-amber-500/35 dark:border-amber-400/30 hover:border-amber-500/60'
-                    : 'glass-subcard opacity-85 hover:opacity-100'
-                }`}
-              >
-                <div className="flex-shrink-0 relative">
-                  <WhoopBadgeIcon
-                    icon={IconComp}
-                    tone={badge.unlocked ? badge.tone : 'slate'}
-                    variant={badge.unlocked ? 'ombre' : 'clean'}
-                    size="lg"
-                  />
-                  {!badge.unlocked && (
-                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-800 dark:bg-[#12161D] border border-white/20 flex items-center justify-center">
-                      <Lock className="w-2.5 h-2.5 text-slate-400" />
-                    </span>
-                  )}
-                </div>
+      {/* View All Badges CTA */}
+      <button
+        type="button"
+        onClick={() => setShowAllModal(true)}
+        className="w-full py-2 rounded-xl glass-subcard hover:bg-white/60 dark:hover:bg-white/[0.07] text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1 transition"
+      >
+        <span>
+          {isVI
+            ? `Xem tất cả ${summary.totalCount}+ huy hiệu & cột mốc`
+            : `View all ${summary.totalCount}+ achievements`}
+        </span>
+        <ChevronRight className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
+      </button>
 
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                      {badge.title}
-                    </span>
-                    <Share2 className="w-3 h-3 text-amber-600 dark:text-[#FACC15] flex-shrink-0" />
-                  </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {badge.subtitle}
+      {/* Full-Screen ALL ACHIEVEMENTS Portal */}
+      {showAllModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[65] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col">
+            <div className="sticky top-0 z-10 bg-[#0B0F17]/90 backdrop-blur-xl border-b border-white/[0.08] px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 space-y-2.5">
+              <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAllModal(false)}
+                  className="p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
+                  aria-label={isVI ? 'Quay lại' : 'Back'}
+                >
+                  <ChevronLeft className="w-6 h-6" strokeWidth={2} />
+                </button>
+                <div className="text-center">
+                  <h4 className="text-xs font-semibold tracking-[0.16em] uppercase text-white">
+                    {isVI ? 'TẤT CẢ THÀNH TÍCH' : 'ALL ACHIEVEMENTS'}
+                  </h4>
+                  <p className="text-[10px] text-slate-400 tabular-nums">
+                    {summary.unlockedCount}/{summary.totalCount}+ {isVI ? 'cấp bậc mở khóa' : 'unlocked tiers'}
                   </p>
-
-                  <div className="flex items-center gap-2 pt-0.5 tabular-nums">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          badge.unlocked
-                            ? 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B]'
-                            : 'bg-slate-400 dark:bg-slate-500'
-                        }`}
-                        style={{
-                          width: `${Math.max(badge.progressPct > 0 ? 8 : 0, badge.progressPct)}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      {badge.unlocked ? badge.heroMetric : badge.progressLabel}
-                    </span>
-                  </div>
                 </div>
-              </button>
-            );
-          })
+                <div className="w-9" />
+              </div>
+
+              <div className="max-w-2xl mx-auto flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {([
+                  { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${summary.totalCount}+)` },
+                  { id: 'unlocked', label: `${isVI ? 'Đã đạt' : 'Unlocked'} (${summary.unlockedCount})` },
+                  { id: 'next', label: isVI ? 'Mục tiêu kế' : 'Next Up' },
+                  { id: 'streak', label: isVI ? 'Chuỗi ngày' : 'Streaks' },
+                  { id: 'deficit', label: isVI ? 'Thâm hụt' : 'Deficit' },
+                  { id: 'workout', label: isVI ? 'Tập luyện' : 'Workout' },
+                  { id: 'longterm', label: isVI ? 'Dài hạn' : 'Long-Term' },
+                ] as { id: FilterMode; label: string }[]).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilterMode(tab.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
+                      filterMode === tab.id
+                        ? 'glass-btn-primary font-semibold'
+                        : 'bg-white/[0.06] border border-white/10 text-slate-300 font-medium'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="max-w-2xl w-full mx-auto px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {filteredBadges.length === 0 ? (
+                <p className="col-span-full text-center text-xs text-slate-400 py-10">
+                  {isVI ? 'Chưa có huy hiệu ở mục này — tiếp tục ghi chép nhé!' : 'No badges here yet — keep logging!'}
+                </p>
+              ) : (
+                filteredBadges.map(renderFullBadgeCard)
+              )}
+            </div>
+          </div>,
+          document.body
         )}
-      </div>
 
       {/* Full-Screen WHOOP-style Achievement Detail Portal */}
       {selectedBadge &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[70] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col"
+            className="fixed inset-0 z-[80] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col"
             style={{
               backgroundImage: selectedBadge.unlocked
                 ? selectedBadge.tone === 'emerald'
