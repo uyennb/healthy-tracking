@@ -99,11 +99,11 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                       <button
                         type="button"
                         onClick={() => setInspectingMealsLog(log)}
-                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-[#00E599] bg-emerald-500/10 dark:bg-[#00E599]/10 hover:bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/20 dark:border-[#00E599]/25 transition"
-                        title="Xem chi tiết các bữa ăn đã nhập"
+                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-blue-600 dark:text-[#60A5FA] bg-blue-500/10 hover:bg-blue-500/20 px-1.5 py-0.5 rounded border border-blue-500/25 transition"
+                        title={language === 'vi' ? 'Xem bữa ăn' : 'View meals'}
                       >
                         <Utensils className="w-2.5 h-2.5" />
-                        <span>{log.meals.length} món</span>
+                        <span>{log.meals.length} {language === 'vi' ? 'món' : 'items'}</span>
                       </button>
                     )}
                   </td>
@@ -154,18 +154,18 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
             <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto sm:hidden" />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/[0.08]">
               <div>
-                <h4 className="font-extrabold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-emerald-600 dark:text-[#00E599]" />
+                <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
+                  <Utensils className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]" />
                   <span>{formatDateLang(inspectingMealsLog.date, language)}</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {inspectingMealsLog.meals.length} bữa ăn · Tổng {inspectingMealsLog.caloIn} kcal
+                  {inspectingMealsLog.meals.length} {language === 'vi' ? 'bữa' : 'meals'} · {inspectingMealsLog.caloIn} kcal
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectingMealsLog(null)}
-                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-full glass-btn text-slate-400"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -173,14 +173,14 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
 
             <div className="space-y-2">
               {inspectingMealsLog.meals.map(meal => (
-                <div key={meal.id} className="bg-slate-50 dark:bg-[#0A0D12] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-3 space-y-1.5">
+                <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-extrabold text-sky-600 dark:text-[#38BDF8] tabular-nums">{meal.calories} kcal</span>
+                    <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
+                    <span className="text-xs font-semibold text-blue-600 dark:text-[#60A5FA] tabular-nums">{meal.calories} kcal</span>
                   </div>
                   {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-                    P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · Xơ {meal.fiber}g
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">
+                    P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · {language === 'vi' ? 'Xơ' : 'Fiber'} {meal.fiber}g
                   </p>
                   {meal.ingredients && meal.ingredients.length > 0 && (
                     <div className="pt-1 mt-1 border-t border-slate-200/60 dark:border-white/[0.06] space-y-0.5">
@@ -193,7 +193,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                     </div>
                   )}
                   <div className="pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
-                    <SaveToLibraryButton meal={meal} />
+                    <SaveToLibraryButton meal={meal} language={language} />
                   </div>
                 </div>
               ))}

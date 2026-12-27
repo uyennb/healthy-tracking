@@ -107,18 +107,18 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
             <BarChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="barDuration" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#D8B4FE" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#A855F7" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#A78BFA" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barBurn" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#2DD4BF" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#4ADE80" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#16A34A" stopOpacity={0.85} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
-              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#C084FC' }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#5EEAD4' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A78BFA' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#4ADE80' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
               <Bar yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="url(#barDuration)" radius={[6, 6, 0, 0]} />
@@ -128,12 +128,12 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
             <LineChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
-              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#C084FC' }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#5EEAD4' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A78BFA' }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#4ADE80' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#C084FC" strokeWidth={2.75} dot={{ r: 3.5 }} />
-              <Line yAxisId="right" type="monotone" dataKey="workoutCalo" name={t.legendWorkoutCalo} stroke="#5EEAD4" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A78BFA" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line yAxisId="right" type="monotone" dataKey="workoutCalo" name={t.legendWorkoutCalo} stroke="#4ADE80" strokeWidth={2.75} dot={{ r: 3.5 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

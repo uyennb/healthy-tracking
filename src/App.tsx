@@ -844,7 +844,7 @@ export function App() {
                   onClick={() => setDisplayMode('bar')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'bar'
-                      ? 'glass-btn text-teal-600 dark:text-teal-300'
+                      ? 'glass-btn text-blue-600 dark:text-[#60A5FA]'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeBar}
@@ -855,7 +855,7 @@ export function App() {
                   onClick={() => setDisplayMode('line')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'line'
-                      ? 'glass-btn text-teal-600 dark:text-teal-300'
+                      ? 'glass-btn text-blue-600 dark:text-[#60A5FA]'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeLine}
@@ -882,7 +882,7 @@ export function App() {
                   onClick={() => setChartCategory('nutrition')}
                   className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'nutrition'
-                      ? 'bg-sky-400/20 border border-sky-400/50 text-sky-700 dark:text-sky-300 font-semibold'
+                      ? 'bg-blue-500/20 border border-blue-500/50 text-blue-700 dark:text-[#60A5FA] font-semibold'
                       : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
@@ -892,7 +892,7 @@ export function App() {
                   onClick={() => setChartCategory('energy')}
                   className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'energy'
-                      ? 'bg-rose-400/20 border border-rose-400/50 text-rose-700 dark:text-rose-300 font-semibold'
+                      ? 'bg-rose-500/20 border border-rose-500/50 text-rose-700 dark:text-[#FB7185] font-semibold'
                       : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
@@ -902,7 +902,7 @@ export function App() {
                   onClick={() => setChartCategory('workout')}
                   className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'workout'
-                      ? 'bg-purple-400/20 border border-purple-400/50 text-purple-700 dark:text-purple-300 font-semibold'
+                      ? 'bg-violet-500/20 border border-violet-500/50 text-violet-700 dark:text-[#A78BFA] font-semibold'
                       : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch, Sun, Moon } from 'lucide-react';
 import { UserProfile, Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
+import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { GoogleUser } from '../../services/googleDriveService';
 import { WhoopUser } from '../../services/whoopService';
 import { getTranslation } from '../../utils/i18n';
@@ -389,23 +390,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </form>
 
-      {/* Cloud Sync Section (Sole Sync entrypoint — deduplicated from Header) */}
+      {/* Cloud Sync Section */}
       {onOpenCloudSync && (
         <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-teal-500/15 dark:bg-teal-400/15 text-teal-600 dark:text-teal-300 border border-teal-500/20 flex items-center justify-center">
-              <Sparkles className="w-4 h-4" strokeWidth={1.85} />
-            </div>
+            <WhoopBadgeIcon icon={Sparkles} tone="emerald" size="md" />
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
                 {language === 'vi' ? 'Đồng bộ Google Drive' : 'Google Drive Sync'}
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                 {gdriveConnected
-                  ? (gdriveUser?.email || (language === 'vi' ? 'Đã kết nối Google Drive' : 'Google Drive Connected'))
+                  ? (gdriveUser?.email || (language === 'vi' ? 'Đã kết nối' : 'Connected'))
                   : (syncCode
-                      ? `Mã: ${syncCode}`
-                      : (language === 'vi' ? 'Lưu trên Google Drive cá nhân, an toàn vĩnh viễn' : 'Safe sync on your personal Google Drive'))}
+                      ? `Code: ${syncCode}`
+                      : (language === 'vi' ? 'Lưu trên Drive cá nhân' : 'Save on personal Drive'))}
               </p>
             </div>
           </div>
@@ -413,9 +412,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={onOpenCloudSync}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl glass-btn text-teal-700 dark:text-teal-300 active:scale-95"
+            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl glass-btn text-blue-600 dark:text-[#60A5FA] active:scale-95"
           >
-            <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage Sync') : (language === 'vi' ? 'Bật Sync' : 'Enable Sync')}</span>
+            <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage') : (language === 'vi' ? 'Bật Sync' : 'Enable')}</span>
           </button>
         </div>
       )}
@@ -424,15 +423,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {onOpenWhoopSync && (
         <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/15 dark:bg-sky-400/15 text-sky-600 dark:text-sky-300 flex items-center justify-center border border-sky-400/25">
-              <Watch className="w-4 h-4" strokeWidth={1.85} />
-            </div>
+            <WhoopBadgeIcon icon={Watch} tone="blue" size="md" />
             <div>
-              <h4 className="font-semibold text-slate-900 dark:text-white text-xs">WHOOP Integration</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white text-xs">WHOOP</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                 {whoopConnected
-                  ? (whoopUser?.name || whoopUser?.email || (language === 'vi' ? 'Đã liên kết WHOOP' : 'WHOOP Connected'))
-                  : (language === 'vi' ? 'Tự lấy Thời gian tập, Calo tập & TDEE' : 'Auto-sync Workout Duration, Burn & TDEE')}
+                  ? (whoopUser?.name || whoopUser?.email || (language === 'vi' ? 'Đã liên kết' : 'Connected'))
+                  : (language === 'vi' ? 'Tự lấy Tập luyện & TDEE' : 'Auto-sync Workout & TDEE')}
               </p>
             </div>
           </div>
@@ -450,12 +447,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Data Management Section */}
       <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl glass-subcard text-slate-600 dark:text-slate-300 flex items-center justify-center">
-            <Database className="w-4 h-4 text-teal-600 dark:text-teal-300" strokeWidth={1.85} />
-          </div>
+          <WhoopBadgeIcon icon={Database} tone="gold" size="md" />
           <div>
-            <h4 className="font-semibold text-slate-900 dark:text-white text-xs">{language === 'vi' ? 'Quản lý Dữ liệu App' : 'App Data Management'}</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{language === 'vi' ? 'Xuất Excel (.xlsx) / JSON, Khôi phục sao lưu' : 'Export Excel (.xlsx) / JSON, Restore backup'}</p>
+            <h4 className="font-semibold text-slate-900 dark:text-white text-xs">{language === 'vi' ? 'Dữ liệu & Sao lưu' : 'Data & Backup'}</h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{language === 'vi' ? 'Xuất Excel (.xlsx) / JSON' : 'Export Excel (.xlsx) / JSON'}</p>
           </div>
         </div>
 
@@ -464,7 +459,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onClick={onOpenDataManagement}
           className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl glass-btn text-slate-700 dark:text-slate-200 active:scale-95"
         >
-          <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-300" strokeWidth={1.85} />
+          <Download className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.8} />
           <span>{t.navData}</span>
         </button>
       </div>

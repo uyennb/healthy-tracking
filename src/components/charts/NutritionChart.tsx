@@ -84,20 +84,20 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
             <BarChart data={data} margin={{ top: 10, right: 10, left: -5, bottom: 0 }}>
               <defs>
                 <linearGradient id="barProtein" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7DD3FC" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#38BDF8" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#60A5FA" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#2563EB" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barCarbs" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FDE047" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#F59E0B" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#FACC15" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#CA8A04" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barFats" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FDA4AF" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#F472B6" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#FB7185" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#E11D48" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barFiber" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#2DD4BF" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#4ADE80" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#16A34A" stopOpacity={0.85} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
@@ -117,10 +117,10 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
               <YAxis unit="g" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line type="monotone" dataKey="protein" name="Protein" stroke="#7DD3FC" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#FDE047" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fats" name="Fats" stroke="#FDA4AF" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fiber" name="Fiber" stroke="#5EEAD4" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="protein" name="Protein" stroke="#3B82F6" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#FACC15" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fats" name="Fats" stroke="#F43F5E" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="fiber" name="Fiber" stroke="#22C55E" strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

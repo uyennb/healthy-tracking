@@ -101,12 +101,12 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
             <BarChart data={data} margin={{ top: 10, right: 10, left: 15, bottom: 0 }}>
               <defs>
                 <linearGradient id="barCaloIn" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7DD3FC" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#38BDF8" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#60A5FA" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#2563EB" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barCaloOut" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FDA4AF" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="#FB7185" stopOpacity={0.65} />
+                  <stop offset="0%" stopColor="#FB7185" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#E11D48" stopOpacity={0.85} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
@@ -124,8 +124,8 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
               <YAxis unit=" kcal" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line type="monotone" dataKey="caloIn" name={t.legendCaloIn} stroke="#7DD3FC" strokeWidth={2.75} dot={{ r: 3.5 }} />
-              <Line type="monotone" dataKey="caloOut" name={t.legendCaloOut} stroke="#FDA4AF" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line type="monotone" dataKey="caloIn" name={t.legendCaloIn} stroke="#3B82F6" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line type="monotone" dataKey="caloOut" name={t.legendCaloOut} stroke="#F43F5E" strokeWidth={2.75} dot={{ r: 3.5 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

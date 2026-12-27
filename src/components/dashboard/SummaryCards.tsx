@@ -1,6 +1,7 @@
 import React from 'react';
 import { Flame, Zap, Dumbbell, ShieldCheck, Scale } from 'lucide-react';
 import { MetricCard } from '../common/MetricCard';
+import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { calculateSummary, formatWorkoutDurationHMS } from '../../utils/dateUtils';
 import { DailyLog, Language } from '../../types/health';
 import { getTranslation } from '../../utils/i18n';
@@ -25,39 +26,39 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
   const totalDeficitSigned = summary.totalDeficit <= 0 ? `-${totalDeficitAbs}` : `+${totalDeficitAbs}`;
 
   const balanceSubtitle = !hasBalance
-    ? (language === 'vi' ? 'Cần đủ Calo-In & TDEE từ WHOOP' : 'Needs Calo-In & WHOOP TDEE')
+    ? (language === 'vi' ? 'Thiếu Calo-In / TDEE' : 'Needs Calo-In & TDEE')
     : (language === 'vi'
-        ? `Tổng ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} ngày đủ dữ liệu)`
-        : `Total ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} complete days)`);
+        ? `Tổng ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays} ngày`
+        : `Total ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays}d`);
 
   const macroRows = [
     {
       label: 'Protein',
       value: summary.avgProtein,
       ref: 130,
-      bar: 'bg-gradient-to-r from-sky-400 to-cyan-300',
-      text: 'text-sky-600 dark:text-sky-300',
+      bar: 'bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]',
+      text: 'text-blue-600 dark:text-[#60A5FA]',
     },
     {
       label: 'Carbs',
       value: summary.avgCarbs,
       ref: 200,
-      bar: 'bg-gradient-to-r from-amber-400 to-yellow-300',
-      text: 'text-amber-600 dark:text-amber-300',
+      bar: 'bg-gradient-to-r from-[#FDE047] to-[#EAB308]',
+      text: 'text-amber-600 dark:text-[#FACC15]',
     },
     {
       label: 'Fats',
       value: summary.avgFats,
       ref: 70,
-      bar: 'bg-gradient-to-r from-rose-400 to-pink-300',
-      text: 'text-rose-500 dark:text-rose-300',
+      bar: 'bg-gradient-to-r from-[#FB7185] to-[#F43F5E]',
+      text: 'text-rose-600 dark:text-[#FB7185]',
     },
     {
       label: 'Fiber',
       value: summary.avgFiber,
       ref: 28,
-      bar: 'bg-gradient-to-r from-emerald-400 to-teal-300',
-      text: 'text-teal-600 dark:text-teal-300',
+      bar: 'bg-gradient-to-r from-[#4ADE80] to-[#22C55E]',
+      text: 'text-emerald-600 dark:text-[#4ADE80]',
     },
   ];
 
@@ -65,19 +66,19 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
     <div className="space-y-3 mb-5">
       <div className="flex items-center justify-between px-1">
         <h2 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-          {t.avgPeriod} ({summary.totalDays} {language === 'vi' ? 'ngày' : 'days'})
+          {t.avgPeriod} · {summary.totalDays} {language === 'vi' ? 'ngày' : 'd'}
         </h2>
         <span
-          className={`text-[10px] font-medium px-2.5 py-0.5 rounded-full border ${
+          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
             !hasBalance
               ? 'text-slate-500 dark:text-slate-400 glass-subcard'
               : isDeficit
-              ? 'text-teal-700 dark:text-teal-300 bg-teal-500/12 dark:bg-teal-400/15 border-teal-500/20'
-              : 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/20'
+              ? 'text-emerald-700 dark:text-[#4ADE80] bg-emerald-500/12 border-emerald-500/25'
+              : 'text-rose-700 dark:text-[#FB7185] bg-rose-500/12 border-rose-500/25'
           }`}
         >
           {!hasBalance
-            ? (language === 'vi' ? 'Chưa đủ dữ liệu' : 'Incomplete')
+            ? (language === 'vi' ? 'Chưa đủ' : 'Incomplete')
             : isDeficit
             ? t.fatLossBadge
             : t.muscleGainBadge}
@@ -89,19 +90,17 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
         <MetricCard
           title={t.avgCaloIn}
           value={summary.avgCaloIn.toLocaleString(numLoc)}
-          unit={`${t.unitKcal}/${language === 'vi' ? 'ngày' : 'day'}`}
+          unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
           icon={Zap}
-          iconBgColor="bg-sky-500/15 dark:bg-sky-400/15"
-          iconColor="text-sky-600 dark:text-sky-300"
+          tone="blue"
         />
 
         <MetricCard
           title={t.avgCaloOut}
           value={summary.avgCaloOut.toLocaleString(numLoc)}
-          unit={`${t.unitKcal}/${language === 'vi' ? 'ngày' : 'day'}`}
+          unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
           icon={Flame}
-          iconBgColor="bg-rose-500/15 dark:bg-rose-400/15"
-          iconColor="text-rose-500 dark:text-rose-300"
+          tone="coral"
         />
       </div>
 
@@ -112,20 +111,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
           value={hasBalance ? deficitText : '-- kcal'}
           subtitle={balanceSubtitle}
           icon={Scale}
-          iconBgColor={
-            !hasBalance
-              ? 'bg-slate-200/60 dark:bg-white/[0.08]'
-              : isDeficit
-              ? 'bg-teal-500/15 dark:bg-teal-400/15'
-              : 'bg-amber-500/15'
-          }
-          iconColor={
-            !hasBalance
-              ? 'text-slate-500 dark:text-slate-400'
-              : isDeficit
-              ? 'text-teal-600 dark:text-teal-300'
-              : 'text-amber-600 dark:text-amber-300'
-          }
+          tone={!hasBalance ? 'slate' : isDeficit ? 'emerald' : 'gold'}
           badge={
             !hasBalance
               ? { text: language === 'vi' ? 'Thiếu' : 'Pending', type: 'neutral' }
@@ -140,18 +126,17 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
           title={t.workoutTotal}
           value={formatWorkoutDurationHMS(summary.totalWorkoutDuration)}
           unit=""
-          subtitle={`${language === 'vi' ? 'Đốt ~' : 'Burned ~'}${summary.totalWorkoutCalo.toLocaleString(numLoc)} ${t.unitKcal}`}
+          subtitle={`~${summary.totalWorkoutCalo.toLocaleString(numLoc)} ${t.unitKcal}`}
           icon={Dumbbell}
-          iconBgColor="bg-purple-500/15 dark:bg-purple-400/15"
-          iconColor="text-purple-600 dark:text-purple-300"
+          tone="violet"
         />
       </div>
 
-      {/* Row 3: Garmin-style Luminous Macro Telemetry Card */}
+      {/* Row 3: Crisp Macro Telemetry Card */}
       <div className="glass-card rounded-2xl p-4 transition-colors">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-300" strokeWidth={1.85} />
+        <div className="flex items-center gap-2 mb-3">
+          <WhoopBadgeIcon icon={ShieldCheck} tone="emerald" size="sm" />
+          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
             {t.avgNutrients}
           </span>
         </div>
@@ -165,7 +150,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
                   <span className="font-medium text-slate-500 dark:text-slate-400">{m.label}</span>
                   <span className={`font-semibold text-xs ${m.text}`}>{m.value}g</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
+                <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.09] overflow-hidden">
                   <div className={`h-full rounded-full ${m.bar} transition-all duration-500`} style={{ width: `${Math.max(4, pct)}%` }} />
                 </div>
               </div>

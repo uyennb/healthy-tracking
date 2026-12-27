@@ -14,7 +14,7 @@ import {
   X,
   ScanBarcode,
 } from 'lucide-react';
-import { FoodItem, MealEntry, MealIngredient, MealInputMethod } from '../../types/health';
+import { FoodItem, Language, MealEntry, MealIngredient, MealInputMethod } from '../../types/health';
 import {
   FoodCategoryFilter,
   computeMacrosForGrams,
@@ -34,6 +34,7 @@ import {
 
 interface MealEntryPanelProps {
   initialMethod?: MealInputMethod;
+  language?: Language;
   onAddMeal: (meal: MealEntry) => void;
   onClose?: () => void;
 }
@@ -44,12 +45,14 @@ function round1(n: number): number {
 
 export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   initialMethod = 'photo',
+  language = 'vi',
   onAddMeal,
   onClose,
 }) => {
+  const isVI = language === 'vi';
   const [activeMode, setActiveMode] = useState<MealInputMethod>(initialMethod);
 
-  // ================= MODE 1: PHOTO AI =================
+  // ================= MODE 1: PHOTO AI ANALYSIS =================
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const [photoPreview, setPhotoPreview] = useState<string>('');
@@ -57,50 +60,49 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [photoMime, setPhotoMime] = useState<string>('image/jpeg');
   const [photoNote, setPhotoNote] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [photoError, setPhotoError] = useState<string>('');
-  const [needsGeminiKey, setNeedsGeminiKey] = useState<boolean>(false);
-  const [geminiKeyInput, setGeminiKeyInput] = useState<string>(getSavedGeminiKey());
-  const [aiDishName, setAiDishName] = useState<string>('');
+  const [photoError, setPhotoError] = useState('');
+  const [needsGeminiKey, setNeedsGeminiKey] = useState(false);
+  const [geminiKeyInput, setGeminiKeyInput] = useState(() => getSavedGeminiKey());
+  const [aiDishName, setAiDishName] = useState('');
   const [aiItems, setAiItems] = useState<MealIngredient[]>([]);
-  const [aiNotes, setAiNotes] = useState<string>('');
-  const [saveAiDishToLibrary, setSaveAiDishToLibrary] = useState<boolean>(false);
+  const [aiNotes, setAiNotes] = useState('');
+  const [saveAiDishToLibrary, setSaveAiDishToLibrary] = useState(false);
 
   const handlePhotoFileSelected = async (file?: File | null) => {
     if (!file) return;
     setPhotoError('');
-    setAiItems([]);
-    setAiDishName('');
-    setAiNotes('');
-
+    setNeedsGeminiKey(false);
     try {
       const compressed = await compressFoodImageFile(file);
       setPhotoPreview(compressed.previewUrl);
       setPhotoBase64(compressed.base64);
       setPhotoMime(compressed.mimeType);
-      await runPhotoAnalysis(compressed.base64, compressed.mimeType, photoNote);
+      await runPhotoAnalysis(compressed.base64, compressed.mimeType);
     } catch (err: any) {
-      setPhotoError(err?.message || 'Không thể xử lý ảnh.');
+      setPhotoError(
+        err?.message || (isVI ? 'Không thể đọc ảnh đã chọn.' : 'Could not read selected image.')
+      );
     }
   };
 
-  const runPhotoAnalysis = async (b64 = photoBase64, mime = photoMime, note = photoNote) => {
+  const runPhotoAnalysis = async (b64 = photoBase64, mime = photoMime) => {
     if (!b64) return;
     setIsAnalyzing(true);
     setPhotoError('');
-    const res = await analyzeFoodPhoto(b64, mime, note);
+    setNeedsGeminiKey(false);
+    const res = await analyzeFoodPhoto(b64, mime, photoNote);
     setIsAnalyzing(false);
 
-    if (!res.success) {
-      setPhotoError(res.error || 'Không thể phân tích ảnh.');
-      if (res.configured === false) {
-        setNeedsGeminiKey(true);
-      }
+    if (!res.success || !res.items) {
+      setPhotoError(
+        res.error || (isVI ? 'AI chưa phân tích được ảnh này.' : 'AI could not analyze this photo.')
+      );
+      if (res.configured === false) setNeedsGeminiKey(true);
       return;
     }
 
-    setNeedsGeminiKey(false);
-    setAiDishName(res.dishName || 'Món ăn từ ảnh');
-    setAiItems(res.items || []);
+    setAiDishName(res.dishName || (isVI ? 'Món từ ảnh' : 'Photo meal'));
+    setAiItems(res.items);
     setAiNotes(res.notes || '');
   };
 
@@ -142,9 +144,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     const totalGrams = aiItems.reduce((s, i) => s + i.grams, 0);
     const mealObj: MealEntry = {
       id: `meal-${Date.now().toString(36)}`,
-      name: aiDishName.trim() || 'Món ăn từ ảnh',
+      name: aiDishName.trim() || (isVI ? 'Món từ ảnh' : 'Photo meal'),
       method: 'photo',
-      amountLabel: totalGrams > 0 ? `~${totalGrams}g (${aiItems.length} thành phần)` : undefined,
+      amountLabel:
+        totalGrams > 0
+          ? `~${totalGrams}g (${aiItems.length} ${isVI ? 'thành phần' : 'items'})`
+          : undefined,
       calories: aiTotals.calories,
       protein: aiTotals.protein,
       carbs: aiTotals.carbs,
@@ -160,7 +165,6 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     }
 
     onAddMeal(mealObj);
-    // Reset photo panel
     setPhotoPreview('');
     setPhotoBase64('');
     setPhotoNote('');
@@ -182,10 +186,9 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [saveOnlineToLibrary, setSaveOnlineToLibrary] = useState(true);
 
-  // Custom food creation mini form
   const [showCustomFoodForm, setShowCustomFoodForm] = useState(false);
   const [customFoodName, setCustomFoodName] = useState('');
-  const [customFoodServingLabel, setCustomFoodServingLabel] = useState('1 phần (100g)');
+  const [customFoodServingLabel, setCustomFoodServingLabel] = useState(isVI ? '1 phần (100g)' : '1 serving (100g)');
   const [customFoodServingGrams, setCustomFoodServingGrams] = useState('100');
   const [customFoodKcal, setCustomFoodKcal] = useState('');
   const [customFoodP, setCustomFoodP] = useState('');
@@ -278,7 +281,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     const saved = saveCustomFood({
       name,
       category: 'dish',
-      servingLabel: customFoodServingLabel.trim() || `1 phần (${grams}g)`,
+      servingLabel: customFoodServingLabel.trim() || `${isVI ? '1 phần' : '1 serving'} (${grams}g)`,
       servingGrams: grams,
       caloriesPer100g: Math.round((Number(customFoodKcal) || 0) * factor),
       proteinPer100g: round1((Number(customFoodP) || 0) * factor),
@@ -366,14 +369,14 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   const handleConfirmRecipeMeal = () => {
     if (recipeItems.length === 0) return;
-    const finalName = recipeName.trim() || 'Bữa ăn tự nấu';
+    const finalName = recipeName.trim() || (isVI ? 'Món tự nấu' : 'Home-cooked meal');
 
     if (saveAsCustomDish && recipeTotals.totalGrams > 0) {
       const factor = 100 / recipeTotals.totalGrams;
       saveCustomFood({
         name: finalName,
         category: 'dish',
-        servingLabel: `1 phần (${recipeTotals.totalGrams}g)`,
+        servingLabel: `${isVI ? '1 phần' : '1 serving'} (${recipeTotals.totalGrams}g)`,
         servingGrams: recipeTotals.totalGrams,
         caloriesPer100g: Math.round(recipeTotals.calories * factor),
         proteinPer100g: round1(recipeTotals.protein * factor),
@@ -388,7 +391,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       id: `meal-${Date.now().toString(36)}`,
       name: finalName,
       method: 'recipe',
-      amountLabel: `${recipeTotals.ingredients.length} nguyên liệu (${recipeTotals.totalGrams}g)`,
+      amountLabel: `${recipeTotals.ingredients.length} ${isVI ? 'nguyên liệu' : 'ingredients'} (${recipeTotals.totalGrams}g)`,
       calories: recipeTotals.calories,
       protein: recipeTotals.protein,
       carbs: recipeTotals.carbs,
@@ -403,54 +406,65 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setSaveAsCustomDish(false);
   };
 
+  const filterChips: { id: FoodCategoryFilter; label: string }[] = [
+    { id: 'all', label: isVI ? 'Tất cả' : 'All' },
+    { id: 'custom', label: isVI ? 'Của tôi' : 'Saved' },
+    { id: 'drink', label: isVI ? 'Đồ uống' : 'Drinks' },
+    { id: 'snack', label: isVI ? 'Ăn vặt' : 'Snacks' },
+    { id: 'restaurant', label: isVI ? 'Nhà hàng' : 'Dining' },
+    { id: 'packaged', label: isVI ? 'Siêu thị' : 'Packaged' },
+    { id: 'dish', label: isVI ? 'Món Việt' : 'Dishes' },
+    { id: 'ingredient', label: isVI ? 'Nguyên liệu' : 'Raw' },
+  ];
+
   return (
-    <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-3 animate-fadeIn">
+    <div className="glass-subcard rounded-2xl p-3 space-y-3 animate-fadeIn">
       {/* Mode Switcher Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="grid grid-cols-3 gap-1 flex-1 bg-white p-1 rounded-xl border border-emerald-200/80">
+        <div className="grid grid-cols-3 gap-1 flex-1 glass-card p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setActiveMode('photo')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition ${
+            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
               activeMode === 'photo'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'glass-btn-primary font-semibold'
+                : 'text-slate-600 dark:text-slate-300 font-medium'
             }`}
           >
             <Camera className="w-3.5 h-3.5" />
-            <span>Chụp ảnh</span>
+            <span>{isVI ? 'Chụp ảnh' : 'Photo AI'}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveMode('database')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition ${
+            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
               activeMode === 'database'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'glass-btn-primary font-semibold'
+                : 'text-slate-600 dark:text-slate-300 font-medium'
             }`}
           >
             <Search className="w-3.5 h-3.5" />
-            <span>Tìm món</span>
+            <span>{isVI ? 'Tìm món' : 'Search'}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveMode('recipe')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition ${
+            className={`py-1.5 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition ${
               activeMode === 'recipe'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
+                ? 'glass-btn-primary font-semibold'
+                : 'text-slate-600 dark:text-slate-300 font-medium'
             }`}
           >
             <ChefHat className="w-3.5 h-3.5" />
-            <span>Tự nấu</span>
+            <span>{isVI ? 'Tự nấu' : 'Recipe'}</span>
           </button>
         </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white transition"
-            title="Đóng"
+            className="p-1.5 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
+            title={isVI ? 'Đóng' : 'Close'}
           >
             <X className="w-4 h-4" />
           </button>
@@ -486,8 +500,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             type="text"
             value={photoNote}
             onChange={e => setPhotoNote(e.target.value)}
-            placeholder="Gợi ý thêm cho AI (VD: 1 tô vừa, ít dầu, 150g cơm...)"
-            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700"
+            placeholder={
+              isVI
+                ? 'Gợi ý cho AI (VD: 1 ly latte, ít đường...)'
+                : 'AI hint (e.g. 1 medium bowl, light oil...)'
+            }
+            className="w-full glass-card rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
           />
 
           <div className="grid grid-cols-2 gap-2">
@@ -495,46 +513,42 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
               type="button"
               disabled={isAnalyzing}
               onClick={() => cameraInputRef.current?.click()}
-              className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-50"
+              className="py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Camera className="w-4 h-4" />
-              <span>Chụp ảnh đồ ăn</span>
+              <span>{isVI ? 'Chụp ảnh' : 'Take Photo'}</span>
             </button>
             <button
               type="button"
               disabled={isAnalyzing}
               onClick={() => galleryInputRef.current?.click()}
-              className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="py-2.5 px-3 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              <Plus className="w-4 h-4 text-emerald-600" />
-              <span>Chọn ảnh sẵn</span>
+              <Plus className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]" />
+              <span>{isVI ? 'Chọn ảnh' : 'Gallery'}</span>
             </button>
           </div>
 
           {photoPreview && (
-            <div className="flex items-center gap-2.5 bg-white p-2 rounded-xl border border-slate-200">
-              <img
-                src={photoPreview}
-                alt="Food preview"
-                className="w-14 h-14 rounded-lg object-cover flex-shrink-0"
-              />
+            <div className="flex items-center gap-2.5 glass-card p-2 rounded-xl">
+              <img src={photoPreview} alt="Food preview" className="w-14 h-14 rounded-lg object-cover flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 {isAnalyzing ? (
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-[#60A5FA]">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>AI đang nhận diện món ăn & thành phần...</span>
+                    <span>{isVI ? 'AI đang phân tích...' : 'Analyzing photo...'}</span>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-700 truncate">
-                      {aiDishName || 'Ảnh đã sẵn sàng'}
+                    <span className="text-xs font-semibold text-slate-800 dark:text-white truncate">
+                      {aiDishName || (isVI ? 'Ảnh sẵn sàng' : 'Photo ready')}
                     </span>
                     <button
                       type="button"
                       onClick={() => runPhotoAnalysis()}
-                      className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 flex-shrink-0"
+                      className="text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] glass-btn px-2.5 py-1 rounded-lg flex-shrink-0"
                     >
-                      Phân tích lại
+                      {isVI ? 'Phân tích lại' : 'Re-analyze'}
                     </button>
                   </div>
                 )}
@@ -543,15 +557,17 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
           )}
 
           {photoError && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-800 space-y-2">
-              <div className="flex items-start gap-1.5 font-semibold">
-                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div className="bg-amber-500/12 border border-amber-500/25 rounded-xl p-2.5 text-xs text-amber-700 dark:text-amber-300 space-y-2">
+              <div className="flex items-start gap-1.5 font-medium">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 <span>{photoError}</span>
               </div>
               {needsGeminiKey && (
-                <div className="space-y-1.5 pt-1 border-t border-amber-200/70">
+                <div className="space-y-1.5 pt-1 border-t border-amber-500/20">
                   <p className="text-[11px]">
-                    Bạn có thể thêm biến <code className="bg-amber-100 px-1 rounded">GEMINI_API_KEY</code> trên Vercel, hoặc dán Gemini API Key cá nhân tại đây để dùng ngay:
+                    {isVI
+                      ? 'Dán Gemini API Key cá nhân để dùng ngay:'
+                      : 'Paste your Gemini API Key to analyze:'}
                   </p>
                   <div className="flex gap-1.5">
                     <input
@@ -559,7 +575,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       value={geminiKeyInput}
                       onChange={e => setGeminiKeyInput(e.target.value)}
                       placeholder="AIzaSy..."
-                      className="flex-1 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-mono"
+                      className="flex-1 glass-card rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
@@ -567,9 +583,9 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                         saveGeminiKey(geminiKeyInput);
                         if (photoBase64) runPhotoAnalysis();
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold"
+                      className="px-3 py-1.5 rounded-lg glass-btn-primary text-xs font-semibold"
                     >
-                      Lưu & Thử lại
+                      {isVI ? 'Thử lại' : 'Retry'}
                     </button>
                   </div>
                 </div>
@@ -578,16 +594,16 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
           )}
 
           {aiItems.length > 0 && (
-            <div className="bg-white border border-emerald-200 rounded-xl p-3 space-y-2.5">
+            <div className="glass-card rounded-xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <input
                   type="text"
                   value={aiDishName}
                   onChange={e => setAiDishName(e.target.value)}
-                  className="font-extrabold text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex-1"
+                  className="font-semibold text-xs text-slate-900 dark:text-white glass-subcard rounded-lg px-2.5 py-1.5 flex-1"
                 />
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> AI Ước lượng
+                <span className="text-[10px] font-semibold text-blue-600 dark:text-[#60A5FA] bg-blue-500/12 px-2 py-1 rounded-md flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> {isVI ? 'AI ước lượng' : 'AI Estimate'}
                 </span>
               </div>
 
@@ -595,11 +611,11 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 {aiItems.map((item, idx) => (
                   <div
                     key={`${item.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg"
+                    className="flex items-center justify-between gap-2 text-[11px] glass-subcard px-2.5 py-1.5 rounded-lg"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-slate-700 truncate">{item.name}</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="font-medium text-slate-800 dark:text-slate-100 truncate">{item.name}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
                         {item.calories} kcal • P {item.protein}g • C {item.carbs}g • F {item.fats}g
                       </p>
                     </div>
@@ -609,7 +625,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                         min="0"
                         value={item.grams}
                         onChange={e => handleAiItemGramsChange(idx, e.target.value)}
-                        className="w-14 bg-white border border-slate-200 rounded-md px-1.5 py-1 text-right font-bold text-slate-700"
+                        className="w-14 glass-card rounded-md px-1.5 py-1 text-right font-semibold text-slate-900 dark:text-white"
                       />
                       <span className="text-[10px] text-slate-400">g</span>
                     </div>
@@ -617,33 +633,33 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 ))}
               </div>
 
-              {aiNotes && <p className="text-[10px] text-slate-500 italic">{aiNotes}</p>}
+              {aiNotes && <p className="text-[10px] text-slate-500 dark:text-slate-400 italic">{aiNotes}</p>}
 
-              <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-2.5 py-2 text-[11px] font-extrabold text-emerald-900">
-                <span>Tổng: {aiTotals.calories} kcal</span>
+              <div className="flex items-center justify-between bg-blue-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] tabular-nums">
+                <span>{isVI ? 'Tổng:' : 'Total:'} {aiTotals.calories} kcal</span>
                 <span>
-                  P {aiTotals.protein}g · C {aiTotals.carbs}g · F {aiTotals.fats}g · Xơ {aiTotals.fiber}g
+                  P {aiTotals.protein}g · C {aiTotals.carbs}g · F {aiTotals.fats}g · {isVI ? 'Xơ' : 'Fib'} {aiTotals.fiber}g
                 </span>
               </div>
 
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={saveAiDishToLibrary}
                   onChange={e => setSaveAiDishToLibrary(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600"
+                  className="rounded border-slate-300 text-blue-600"
                 />
-                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Lưu thành món ăn vào kho để lần sau tìm nhanh</span>
+                <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-[#60A5FA]" />
+                <span>{isVI ? 'Lưu món vào kho' : 'Save dish to library'}</span>
               </label>
 
               <button
                 type="button"
                 onClick={handleConfirmAiMeal}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
+                className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>Cộng vào dinh dưỡng hôm nay</span>
+                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
               </button>
             </div>
           )}
@@ -663,49 +679,40 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   setSearchQuery(e.target.value);
                   setOnlineFoods([]);
                 }}
-                placeholder="Tìm món, đồ uống (VD: latte, chocopie, pizza...)"
-                className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800"
+                placeholder={isVI ? 'Tìm món (VD: latte, chocopie, pizza...)' : 'Search food, drinks, snacks...'}
+                className="w-full glass-card rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white"
               />
             </div>
             <button
               type="button"
               onClick={() => setShowBarcodeModal(true)}
-              className="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold flex items-center gap-1 flex-shrink-0"
-              title="Quét mã vạch sản phẩm đóng gói siêu thị"
+              className="px-2.5 py-2 rounded-xl glass-btn text-blue-600 dark:text-[#60A5FA] text-[11px] font-semibold flex items-center gap-1 flex-shrink-0"
+              title={isVI ? 'Quét mã vạch' : 'Scan barcode'}
             >
               <ScanBarcode className="w-3.5 h-3.5" />
-              <span>Quét mã</span>
+              <span>{isVI ? 'Quét mã' : 'Scan'}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowCustomFoodForm(!showCustomFoodForm)}
-              className="px-2.5 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 text-[11px] font-extrabold flex items-center gap-1 flex-shrink-0"
+              className="px-2.5 py-2 rounded-xl glass-btn text-emerald-600 dark:text-[#4ADE80] text-[11px] font-semibold flex items-center gap-1 flex-shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tạo mới</span>
+              <span>{isVI ? 'Tạo' : 'New'}</span>
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
-              {[
-                { id: 'all', label: 'Tất cả' },
-                { id: 'custom', label: 'Của tôi' },
-                { id: 'drink', label: 'Đồ uống' },
-                { id: 'snack', label: 'Ăn vặt' },
-                { id: 'restaurant', label: 'Nhà hàng' },
-                { id: 'packaged', label: 'Siêu thị' },
-                { id: 'dish', label: 'Món Việt' },
-                { id: 'ingredient', label: 'Nguyên liệu' },
-              ].map(tab => (
+              {filterChips.map(tab => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setSearchFilter(tab.id as FoodCategoryFilter)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap flex-shrink-0 transition ${
+                  onClick={() => setSearchFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
                     searchFilter === tab.id
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white text-slate-600 border border-slate-200'
+                      ? 'glass-btn-primary font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
                   {tab.label}
@@ -718,42 +725,40 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 type="button"
                 disabled={isSearchingOnline}
                 onClick={handleOnlineSearch}
-                className="text-[10px] font-bold text-teal-700 hover:underline flex items-center gap-1 flex-shrink-0"
+                className="text-[10px] font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline flex items-center gap-1 flex-shrink-0"
               >
-                {isSearchingOnline ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Globe className="w-3 h-3" />
-                )}
-                <span>Tìm online</span>
+                {isSearchingOnline ? <Loader2 className="w-3 h-3 animate-spin" /> : <Globe className="w-3 h-3" />}
+                <span>{isVI ? 'Tìm online' : 'Online'}</span>
               </button>
             )}
           </div>
 
           {showCustomFoodForm && (
-            <div className="bg-white border border-emerald-200 rounded-xl p-2.5 space-y-2">
-              <p className="text-[11px] font-extrabold text-slate-700">Lưu món ăn mới vào kho</p>
+            <div className="glass-card rounded-xl p-2.5 space-y-2">
+              <p className="text-[11px] font-semibold text-slate-900 dark:text-white">
+                {isVI ? 'Tạo món mới' : 'Create custom food'}
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={customFoodName}
                   onChange={e => setCustomFoodName(e.target.value)}
-                  placeholder="Tên món ăn"
-                  className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  placeholder={isVI ? 'Tên món' : 'Dish name'}
+                  className="col-span-2 glass-subcard rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
                   value={customFoodServingLabel}
                   onChange={e => setCustomFoodServingLabel(e.target.value)}
-                  placeholder="Đơn vị (VD: 1 hộp)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  placeholder={isVI ? 'Đơn vị (VD: 1 ly)' : 'Unit (e.g. 1 cup)'}
+                  className="glass-subcard rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
                   value={customFoodServingGrams}
                   onChange={e => setCustomFoodServingGrams(e.target.value)}
-                  placeholder="Khối lượng 1 suất (g)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  placeholder={isVI ? 'Gram / suất' : 'Serving (g)'}
+                  className="glass-subcard rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-5 gap-1.5 text-[10px]">
@@ -761,8 +766,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   type="number"
                   value={customFoodKcal}
                   onChange={e => setCustomFoodKcal(e.target.value)}
-                  placeholder="Calo"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  placeholder="Kcal"
+                  className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
@@ -770,7 +775,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   value={customFoodP}
                   onChange={e => setCustomFoodP(e.target.value)}
                   placeholder="P (g)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
@@ -778,7 +783,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   value={customFoodC}
                   onChange={e => setCustomFoodC(e.target.value)}
                   placeholder="C (g)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
@@ -786,92 +791,90 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   value={customFoodF}
                   onChange={e => setCustomFoodF(e.target.value)}
                   placeholder="F (g)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
                 <input
                   type="number"
                   step="0.1"
                   value={customFoodFib}
                   onChange={e => setCustomFoodFib(e.target.value)}
-                  placeholder="Xơ (g)"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  placeholder={isVI ? 'Xơ (g)' : 'Fib (g)'}
+                  className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleCreateCustomFood}
-                className="w-full py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                className="w-full py-1.5 rounded-lg glass-btn-primary text-xs font-semibold"
               >
-                Lưu vào kho & Chọn món này
+                {isVI ? 'Lưu & Chọn' : 'Save & Select'}
               </button>
             </div>
           )}
 
           {selectedFood ? (
-            <div className="bg-white border border-emerald-300 rounded-xl p-3 space-y-2.5">
+            <div className="glass-card rounded-xl p-3 space-y-2.5 border-blue-500/35">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-extrabold text-slate-800">{selectedFood.name}</p>
-                  <p className="text-[10px] text-slate-500">
-                    Chuẩn 100g: {selectedFood.caloriesPer100g} kcal · P {selectedFood.proteinPer100g}g · C{' '}
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">{selectedFood.name}</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    100g: {selectedFood.caloriesPer100g} kcal · P {selectedFood.proteinPer100g}g · C{' '}
                     {selectedFood.carbsPer100g}g · F {selectedFood.fatsPer100g}g
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedFood(null)}
-                  className="text-[11px] font-bold text-slate-500 hover:text-slate-700"
+                  className="text-[11px] font-medium text-blue-600 dark:text-[#60A5FA]"
                 >
-                  Đổi món
+                  {isVI ? 'Đổi món' : 'Change'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg">
+              <div className="grid grid-cols-2 gap-1.5 glass-subcard p-1 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setPortionMode('serving')}
-                  className={`py-1 rounded-md text-[11px] font-bold ${
-                    portionMode === 'serving' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                  className={`py-1 rounded-md text-[11px] font-medium ${
+                    portionMode === 'serving' ? 'glass-btn text-blue-600 dark:text-[#60A5FA] font-semibold' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Theo suất ({selectedFood.servingLabel})
+                  {isVI ? 'Theo suất' : 'Serving'} ({selectedFood.servingLabel})
                 </button>
                 <button
                   type="button"
                   onClick={() => setPortionMode('grams')}
-                  className={`py-1 rounded-md text-[11px] font-bold ${
-                    portionMode === 'grams' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                  className={`py-1 rounded-md text-[11px] font-medium ${
+                    portionMode === 'grams' ? 'glass-btn text-blue-600 dark:text-[#60A5FA] font-semibold' : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Theo khối lượng (gram)
+                  {isVI ? 'Theo gram' : 'Grams'}
                 </button>
               </div>
 
               {portionMode === 'serving' ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5">
-                    {['0.5', '1', '1.5', '2'].map(m => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setServingMultiplier(m)}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-extrabold border ${
-                          servingMultiplier === m
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {m}x
-                      </button>
-                    ))}
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={servingMultiplier}
-                      onChange={e => setServingMultiplier(e.target.value)}
-                      className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-center"
-                    />
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  {['0.5', '1', '1.5', '2'].map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setServingMultiplier(m)}
+                      className={`flex-1 py-1.5 rounded-lg text-xs transition ${
+                        servingMultiplier === m
+                          ? 'glass-btn-primary font-semibold'
+                          : 'glass-btn text-slate-700 dark:text-slate-200 font-medium'
+                      }`}
+                    >
+                      {m}x
+                    </button>
+                  ))}
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={servingMultiplier}
+                    onChange={e => setServingMultiplier(e.target.value)}
+                    className="w-16 glass-subcard rounded-lg px-2 py-1.5 text-xs font-semibold text-center text-slate-900 dark:text-white"
+                  />
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
@@ -880,10 +883,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       key={g}
                       type="button"
                       onClick={() => setCustomGrams(String(g))}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] transition ${
                         Number(customGrams) === g
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                          ? 'glass-btn-primary font-semibold'
+                          : 'glass-btn text-slate-700 dark:text-slate-200 font-medium'
                       }`}
                     >
                       {g}g
@@ -895,50 +898,51 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       inputMode="decimal"
                       value={customGrams}
                       onChange={e => setCustomGrams(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-right pr-6"
+                      className="w-full glass-subcard rounded-lg px-2.5 py-1.5 text-xs font-semibold text-right pr-6 text-slate-900 dark:text-white"
                     />
                     <span className="absolute right-2 top-1.5 text-[11px] text-slate-400">g</span>
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-2.5 py-2 text-[11px] font-extrabold text-emerald-900">
+              <div className="flex items-center justify-between bg-blue-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] tabular-nums">
                 <span>
                   {selectedGrams}g: {selectedMacros.calories} kcal
                 </span>
                 <span>
-                  P {selectedMacros.protein}g · C {selectedMacros.carbs}g · F {selectedMacros.fats}g · Xơ{' '}
-                  {selectedMacros.fiber}g
+                  P {selectedMacros.protein}g · C {selectedMacros.carbs}g · F {selectedMacros.fats}g · {isVI ? 'Xơ' : 'Fib'} {selectedMacros.fiber}g
                 </span>
               </div>
 
               {selectedFood.id.startsWith('off-') && (
-                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={saveOnlineToLibrary}
                     onChange={e => setSaveOnlineToLibrary(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-600"
+                    className="rounded border-slate-300 text-blue-600"
                   />
-                  <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Lưu sản phẩm này vào kho Của tôi để lần sau chọn nhanh</span>
+                  <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-[#60A5FA]" />
+                  <span>{isVI ? 'Lưu sản phẩm vào kho' : 'Save product to library'}</span>
                 </label>
               )}
 
               <button
                 type="button"
                 onClick={handleConfirmDatabaseMeal}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>Cộng vào dinh dưỡng hôm nay</span>
+                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
               </button>
             </div>
           ) : (
             <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
               {combinedMatches.length === 0 ? (
                 <p className="text-center text-xs text-slate-400 py-4">
-                  Không tìm thấy món phù hợp. Thử tìm online, quét mã vạch hoặc bấm "Tạo mới".
+                  {isVI
+                    ? 'Không thấy món — thử tìm online, quét mã hoặc tạo mới.'
+                    : 'No match — try online search, barcode scan, or New.'}
                 </p>
               ) : (
                 combinedMatches.slice(0, 35).map(food => {
@@ -946,7 +950,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   return (
                     <div
                       key={food.id}
-                      className="w-full bg-white hover:bg-emerald-50/80 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition"
+                      className="w-full glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition hover:border-blue-500/35"
                     >
                       <button
                         type="button"
@@ -955,24 +959,23 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-bold text-slate-800 truncate">{food.name}</p>
+                            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{food.name}</p>
                             {food.isCustom && (
-                              <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 flex-shrink-0">
-                                Đã lưu
+                              <span className="text-[9px] font-semibold text-emerald-700 dark:text-[#4ADE80] bg-emerald-500/12 px-1.5 py-0.5 rounded border border-emerald-500/25 flex-shrink-0">
+                                {isVI ? 'Đã lưu' : 'Saved'}
                               </span>
                             )}
                             {food.id.startsWith('off-') && (
-                              <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 flex-shrink-0">
+                              <span className="text-[9px] font-semibold text-blue-700 dark:text-[#60A5FA] bg-blue-500/12 px-1.5 py-0.5 rounded border border-blue-500/25 flex-shrink-0">
                                 Online
                               </span>
                             )}
                           </div>
-                          <p className="text-[10px] text-slate-500">
-                            {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F{' '}
-                            {perServing.fats}g
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F {perServing.fats}g
                           </p>
                         </div>
-                        <span className="text-xs font-extrabold text-indigo-600 flex-shrink-0">
+                        <span className="text-xs font-semibold text-blue-600 dark:text-[#60A5FA] flex-shrink-0 tabular-nums">
                           {perServing.calories} kcal
                         </span>
                       </button>
@@ -983,8 +986,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                             deleteCustomFood(food.id);
                             setCustomFoodVersion(v => v + 1);
                           }}
-                          className="p-1 text-slate-300 hover:text-rose-500 flex-shrink-0"
-                          title="Xóa khỏi kho của tôi"
+                          className="p-1 text-slate-400 hover:text-rose-500 flex-shrink-0"
+                          title={isVI ? 'Xóa khỏi kho' : 'Delete from library'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1005,8 +1008,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             type="text"
             value={recipeName}
             onChange={e => setRecipeName(e.target.value)}
-            placeholder="Tên bữa ăn tự nấu (VD: Cơm ức gà áp chảo & bông cải)"
-            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
+            placeholder={
+              isVI
+                ? 'Tên món (VD: Cơm ức gà áp chảo)'
+                : 'Recipe name (e.g. Grilled chicken bowl)'
+            }
+            className="w-full glass-card rounded-xl px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
           />
 
           <div className="relative">
@@ -1015,27 +1022,31 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
               type="text"
               value={ingQuery}
               onChange={e => setIngQuery(e.target.value)}
-              placeholder="Thêm nguyên liệu (VD: uc ga, gao, dau oliu, trung, rau...)"
-              className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800"
+              placeholder={
+                isVI
+                  ? 'Thêm nguyên liệu (VD: uc ga, gao, trung...)'
+                  : 'Add ingredient (chicken, rice, egg...)'
+              }
+              className="w-full glass-card rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white"
             />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {ingredientSuggestions.map(food => (
               <button
                 key={food.id}
                 type="button"
                 onClick={() => handleAddIngredientToRecipe(food)}
-                className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-200 text-[11px] font-bold text-slate-700 whitespace-nowrap flex items-center gap-1 flex-shrink-0"
+                className="px-2.5 py-1.5 rounded-xl glass-btn text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap flex items-center gap-1 flex-shrink-0"
               >
-                <Plus className="w-3 h-3 text-emerald-600" />
+                <Plus className="w-3 h-3 text-blue-600 dark:text-[#60A5FA]" />
                 <span>{food.name}</span>
               </button>
             ))}
           </div>
 
           {recipeItems.length > 0 && (
-            <div className="bg-white border border-emerald-200 rounded-xl p-2.5 space-y-2">
+            <div className="glass-card rounded-xl p-2.5 space-y-2">
               <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                 {recipeItems.map((row, idx) => {
                   const g = Math.max(0, Number(String(row.grams).replace(',', '.')) || 0);
@@ -1043,11 +1054,11 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   return (
                     <div
                       key={row.food.id}
-                      className="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg text-[11px]"
+                      className="flex items-center justify-between gap-2 glass-subcard px-2.5 py-1.5 rounded-lg text-[11px]"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-slate-800 truncate">{row.food.name}</p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="font-semibold text-slate-900 dark:text-white truncate">{row.food.name}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
                           {m.calories} kcal · P {m.protein}g · C {m.carbs}g · F {m.fats}g
                         </p>
                       </div>
@@ -1061,13 +1072,13 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                               prev.map((it, i) => (i === idx ? { ...it, grams: e.target.value } : it))
                             )
                           }
-                          className="w-14 bg-white border border-slate-200 rounded-md px-1.5 py-1 text-right font-bold"
+                          className="w-14 glass-card rounded-md px-1.5 py-1 text-right font-semibold text-slate-900 dark:text-white"
                         />
                         <span className="text-[10px] text-slate-400">g</span>
                         <button
                           type="button"
                           onClick={() => setRecipeItems(prev => prev.filter((_, i) => i !== idx))}
-                          className="p-1 text-slate-400 hover:text-rose-600"
+                          className="p-1 text-slate-400 hover:text-rose-500"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1077,34 +1088,33 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 })}
               </div>
 
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={saveAsCustomDish}
                   onChange={e => setSaveAsCustomDish(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600"
+                  className="rounded border-slate-300 text-blue-600"
                 />
-                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Lưu thành món riêng để lần sau tìm nhanh</span>
+                <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-[#60A5FA]" />
+                <span>{isVI ? 'Lưu món vào kho' : 'Save dish to library'}</span>
               </label>
 
-              <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-2.5 py-2 text-[11px] font-extrabold text-emerald-900">
+              <div className="flex items-center justify-between bg-blue-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] tabular-nums">
                 <span>
-                  Tổng ({recipeTotals.totalGrams}g): {recipeTotals.calories} kcal
+                  {isVI ? 'Tổng' : 'Total'} ({recipeTotals.totalGrams}g): {recipeTotals.calories} kcal
                 </span>
                 <span>
-                  P {recipeTotals.protein}g · C {recipeTotals.carbs}g · F {recipeTotals.fats}g · Xơ{' '}
-                  {recipeTotals.fiber}g
+                  P {recipeTotals.protein}g · C {recipeTotals.carbs}g · F {recipeTotals.fats}g · {isVI ? 'Xơ' : 'Fib'} {recipeTotals.fiber}g
                 </span>
               </div>
 
               <button
                 type="button"
                 onClick={handleConfirmRecipeMeal}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>Cộng vào dinh dưỡng hôm nay</span>
+                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
               </button>
             </div>
           )}
@@ -1113,6 +1123,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
       <BarcodeScannerModal
         isOpen={showBarcodeModal}
+        language={language}
         onClose={() => setShowBarcodeModal(false)}
         onFoundFood={food => {
           setOnlineFoods(prev => [food, ...prev.filter(x => x.id !== food.id)]);
