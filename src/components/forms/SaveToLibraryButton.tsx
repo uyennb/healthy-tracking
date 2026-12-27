@@ -56,7 +56,7 @@ export const SaveToLibraryButton: React.FC<SaveToLibraryButtonProps> = ({
         <button
           type="button"
           onClick={() => setIsEditing(true)}
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 dark:text-[#60A5FA] glass-btn px-2 py-0.5 rounded-md"
+          className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] glass-btn px-2 py-0.5 rounded-md"
           title={isVI ? 'Lưu món vào kho để lần sau chọn nhanh' : 'Save dish to library'}
         >
           <BookmarkPlus className="w-3 h-3" />
@@ -64,7 +64,7 @@ export const SaveToLibraryButton: React.FC<SaveToLibraryButtonProps> = ({
         </button>
       ) : (
         <div className="glass-subcard rounded-xl p-2 space-y-1.5 mt-1">
-          <p className="text-[10px] font-semibold text-blue-600 dark:text-[#60A5FA]">
+          <p className="text-[10px] font-semibold text-amber-600 dark:text-[#FACC15]">
             {isVI ? 'Lưu vào kho món ăn:' : 'Save to food library:'}
           </p>
           <input

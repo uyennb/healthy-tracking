@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch, Sun, Moon } from 'lucide-react';
-import { UserProfile, Language } from '../../types/health';
+import { UserProfile, DailyLog, Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
+import { BadgesShowcase } from '../achievements/BadgesShowcase';
 import { GoogleUser } from '../../services/googleDriveService';
 import { WhoopUser } from '../../services/whoopService';
 import { getTranslation } from '../../utils/i18n';
@@ -55,6 +56,7 @@ function parseNumericValue(val: string): number {
 
 interface ProfileViewProps {
   profile: UserProfile;
+  logs: DailyLog[];
   onSaveProfile: (profile: UserProfile) => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
@@ -72,6 +74,7 @@ interface ProfileViewProps {
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   profile,
+  logs,
   onSaveProfile,
   language,
   theme,
@@ -137,7 +140,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        alert('Dung lượng ảnh tối đa là 5MB');
+        alert(language === 'vi' ? 'Dung lượng ảnh tối đa là 5MB' : 'Max image size is 5MB');
         return;
       }
       const reader = new FileReader();
@@ -179,7 +182,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onClick={() => onChangeTheme('dark')}
             className={`px-3 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition ${
               theme === 'dark'
-                ? 'glass-btn text-teal-600 dark:text-teal-300 font-semibold'
+                ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -191,7 +194,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onClick={() => onChangeTheme('light')}
             className={`px-3 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition ${
               theme === 'light'
-                ? 'glass-btn text-slate-900 font-semibold'
+                ? 'glass-btn text-amber-700 font-semibold'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -203,7 +206,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Profile Card Header */}
       <div className="glass-card rounded-3xl p-5 text-center relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-teal-500/20 via-sky-500/15 to-emerald-500/20 dark:from-teal-400/15 dark:via-sky-400/12 dark:to-indigo-400/15" />
+        <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-emerald-500/15 dark:from-amber-400/18 dark:via-yellow-400/10 dark:to-emerald-400/12" />
 
         {/* Avatar Section */}
         <div className="relative pt-4 mb-3 inline-block">
@@ -211,7 +214,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             {formData.avatarUrl ? (
               <img src={formData.avatarUrl} alt={formData.name} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full bg-gradient-to-tr from-teal-500/20 to-sky-500/20 text-teal-600 dark:text-teal-300 flex items-center justify-center font-semibold text-3xl">
+              <div className="w-full h-full bg-gradient-to-tr from-amber-500/20 to-yellow-400/20 text-amber-600 dark:text-[#FACC15] flex items-center justify-center font-semibold text-3xl">
                 {formData.name ? formData.name.charAt(0).toUpperCase() : <User className="w-10 h-10" />}
               </div>
             )}
@@ -245,7 +248,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </button>
         </div>
 
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">{formData.name || 'Người dùng'}</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
+          {formData.name || (language === 'vi' ? 'Người dùng' : 'User')}
+        </h2>
         <p className="text-xs font-normal text-slate-500 dark:text-slate-400 mt-0.5">
           {age > 0 ? `${age} ${t.unitYears}` : ''} • {formData.gender === 'male' ? t.male : formData.gender === 'female' ? t.female : t.otherGender}
         </p>
@@ -382,13 +387,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             className="w-full glass-btn-primary font-semibold py-3 px-4 rounded-xl active:scale-[0.98] flex items-center justify-center gap-2 text-sm"
           >
             {saveSuccess ? (
-              <span>Đã lưu thành công!</span>
+              <span>{language === 'vi' ? 'Đã lưu thành công!' : 'Saved successfully!'}</span>
             ) : (
               <span>{t.saveProfile}</span>
             )}
           </button>
         </div>
       </form>
+
+      {/* Achievement Badges & Shareable PNG Cards */}
+      <BadgesShowcase logs={logs} profile={formData} language={language} />
 
       {/* Cloud Sync Section */}
       {onOpenCloudSync && (
@@ -412,7 +420,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={onOpenCloudSync}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl glass-btn text-blue-600 dark:text-[#60A5FA] active:scale-95"
+            className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] active:scale-95"
           >
             <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage') : (language === 'vi' ? 'Bật Sync' : 'Enable')}</span>
           </button>
@@ -423,7 +431,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {onOpenWhoopSync && (
         <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <WhoopBadgeIcon icon={Watch} tone="blue" size="md" />
+            <WhoopBadgeIcon icon={Watch} tone="gold" size="md" />
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white text-xs">WHOOP</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">

@@ -28,7 +28,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         onClick={() => onChangeTab(id)}
         className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-2.5 min-w-[58px] rounded-xl transition-all duration-200 active:scale-95 ${
           isActive
-            ? 'text-blue-600 dark:text-[#60A5FA]'
+            ? 'text-amber-600 dark:text-[#FACC15]'
             : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'
         }`}
       >
@@ -37,7 +37,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           {label}
         </span>
         {isActive && (
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-[#60A5FA] shadow-[0_0_8px_rgba(96,165,250,0.8)] mt-0.5" />
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-[#FACC15] shadow-[0_0_8px_rgba(250,204,21,0.85)] mt-0.5" />
         )}
       </button>
     );

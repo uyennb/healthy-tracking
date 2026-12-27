@@ -169,7 +169,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-sm w-full overflow-hidden animate-sheetUp">
         <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between">
           <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-            <ScanBarcode className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]" />
+            <ScanBarcode className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
             <span>{isVI ? 'Quét mã vạch' : 'Barcode Scanner'}</span>
           </h4>
           <button
@@ -188,13 +188,13 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
           <div className="relative bg-slate-900 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
             <video ref={videoRef} playsInline muted autoPlay className="w-full h-full object-cover" />
             {cameraActive && !isLoading && (
-              <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-24 border-2 border-blue-400 rounded-xl shadow-[0_0_0_999px_rgba(15,23,42,0.35)]">
-                <div className="absolute inset-x-2 top-1/2 h-0.5 bg-blue-400/80 animate-pulse" />
+              <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-24 border-2 border-amber-400 rounded-xl shadow-[0_0_0_999px_rgba(15,23,42,0.35)]">
+                <div className="absolute inset-x-2 top-1/2 h-0.5 bg-amber-400/80 animate-pulse" />
               </div>
             )}
             {isLoading && (
               <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-white gap-2 text-xs font-medium">
-                <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
+                <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
                 <span>{isVI ? 'Đang tra cứu...' : 'Looking up...'}</span>
               </div>
             )}
@@ -224,7 +224,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               onClick={() => photoInputRef.current?.click()}
               className="w-full py-2 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5"
             >
-              <Camera className="w-3.5 h-3.5 text-blue-600 dark:text-[#60A5FA]" />
+              <Camera className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
               <span>{isVI ? 'Chụp ảnh mã vạch' : 'Snap barcode photo'}</span>
             </button>
           </div>

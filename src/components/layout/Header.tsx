@@ -26,14 +26,14 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#12161D]/80 backdrop-blur-2xl border-b border-slate-200/80 dark:border-white/[0.08] px-4 py-2.5 transition-colors">
       <div className="app-header-container max-w-4xl mx-auto flex items-center justify-between gap-2">
-        {/* Clean WHOOP-inspired Brand Lockup */}
+        {/* Clean WHOOP-inspired Brand Lockup (Sunlit Gold) */}
         <div className="flex items-center gap-2 min-w-0">
-          <WhoopBadgeIcon icon={Activity} tone="blue" size="md" />
+          <WhoopBadgeIcon icon={Activity} tone="gold" size="md" />
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="font-semibold text-slate-900 dark:text-white text-[17px] tracking-tight leading-none">
               NutriFit
             </h1>
-            <span className="text-[10px] font-semibold tracking-wide px-2 py-0.5 rounded-full bg-blue-500/12 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/25">
+            <span className="text-[10px] font-semibold tracking-wide px-2 py-0.5 rounded-full bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
               V2 Preview
             </span>
           </div>
@@ -46,12 +46,20 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onToggleTheme}
             className="p-2 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
-            title={theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối'}
+            title={
+              theme === 'dark'
+                ? language === 'vi'
+                  ? 'Giao diện Sáng'
+                  : 'Light Mode'
+                : language === 'vi'
+                ? 'Giao diện Tối'
+                : 'Dark Mode'
+            }
           >
             {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-400" strokeWidth={1.7} />
+              <Sun className="w-4 h-4 text-[#FACC15]" strokeWidth={1.7} />
             ) : (
-              <Moon className="w-4 h-4 text-blue-600" strokeWidth={1.7} />
+              <Moon className="w-4 h-4 text-amber-600" strokeWidth={1.7} />
             )}
           </button>
 

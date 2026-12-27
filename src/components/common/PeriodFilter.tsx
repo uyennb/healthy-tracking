@@ -33,7 +33,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
     <div className="glass-card rounded-2xl p-3.5 mb-4 transition-colors">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-[#60A5FA]" strokeWidth={1.75} />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
           <span>{t.periodTitle}</span>
         </div>
       </div>
@@ -46,7 +46,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
             onClick={() => onChangePeriod(p.id)}
             className={`py-1.5 text-[11px] rounded-lg transition-all text-center truncate ${
               period === p.id
-                ? 'glass-btn text-blue-600 dark:text-[#60A5FA] font-semibold border-blue-500/40 dark:border-blue-400/40'
+                ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold border-amber-500/45 dark:border-amber-400/45'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-normal'
             }`}
           >
@@ -59,25 +59,25 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
         <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 gap-2 animate-fadeIn">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-blue-600 dark:text-[#60A5FA]" /> {t.fromDate}
+              <Calendar className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" /> {t.fromDate}
             </label>
             <input
               type="date"
               value={customRange.startDate}
               onChange={e => onChangeCustomRange({ ...customRange, startDate: e.target.value })}
-              className="w-full glass-subcard rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/35"
+              className="w-full glass-subcard rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
             />
           </div>
 
           <div>
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-blue-600 dark:text-[#60A5FA]" /> {t.toDate}
+              <Calendar className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" /> {t.toDate}
             </label>
             <input
               type="date"
               value={customRange.endDate}
               onChange={e => onChangeCustomRange({ ...customRange, endDate: e.target.value })}
-              className="w-full glass-subcard rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/35"
+              className="w-full glass-subcard rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
             />
           </div>
         </div>

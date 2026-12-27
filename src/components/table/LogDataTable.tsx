@@ -99,7 +99,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                       <button
                         type="button"
                         onClick={() => setInspectingMealsLog(log)}
-                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-blue-600 dark:text-[#60A5FA] bg-blue-500/10 hover:bg-blue-500/20 px-1.5 py-0.5 rounded border border-blue-500/25 transition"
+                        className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-[#FACC15] bg-amber-500/12 hover:bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/25 transition"
                         title={language === 'vi' ? 'Xem bữa ăn' : 'View meals'}
                       >
                         <Utensils className="w-2.5 h-2.5" />
@@ -155,7 +155,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/[0.08]">
               <div>
                 <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]" />
+                  <Utensils className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
                   <span>{formatDateLang(inspectingMealsLog.date, language)}</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -176,7 +176,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                 <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-semibold text-blue-600 dark:text-[#60A5FA] tabular-nums">{meal.calories} kcal</span>
+                    <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums">{meal.calories} kcal</span>
                   </div>
                   {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">

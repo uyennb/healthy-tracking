@@ -25,6 +25,8 @@ import {
   mergeCustomFoods,
 } from '../src/data/foodDatabase';
 import { calculateSummary, hasCompleteEnergyBalanceData } from '../src/utils/dateUtils';
+import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
+import { evaluateBadges } from '../src/utils/achievementBadges';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -1041,7 +1043,88 @@ async function runAllTests() {
     console.log('✅ Scenario W PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH W) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario X: Dynamic Real-Time TDEE & Achievement Badges Evaluation
+  {
+    console.log('Testing Scenario X: Dynamic Real-Time TDEE & Achievement Badges Evaluation');
+
+    const sampleProf = {
+      name: 'Uyên',
+      gender: 'female' as const,
+      birthDate: '1997-01-01',
+      height: 160,
+      weight: 54,
+    };
+
+    const morning = new Date(2026, 11, 27, 8, 0, 0);
+    const evening = new Date(2026, 11, 27, 20, 0, 0);
+    const morningEst = estimateRealtimeTdee(sampleProf, 0, morning);
+    const eveningEst = estimateRealtimeTdee(sampleProf, 0, evening);
+    const eveningWithWorkout = estimateRealtimeTdee(sampleProf, 350, evening);
+
+    assert.ok(morningEst.realtimeTdee > 0);
+    assert.ok(
+      eveningEst.realtimeTdee > morningEst.realtimeTdee,
+      'Evening TDEE must be higher than morning TDEE on the same profile'
+    );
+    assert.strictEqual(
+      eveningWithWorkout.realtimeTdee,
+      eveningEst.realtimeTdee + 350,
+      'Workout burn must add to real-time TDEE'
+    );
+
+    const badgeLogs = [
+      {
+        id: 'b1',
+        date: '2026-12-20',
+        caloIn: 1100,
+        caloOut: 2100,
+        protein: 90,
+        carbs: 110,
+        fats: 35,
+        fiber: 20,
+        workoutDuration: 2700,
+        workoutCalo: 520,
+      },
+      {
+        id: 'b2',
+        date: '2026-12-21',
+        caloIn: 1200,
+        caloOut: 2200,
+        protein: 85,
+        carbs: 120,
+        fats: 40,
+        fiber: 18,
+        workoutDuration: 1800,
+        workoutCalo: 250,
+      },
+      {
+        id: 'b3',
+        date: '2026-12-22',
+        caloIn: 1000,
+        caloOut: 2600,
+        protein: 95,
+        carbs: 105,
+        fats: 30,
+        fiber: 22,
+        workoutDuration: 3600,
+        workoutCalo: 420,
+      },
+    ];
+
+    const summary = evaluateBadges(badgeLogs as any, sampleProf, 'en');
+    assert.strictEqual(summary.bestDeficitStreak, 3);
+    assert.strictEqual(summary.bestWorkoutStreak, 3);
+    assert.strictEqual(summary.cumulativeDeficitKcal, 3600);
+    assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-3')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'fat-loss-3500')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-streak-3')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-500')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-7')?.unlocked, false);
+
+    console.log('✅ Scenario X PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH X) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

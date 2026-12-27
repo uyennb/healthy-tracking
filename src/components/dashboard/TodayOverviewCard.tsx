@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 import {
   Dumbbell,
@@ -11,13 +11,15 @@ import {
   X,
 } from 'lucide-react';
 import { addDays, format, parseISO } from 'date-fns';
-import { DailyLog, Language } from '../../types/health';
+import { DailyLog, Language, UserProfile } from '../../types/health';
 import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
+import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 
 interface TodayOverviewCardProps {
   logs: DailyLog[];
+  profile?: UserProfile;
   language?: Language;
   whoopConnected?: boolean;
   isSyncingWhoop?: boolean;
@@ -30,8 +32,7 @@ type RingDemoMode = 'real' | '45' | '85' | '112';
 const RING_DEMO_PRESETS: Record<
   Exclude<RingDemoMode, 'real'>,
   {
-    caloIn: number;
-    caloOut: number;
+    ratio: number;
     protein: number;
     carbs: number;
     fats: number;
@@ -41,8 +42,7 @@ const RING_DEMO_PRESETS: Record<
   }
 > = {
   '45': {
-    caloIn: 900,
-    caloOut: 2000,
+    ratio: 0.45,
     protein: 78,
     carbs: 95,
     fats: 28,
@@ -51,8 +51,7 @@ const RING_DEMO_PRESETS: Record<
     workoutCalo: 320,
   },
   '85': {
-    caloIn: 1700,
-    caloOut: 2000,
+    ratio: 0.85,
     protein: 112,
     carbs: 165,
     fats: 52,
@@ -61,8 +60,7 @@ const RING_DEMO_PRESETS: Record<
     workoutCalo: 410,
   },
   '112': {
-    caloIn: 2240,
-    caloOut: 2000,
+    ratio: 1.12,
     protein: 125,
     carbs: 235,
     fats: 78,
@@ -74,6 +72,7 @@ const RING_DEMO_PRESETS: Record<
 
 export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   logs,
+  profile,
   language = 'vi',
   whoopConnected = false,
   isSyncingWhoop = false,
@@ -88,18 +87,38 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [showMealsModal, setShowMealsModal] = useState<boolean>(false);
   const [demoMode, setDemoMode] = useState<RingDemoMode>('real');
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const dayLog = logs.find(l => l.date === selectedDate && !l.deletedAt);
   const demo = demoMode === 'real' ? null : RING_DEMO_PRESETS[demoMode];
+  const isToday = selectedDate === todayStr;
 
-  const caloIn = demo ? demo.caloIn : dayLog?.caloIn || 0;
-  const caloOut = demo ? demo.caloOut : dayLog?.caloOut || 0;
+  const workoutDuration = demo ? demo.workoutDuration : dayLog?.workoutDuration || 0;
+  const workoutCalo = demo ? demo.workoutCalo : dayLog?.workoutCalo || 0;
+
+  const liveTdeeEstimate = estimateRealtimeTdee(profile, workoutCalo, now);
+  const savedCaloOut = dayLog?.caloOut || 0;
+  const isEstimatedLiveTdee = demo !== null || (isToday && savedCaloOut <= 0);
+  const caloOut = demo
+    ? liveTdeeEstimate.realtimeTdee
+    : savedCaloOut > 0
+    ? savedCaloOut
+    : isToday
+    ? liveTdeeEstimate.realtimeTdee
+    : 0;
+
+  const caloIn = demo ? Math.round(caloOut * demo.ratio) : dayLog?.caloIn || 0;
   const protein = demo ? demo.protein : dayLog?.protein || 0;
   const carbs = demo ? demo.carbs : dayLog?.carbs || 0;
   const fats = demo ? demo.fats : dayLog?.fats || 0;
   const fiber = demo ? demo.fiber : dayLog?.fiber || 0;
-  const workoutDuration = demo ? demo.workoutDuration : dayLog?.workoutDuration || 0;
-  const workoutCalo = demo ? demo.workoutCalo : dayLog?.workoutCalo || 0;
+  const workoutDurationVal = workoutDuration;
+  const workoutCaloVal = workoutCalo;
   const meals = demo ? [] : dayLog?.meals || [];
 
   const hasAnyData = Boolean(demo || dayLog);
@@ -119,16 +138,15 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const overflowRatio = rawRatio > 1 ? Math.min(1, rawRatio - 1) : 0;
   const innerDashOffset = innerCircumference * (1 - overflowRatio);
 
+  // Strict Deficit = Green, Surplus (>100%) = Red (no 85% yellow warning zone)
   const ringGradId = !hasValidBalance
     ? caloIn > 0
-      ? 'ringBlue'
+      ? 'ringGold'
       : caloOut > 0
-      ? 'ringCoral'
+      ? 'ringEmerald'
       : 'ringMuted'
     : rawRatio > 1
     ? 'ringCoral'
-    : rawRatio >= 0.8
-    ? 'ringGold'
     : 'ringEmerald';
 
   const shiftDay = (delta: number) => {
@@ -146,8 +164,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
       return selectedDate;
     }
   })();
-
-  const isToday = selectedDate === todayStr;
 
   const macroBars = [
     {
@@ -204,7 +220,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               type="button"
               disabled={isSyncingWhoop}
               onClick={onRefreshWhoop}
-              className="px-2.5 py-1.5 rounded-xl glass-btn text-blue-600 dark:text-[#60A5FA] text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
+              className="px-2.5 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
               title={isVI ? 'Đồng bộ WHOOP' : 'Sync WHOOP'}
             >
               {isSyncingWhoop ? (
@@ -243,7 +259,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                   setDemoMode('real');
                   setSelectedDate(todayStr);
                 }}
-                className="px-1.5 text-[10px] font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline"
+                className="px-1.5 text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] hover:underline"
               >
                 {isVI ? 'Hôm nay' : 'Today'}
               </button>
@@ -279,7 +295,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               onClick={() => setDemoMode(opt.id)}
               className={`px-2 py-0.5 rounded-md text-[10px] transition ${
                 demoMode === opt.id
-                  ? 'glass-btn text-blue-600 dark:text-[#60A5FA] font-semibold'
+                  ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
@@ -376,8 +392,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                   ? 'text-slate-500 dark:text-slate-300'
                   : rawRatio > 1
                   ? 'text-rose-600 dark:text-[#FB7185]'
-                  : rawRatio >= 0.8
-                  ? 'text-amber-600 dark:text-[#FACC15]'
                   : 'text-emerald-600 dark:text-[#4ADE80]'
               }`}
             >
@@ -396,7 +410,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#3B82F6] shadow-[0_0_8px_rgba(59,130,246,0.75)]" />
+                <span className="w-2 h-2 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.75)]" />
                 <span>{isVI ? 'Nạp vào' : 'Calo-In'}</span>
               </div>
               <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
@@ -409,7 +423,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMealsModal(true)}
-                className="text-[11px] font-medium text-blue-600 dark:text-[#60A5FA] glass-btn px-2.5 py-1 rounded-xl flex items-center gap-1 active:scale-95 flex-shrink-0"
+                className="text-[11px] font-medium text-amber-600 dark:text-[#FACC15] glass-btn px-2.5 py-1 rounded-xl flex items-center gap-1 active:scale-95 flex-shrink-0"
               >
                 <Utensils className="w-3 h-3" strokeWidth={1.75} />
                 <span>{meals.length} {isVI ? 'món' : 'items'}</span>
@@ -424,15 +438,20 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <span className="w-2 h-2 rounded-full bg-[#F43F5E] shadow-[0_0_8px_rgba(244,63,94,0.75)]" />
                 <span>TDEE</span>
+                {isEstimatedLiveTdee && (
+                  <span className="text-[9px] font-normal normal-case tracking-normal text-slate-400 dark:text-slate-400">
+                    ({isVI ? `đến ${liveTdeeEstimate.timeLabel}` : `by ${liveTdeeEstimate.timeLabel}`})
+                  </span>
+                )}
               </div>
               <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
-                {caloOut.toLocaleString(numLoc)}{' '}
+                {isEstimatedLiveTdee ? `~${caloOut.toLocaleString(numLoc)}` : caloOut.toLocaleString(numLoc)}{' '}
                 <span className="text-[11px] font-normal text-slate-400">kcal</span>
               </div>
             </div>
 
             {(dayLog?.whoopSyncedAt || demo) && (
-              <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25">
+              <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
                 {demo ? 'DEMO' : 'WHOOP'}
               </span>
             )}
@@ -469,11 +488,11 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         </div>
         <div className="flex items-center gap-3 text-xs">
           <span className="font-mono font-semibold text-violet-600 dark:text-[#A78BFA]">
-            {formatWorkoutDurationHMS(workoutDuration)}
+            {formatWorkoutDurationHMS(workoutDurationVal)}
           </span>
           <span className="text-slate-300 dark:text-white/15">|</span>
           <span className="font-medium text-slate-600 dark:text-slate-300">
-            ~{workoutCalo.toLocaleString(numLoc)} kcal
+            ~{workoutCaloVal.toLocaleString(numLoc)} kcal
           </span>
         </div>
       </div>
@@ -492,7 +511,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200/70 dark:border-white/[0.08]">
               <div>
                 <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]" strokeWidth={1.75} />
+                  <Utensils className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
                   <span>{isVI ? `Bữa ăn ${formattedDate}` : `Meals ${formattedDate}`}</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -513,7 +532,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                 <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-semibold text-blue-600 dark:text-[#60A5FA] tabular-nums">{meal.calories} kcal</span>
+                    <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums">{meal.calories} kcal</span>
                   </div>
                   {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">

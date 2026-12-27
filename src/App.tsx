@@ -743,7 +743,7 @@ export function App() {
     <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors">
       {/* Toast Notification Banner */}
       {toastMsg && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-card text-teal-700 dark:text-teal-300 font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-card text-amber-700 dark:text-[#FACC15] font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
           <span>{toastMsg}</span>
         </div>
       )}
@@ -784,6 +784,7 @@ export function App() {
           /* Profile Tab */
           <ProfileView
             profile={profile}
+            logs={logs}
             onSaveProfile={handleSaveProfile}
             language={language}
             onChangeLanguage={handleChangeLanguage}
@@ -805,6 +806,7 @@ export function App() {
           <>
             <TodayOverviewCard
               logs={logs}
+              profile={profile}
               language={language}
               whoopConnected={whoopConnected}
               isSyncingWhoop={isSyncingWhoopToday}
@@ -844,7 +846,7 @@ export function App() {
                   onClick={() => setDisplayMode('bar')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'bar'
-                      ? 'glass-btn text-blue-600 dark:text-[#60A5FA]'
+                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeBar}
@@ -855,7 +857,7 @@ export function App() {
                   onClick={() => setDisplayMode('line')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'line'
-                      ? 'glass-btn text-blue-600 dark:text-[#60A5FA]'
+                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeLine}
@@ -882,7 +884,7 @@ export function App() {
                   onClick={() => setChartCategory('nutrition')}
                   className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
                     chartCategory === 'nutrition'
-                      ? 'bg-blue-500/20 border border-blue-500/50 text-blue-700 dark:text-[#60A5FA] font-semibold'
+                      ? 'bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-[#FACC15] font-semibold'
                       : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                   }`}
                 >
