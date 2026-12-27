@@ -3,20 +3,20 @@
   "name": "NutriFit",
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "/pwa-192x192.png?v=2",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/pwa-512x512.png?v=2",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any maskable"
     }
   ],
   "start_url": "/",
-  "background_color": "#ffffff",
-  "theme_color": "#10b981",
+  "background_color": "#12161D",
+  "theme_color": "#12161D",
   "display": "standalone",
   "orientation": "portrait"
 }

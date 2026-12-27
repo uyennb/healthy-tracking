@@ -18,57 +18,58 @@ const TONE_MAP: Record<
     fill: string;
     innerRing: string;
     iconClass: string;
-    ombreStops: [string, string, string, string];
+    // Restrained 2-tone analogous metallic ombre (light sheen -> core hue -> deep hue)
+    ombreStops: [string, string, string];
     glow: string;
   }
 > = {
   emerald: {
-    stroke: 'rgba(34, 197, 94, 0.55)',
-    fill: 'rgba(34, 197, 94, 0.14)',
-    innerRing: 'rgba(74, 222, 128, 0.35)',
+    stroke: 'rgba(52, 211, 153, 0.55)',
+    fill: 'rgba(16, 185, 129, 0.14)',
+    innerRing: 'rgba(110, 231, 183, 0.35)',
     iconClass: 'text-emerald-600 dark:text-[#4ADE80]',
-    ombreStops: ['#4ADE80', '#2DD4BF', '#60A5FA', '#FDE047'],
-    glow: 'rgba(45, 212, 191, 0.45)',
+    ombreStops: ['#A7F3D0', '#34D399', '#0D9488'],
+    glow: 'rgba(52, 211, 153, 0.32)',
   },
   blue: {
-    stroke: 'rgba(59, 130, 246, 0.6)',
-    fill: 'rgba(59, 130, 246, 0.14)',
-    innerRing: 'rgba(96, 165, 250, 0.38)',
-    iconClass: 'text-blue-600 dark:text-[#60A5FA]',
-    ombreStops: ['#38BDF8', '#818CF8', '#C084FC', '#2DD4BF'],
-    glow: 'rgba(96, 165, 250, 0.45)',
+    stroke: 'rgba(56, 189, 248, 0.58)',
+    fill: 'rgba(56, 189, 248, 0.14)',
+    innerRing: 'rgba(125, 211, 252, 0.36)',
+    iconClass: 'text-sky-600 dark:text-[#38BDF8]',
+    ombreStops: ['#BAE6FD', '#38BDF8', '#4F46E5'],
+    glow: 'rgba(56, 189, 248, 0.32)',
   },
   gold: {
-    stroke: 'rgba(234, 179, 8, 0.6)',
-    fill: 'rgba(234, 179, 8, 0.14)',
-    innerRing: 'rgba(250, 204, 21, 0.38)',
+    stroke: 'rgba(245, 158, 11, 0.6)',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    innerRing: 'rgba(253, 224, 71, 0.38)',
     iconClass: 'text-amber-600 dark:text-[#FACC15]',
-    ombreStops: ['#FEF08A', '#F59E0B', '#F472B6', '#38BDF8'],
-    glow: 'rgba(250, 204, 21, 0.48)',
+    ombreStops: ['#FEF3C7', '#F59E0B', '#B45309'],
+    glow: 'rgba(245, 158, 11, 0.34)',
   },
   coral: {
-    stroke: 'rgba(244, 63, 94, 0.6)',
+    stroke: 'rgba(251, 113, 133, 0.58)',
     fill: 'rgba(244, 63, 94, 0.14)',
-    innerRing: 'rgba(251, 113, 133, 0.38)',
+    innerRing: 'rgba(253, 164, 175, 0.36)',
     iconClass: 'text-rose-600 dark:text-[#FB7185]',
-    ombreStops: ['#FB7185', '#F59E0B', '#FDE047', '#C084FC'],
-    glow: 'rgba(251, 113, 133, 0.45)',
+    ombreStops: ['#FECDD3', '#FB7185', '#BE123C'],
+    glow: 'rgba(251, 113, 133, 0.32)',
   },
   violet: {
-    stroke: 'rgba(139, 92, 246, 0.6)',
+    stroke: 'rgba(167, 139, 250, 0.58)',
     fill: 'rgba(139, 92, 246, 0.14)',
-    innerRing: 'rgba(167, 139, 250, 0.38)',
+    innerRing: 'rgba(196, 181, 253, 0.36)',
     iconClass: 'text-violet-600 dark:text-[#A78BFA]',
-    ombreStops: ['#38BDF8', '#A78BFA', '#F472B6', '#FDE047'],
-    glow: 'rgba(167, 139, 250, 0.45)',
+    ombreStops: ['#DDD6FE', '#A78BFA', '#4338CA'],
+    glow: 'rgba(167, 139, 250, 0.32)',
   },
   slate: {
     stroke: 'rgba(148, 163, 184, 0.35)',
     fill: 'rgba(148, 163, 184, 0.08)',
     innerRing: 'rgba(148, 163, 184, 0.20)',
     iconClass: 'text-slate-500 dark:text-slate-400',
-    ombreStops: ['#94A3B8', '#64748B', '#94A3B8', '#475569'],
-    glow: 'rgba(148, 163, 184, 0.2)',
+    ombreStops: ['#94A3B8', '#64748B', '#475569'],
+    glow: 'rgba(148, 163, 184, 0.16)',
   },
 };
 
@@ -108,13 +109,9 @@ function buildSparklePath(cx: number, cy: number, r: number): string {
 }
 
 const SCALLOP_PATH = buildScallopedPath(20, 20, 12, 18.4, 16.0);
-const OMBRE_OUTER_SCALLOP = buildScallopedPath(24, 24, 20, 22.6, 20.4);
-const OMBRE_WAVE_A = buildScallopedPath(24, 24, 16, 19.6, 16.6);
-const OMBRE_WAVE_B = buildScallopedPath(24, 24, 16, 18.4, 15.2);
-
-const SPARKLE_TOP = buildSparklePath(24, 2.3, 2.1);
-const SPARKLE_RIGHT = buildSparklePath(43.2, 13.5, 1.5);
-const SPARKLE_LEFT = buildSparklePath(6.2, 35.5, 1.35);
+const OMBRE_OUTER_SCALLOP = buildScallopedPath(24, 24, 20, 22.6, 20.5);
+const OMBRE_WAVE_A = buildScallopedPath(24, 24, 16, 19.4, 16.5);
+const SPARKLE_TOP = buildSparklePath(24, 2.3, 1.9);
 
 export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
   icon: Icon,
@@ -130,103 +127,86 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
     const boxSize = size === 'lg' ? 'w-12 h-12' : size === 'md' ? 'w-11 h-11' : 'w-9 h-9';
     const iconSize = size === 'lg' ? 'w-4 h-4' : size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5';
     const gradMain = `ombre-main-${uid}`;
-    const gradAlt = `ombre-alt-${uid}`;
     const gradHalo = `ombre-halo-${uid}`;
 
     return (
       <div
         className={`relative ${boxSize} flex items-center justify-center flex-shrink-0`}
-        style={{ filter: `drop-shadow(0 0 8px ${cfg.glow})` }}
+        style={{ filter: `drop-shadow(0 0 6px ${cfg.glow})` }}
       >
         <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
           <defs>
             <linearGradient id={gradMain} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor={cfg.ombreStops[0]} />
-              <stop offset="35%" stopColor={cfg.ombreStops[1]} />
-              <stop offset="70%" stopColor={cfg.ombreStops[2]} />
-              <stop offset="100%" stopColor={cfg.ombreStops[3]} />
-            </linearGradient>
-            <linearGradient id={gradAlt} x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={cfg.ombreStops[3]} />
               <stop offset="50%" stopColor={cfg.ombreStops[1]} />
-              <stop offset="100%" stopColor={cfg.ombreStops[0]} />
+              <stop offset="100%" stopColor={cfg.ombreStops[2]} />
             </linearGradient>
             <radialGradient id={gradHalo} cx="50%" cy="50%" r="50%">
-              <stop offset="45%" stopColor={cfg.ombreStops[1]} stopOpacity="0.22" />
+              <stop offset="50%" stopColor={cfg.ombreStops[1]} stopOpacity="0.16" />
               <stop offset="100%" stopColor={cfg.ombreStops[2]} stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Soft iridescent aura */}
-          <circle cx="24" cy="24" r="22.5" fill={`url(#${gradHalo})`} />
+          {/* Subtle cohesive glow */}
+          <circle cx="24" cy="24" r="22" fill={`url(#${gradHalo})`} />
 
-          {/* Outer 20-lobe scalloped metallic rim in Ombre gradient */}
+          {/* Outer 20-lobe scalloped metallic rim in refined 2-tone Ombre */}
           <path
             d={OMBRE_OUTER_SCALLOP}
-            fill="rgba(15, 20, 29, 0.72)"
+            fill="rgba(16, 20, 28, 0.78)"
             stroke={`url(#${gradMain})`}
-            strokeWidth="1.25"
+            strokeWidth="1.2"
             strokeLinejoin="round"
           />
 
-          {/* Layered WHOOP spirograph / guilloché shimmer rings */}
+          {/* Fine tonal guilloché swirls */}
           <path
             d={OMBRE_WAVE_A}
             fill="none"
-            stroke={`url(#${gradAlt})`}
-            strokeWidth="0.65"
-            strokeOpacity="0.65"
-            transform="rotate(9 24 24)"
-          />
-          <path
-            d={OMBRE_WAVE_B}
-            fill="none"
             stroke={`url(#${gradMain})`}
-            strokeWidth="0.65"
-            strokeOpacity="0.58"
-            transform="rotate(21 24 24)"
+            strokeWidth="0.5"
+            strokeOpacity="0.42"
+            transform="rotate(9 24 24)"
           />
           <ellipse
             cx="24"
             cy="24"
-            rx="17.8"
+            rx="17.6"
             ry="14.2"
             fill="none"
-            stroke={`url(#${gradAlt})`}
-            strokeWidth="0.55"
-            strokeOpacity="0.48"
+            stroke={`url(#${gradMain})`}
+            strokeWidth="0.45"
+            strokeOpacity="0.34"
             transform="rotate(-24 24 24)"
           />
           <ellipse
             cx="24"
             cy="24"
-            rx="17.8"
+            rx="17.6"
             ry="14.2"
             fill="none"
             stroke={`url(#${gradMain})`}
-            strokeWidth="0.55"
-            strokeOpacity="0.48"
+            strokeWidth="0.45"
+            strokeOpacity="0.34"
             transform="rotate(36 24 24)"
           />
 
-          {/* Inner dark core + luminous ombre bezel */}
+          {/* Inner dark medallion core */}
           <circle
             cx="24"
             cy="24"
             r="12.2"
-            fill="rgba(16, 20, 28, 0.92)"
+            fill="rgba(16, 20, 28, 0.94)"
             stroke={`url(#${gradMain})`}
-            strokeWidth="1.15"
+            strokeWidth="1.1"
           />
 
-          {/* Subtle 4-point sparkle glints */}
-          <path d={SPARKLE_TOP} fill="#FFFFFF" className="badge-twinkle-a" />
-          <path d={SPARKLE_RIGHT} fill={cfg.ombreStops[0]} className="badge-twinkle-b" />
-          <path d={SPARKLE_LEFT} fill={cfg.ombreStops[3]} className="badge-twinkle-a" />
+          {/* Single crisp top-center sparkle star */}
+          <path d={SPARKLE_TOP} fill={cfg.ombreStops[0]} className="badge-twinkle-a" />
         </svg>
 
         <Icon
-          className={`absolute ${iconSize} text-white drop-shadow-[0_0_4px_rgba(255,255,255,0.45)]`}
+          className={`absolute ${iconSize} text-white drop-shadow-[0_0_3px_rgba(255,255,255,0.35)]`}
           fill={iconFill ? 'currentColor' : 'none'}
           strokeWidth={1.8}
         />

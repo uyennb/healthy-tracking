@@ -1,28 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#34d399"/>
-      <stop offset="45%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#047857"/>
+    <linearGradient id="bgDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#171C25"/>
+      <stop offset="100%" stop-color="#10141B"/>
     </linearGradient>
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
+    <radialGradient id="goldAura" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#FACC15" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
   </defs>
 
-  <!-- App Icon Background -->
-  <rect width="512" height="512" rx="120" fill="url(#bgGrad)"/>
+  <rect width="512" height="512" rx="116" fill="url(#bgDark)"/>
+  <circle cx="256" cy="256" r="220" fill="url(#goldAura)"/>
 
-  <!-- Glowing Wavy Flame Icon (Exact Lucide Header Flame Path) -->
-  <g transform="translate(86, 70) scale(14.333)" filter="url(#glow)">
-    <path 
-      d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" 
-      fill="none" 
-      stroke="#ffffff" 
-      stroke-width="2.3" 
-      stroke-linecap="round" 
-      stroke-linejoin="round" 
+  <!-- 12-lobe Scalloped Gold Bezel matching Header logo -->
+  <path
+    d="M 416.0 256.0 Q 434.2 303.7 394.6 336.0 Q 386.6 386.4 336.0 394.6 Q 303.7 434.2 256.0 416.0 Q 208.3 434.2 176.0 394.6 Q 125.6 386.4 117.4 336.0 Q 77.8 303.7 96.0 256.0 Q 77.8 208.3 117.4 176.0 Q 125.6 125.6 176.0 117.4 Q 208.3 77.8 256.0 96.0 Q 303.7 77.8 336.0 117.4 Q 386.4 125.6 394.6 176.0 Q 434.2 208.3 416.0 256.0 Z"
+    fill="rgba(245, 158, 11, 0.14)"
+    stroke="url(#goldBorder)"
+    stroke-width="14"
+    stroke-linejoin="round"
+  />
+  <circle cx="256" cy="256" r="132" fill="#12161D" stroke="url(#goldBorder)" stroke-width="8" stroke-opacity="0.7"/>
+
+  <!-- Golden Flame inside -->
+  <g transform="translate(136, 132) scale(10)">
+    <path
+      d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
+      fill="url(#goldBorder)"
+      stroke="#FEF3C7"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
     />
   </g>
 </svg>

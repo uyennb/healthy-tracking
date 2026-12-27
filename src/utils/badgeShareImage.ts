@@ -11,41 +11,60 @@ export interface RenderedBadgeCard {
 
 const TONE_PALETTE: Record<
   WhoopBadgeTone,
-  { primary: string; glow: string; softBg: string; border: string }
+  {
+    primary: string;
+    ombreStart: string;
+    ombreEnd: string;
+    glow: string;
+    softBg: string;
+    border: string;
+  }
 > = {
   gold: {
-    primary: '#FACC15',
-    glow: 'rgba(250, 204, 21, 0.34)',
-    softBg: 'rgba(250, 204, 21, 0.14)',
-    border: 'rgba(250, 204, 21, 0.55)',
+    primary: '#F59E0B',
+    ombreStart: '#FEF3C7',
+    ombreEnd: '#B45309',
+    glow: 'rgba(245, 158, 11, 0.28)',
+    softBg: 'rgba(245, 158, 11, 0.14)',
+    border: 'rgba(250, 204, 21, 0.52)',
   },
   emerald: {
-    primary: '#4ADE80',
-    glow: 'rgba(74, 222, 128, 0.30)',
-    softBg: 'rgba(74, 222, 128, 0.14)',
-    border: 'rgba(74, 222, 128, 0.55)',
+    primary: '#34D399',
+    ombreStart: '#A7F3D0',
+    ombreEnd: '#0D9488',
+    glow: 'rgba(52, 211, 153, 0.26)',
+    softBg: 'rgba(52, 211, 153, 0.14)',
+    border: 'rgba(74, 222, 128, 0.52)',
   },
   coral: {
     primary: '#FB7185',
-    glow: 'rgba(251, 113, 133, 0.30)',
+    ombreStart: '#FECDD3',
+    ombreEnd: '#BE123C',
+    glow: 'rgba(251, 113, 133, 0.26)',
     softBg: 'rgba(251, 113, 133, 0.14)',
-    border: 'rgba(251, 113, 133, 0.55)',
+    border: 'rgba(251, 113, 133, 0.52)',
   },
   violet: {
     primary: '#A78BFA',
-    glow: 'rgba(167, 139, 250, 0.30)',
+    ombreStart: '#DDD6FE',
+    ombreEnd: '#4338CA',
+    glow: 'rgba(167, 139, 250, 0.26)',
     softBg: 'rgba(167, 139, 250, 0.14)',
-    border: 'rgba(167, 139, 250, 0.55)',
+    border: 'rgba(167, 139, 250, 0.52)',
   },
   blue: {
     primary: '#38BDF8',
-    glow: 'rgba(56, 189, 248, 0.30)',
+    ombreStart: '#BAE6FD',
+    ombreEnd: '#4F46E5',
+    glow: 'rgba(56, 189, 248, 0.26)',
     softBg: 'rgba(56, 189, 248, 0.14)',
-    border: 'rgba(56, 189, 248, 0.55)',
+    border: 'rgba(56, 189, 248, 0.52)',
   },
   slate: {
     primary: '#CBD5E1',
-    glow: 'rgba(148, 163, 184, 0.22)',
+    ombreStart: '#94A3B8',
+    ombreEnd: '#475569',
+    glow: 'rgba(148, 163, 184, 0.20)',
     softBg: 'rgba(148, 163, 184, 0.12)',
     border: 'rgba(148, 163, 184, 0.45)',
   },
@@ -102,12 +121,18 @@ function drawScallopedMedallion(
   rOuter: number,
   rInner: number,
   lobes: number,
-  palette: { primary: string; softBg: string; border: string },
+  palette: {
+    primary: string;
+    ombreStart: string;
+    ombreEnd: string;
+    softBg: string;
+    border: string;
+  },
   unlocked: boolean
 ) {
   ctx.save();
 
-  // Multi-stop iridescent ombre gradient across the medallion
+  // Restrained 2-tone analogous metallic ombre gradient
   const ombreGrad = ctx.createLinearGradient(
     cx - rOuter,
     cy - rOuter,
@@ -115,10 +140,9 @@ function drawScallopedMedallion(
     cy + rOuter
   );
   if (unlocked) {
-    ombreGrad.addColorStop(0, '#38BDF8');
-    ombreGrad.addColorStop(0.35, palette.primary);
-    ombreGrad.addColorStop(0.7, '#C084FC');
-    ombreGrad.addColorStop(1, '#FDE047');
+    ombreGrad.addColorStop(0, palette.ombreStart);
+    ombreGrad.addColorStop(0.5, palette.primary);
+    ombreGrad.addColorStop(1, palette.ombreEnd);
   } else {
     ombreGrad.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
     ombreGrad.addColorStop(1, 'rgba(100, 116, 139, 0.35)');
@@ -148,17 +172,18 @@ function drawScallopedMedallion(
   ctx.strokeStyle = ombreGrad;
   ctx.stroke();
 
-  // Concentric WHOOP spirograph / guilloché ombre rings around inner core
+  // Delicate tonal guilloché swirls
   if (unlocked) {
-    const ringAngles = [-0.45, -0.15, 0.15, 0.45, 0.78];
-    ringAngles.forEach((angle, i) => {
+    const ringAngles = [-0.42, 0.0, 0.42];
+    ringAngles.forEach(angle => {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
+      ctx.globalAlpha = 0.36;
       ctx.beginPath();
-      ctx.ellipse(0, 0, rInner * 0.92, rInner * 0.74, 0, 0, Math.PI * 2);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.42)' : 'rgba(192, 132, 252, 0.38)';
+      ctx.ellipse(0, 0, rInner * 0.91, rInner * 0.74, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = ombreGrad;
       ctx.stroke();
       ctx.restore();
     });
@@ -174,9 +199,7 @@ function drawScallopedMedallion(
   ctx.stroke();
 
   if (unlocked) {
-    drawCanvasSparkle(ctx, cx, cy - rOuter - 6, 16, '#FFFFFF');
-    drawCanvasSparkle(ctx, cx + rOuter * 0.85, cy - rOuter * 0.55, 11, '#FDE047');
-    drawCanvasSparkle(ctx, cx - rOuter * 0.82, cy + rOuter * 0.62, 10, '#38BDF8');
+    drawCanvasSparkle(ctx, cx, cy - rOuter - 6, 14, palette.ombreStart);
   }
 
   ctx.restore();
