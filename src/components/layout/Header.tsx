@@ -33,9 +33,6 @@ export const Header: React.FC<HeaderProps> = ({
             <h1 className="font-semibold text-slate-900 dark:text-white text-[17px] tracking-tight leading-none">
               NutriFit
             </h1>
-            <span className="text-[10px] font-semibold tracking-wide px-2 py-0.5 rounded-full bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
-              V2 Preview
-            </span>
           </div>
         </div>
 

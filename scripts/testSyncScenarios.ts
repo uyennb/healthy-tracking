@@ -27,6 +27,11 @@ import {
 import { calculateSummary, hasCompleteEnergyBalanceData } from '../src/utils/dateUtils';
 import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
 import { evaluateBadges } from '../src/utils/achievementBadges';
+import {
+  applyMealEditToLog,
+  applyMealDeleteFromLog,
+  scaleIngredientsAndTotals,
+} from '../src/utils/mealLogUtils';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -1124,7 +1129,80 @@ async function runAllTests() {
     console.log('✅ Scenario X PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH X) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario Y: Individual Meal Edit / Delete & Ingredient Rescaling Sync
+  {
+    console.log('Testing Scenario Y: Individual Meal Edit / Delete & Ingredient Rescaling');
+
+    const meal1 = {
+      id: 'm1',
+      name: 'Cơm chiên bò',
+      method: 'photo' as const,
+      amountLabel: '~400g',
+      calories: 600,
+      protein: 28,
+      carbs: 75,
+      fats: 20,
+      fiber: 6,
+      ingredients: [
+        { name: 'Cơm chiên', grams: 250, calories: 400, protein: 8, carbs: 70, fats: 10, fiber: 2 },
+        { name: 'Thịt bò', grams: 150, calories: 200, protein: 20, carbs: 5, fats: 10, fiber: 4 },
+      ],
+      createdAt: '2026-12-27T08:00:00.000Z',
+    };
+    const meal2 = {
+      id: 'm2',
+      name: 'Cà phê Latte',
+      method: 'database' as const,
+      calories: 125,
+      protein: 6,
+      carbs: 9,
+      fats: 6,
+      fiber: 0,
+      createdAt: '2026-12-27T09:00:00.000Z',
+    };
+
+    const dayLog = {
+      id: 'day-1',
+      date: '2026-12-27',
+      caloIn: 725,
+      protein: 34,
+      carbs: 84,
+      fats: 26,
+      fiber: 6,
+      workoutDuration: 0,
+      workoutCalo: 0,
+      caloOut: 1400,
+      meals: [meal1, meal2],
+    };
+
+    // Rescale ingredient 0 from 250g -> 125g (50% reduction -> 200 kcal instead of 400 kcal)
+    const scaled = scaleIngredientsAndTotals(meal1.ingredients, 0, 125);
+    assert.strictEqual(scaled.calories, 400);
+    assert.strictEqual(scaled.totalGrams, 275);
+
+    const editedMeal1 = {
+      ...meal1,
+      calories: scaled.calories,
+      protein: scaled.protein,
+      carbs: scaled.carbs,
+      fats: scaled.fats,
+      fiber: scaled.fiber,
+      ingredients: scaled.ingredients,
+    };
+
+    const afterEdit = applyMealEditToLog(dayLog, editedMeal1);
+    assert.strictEqual(afterEdit.caloIn, 525, 'Daily caloIn must recompute delta cleanly');
+    assert.strictEqual(afterEdit.protein, 30);
+    assert.strictEqual(afterEdit.meals?.length, 2);
+
+    const afterDelete = applyMealDeleteFromLog(afterEdit, 'm2');
+    assert.strictEqual(afterDelete.meals?.length, 1);
+    assert.strictEqual(afterDelete.caloIn, 400);
+
+    console.log('✅ Scenario Y PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Y) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

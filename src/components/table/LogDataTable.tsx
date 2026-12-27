@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Edit2, Trash2, Calendar, Zap, Utensils, X } from 'lucide-react';
+import { Edit2, Trash2, Calendar, Zap, Utensils } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
 import { formatDateLang, calculateSummary, formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
 import { getTranslation } from '../../utils/i18n';
-import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
+import { MealsDetailModal } from '../meals/MealsDetailModal';
 
 interface LogDataTableProps {
   logs: DailyLog[];
   onEdit: (log: DailyLog) => void;
+  onUpdateLog?: (updatedLog: DailyLog) => void;
   onDelete: (id: string) => void;
   language?: Language;
 }
@@ -15,12 +16,16 @@ interface LogDataTableProps {
 export const LogDataTable: React.FC<LogDataTableProps> = ({
   logs,
   onEdit,
+  onUpdateLog,
   onDelete,
   language = 'vi',
 }) => {
   const t = getTranslation(language);
   const summary = calculateSummary(logs);
-  const [inspectingMealsLog, setInspectingMealsLog] = useState<DailyLog | null>(null);
+  const [inspectingMealsLogId, setInspectingMealsLogId] = useState<string | null>(null);
+  const inspectingMealsLog = inspectingMealsLogId
+    ? logs.find(l => l.id === inspectingMealsLogId) || null
+    : null;
 
   if (logs.length === 0) {
     return (
@@ -98,12 +103,12 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                     {log.meals && log.meals.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setInspectingMealsLog(log)}
+                        onClick={() => setInspectingMealsLogId(log.id)}
                         className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-[#FACC15] bg-amber-500/12 hover:bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/25 transition"
-                        title={language === 'vi' ? 'Xem bữa ăn' : 'View meals'}
+                        title={language === 'vi' ? 'Xem & sửa bữa ăn' : 'View & edit meals'}
                       >
                         <Utensils className="w-2.5 h-2.5" />
-                        <span>{log.meals.length} {language === 'vi' ? 'món' : 'items'}</span>
+                        <span>{log.meals.length}</span>
                       </button>
                     )}
                   </td>
@@ -147,59 +152,15 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
         </table>
       </div>
 
-      {/* Hidden Meal Details iOS Bottom Sheet */}
-      {inspectingMealsLog && inspectingMealsLog.meals && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white dark:bg-[#131822] rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 shadow-2xl border-t sm:border border-slate-200 dark:border-white/10 max-h-[85vh] overflow-y-auto space-y-3 animate-sheetUp">
-            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto sm:hidden" />
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/[0.08]">
-              <div>
-                <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
-                  <span>{formatDateLang(inspectingMealsLog.date, language)}</span>
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {inspectingMealsLog.meals.length} {language === 'vi' ? 'bữa' : 'meals'} · {inspectingMealsLog.caloIn} kcal
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInspectingMealsLog(null)}
-                className="p-1.5 rounded-full glass-btn text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {inspectingMealsLog.meals.map(meal => (
-                <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums">{meal.calories} kcal</span>
-                  </div>
-                  {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">
-                    P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · {language === 'vi' ? 'Xơ' : 'Fiber'} {meal.fiber}g
-                  </p>
-                  {meal.ingredients && meal.ingredients.length > 0 && (
-                    <div className="pt-1 mt-1 border-t border-slate-200/60 dark:border-white/[0.06] space-y-0.5">
-                      {meal.ingredients.map((ing, idx) => (
-                        <p key={`${ing.name}-${idx}`} className="text-[10px] text-slate-500 dark:text-slate-400 flex justify-between">
-                          <span>• {ing.name} ({ing.grams}g)</span>
-                          <span>{ing.calories} kcal</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  <div className="pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
-                    <SaveToLibraryButton meal={meal} language={language} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      {/* Meal Breakdown & Inline Editor Bottom Sheet */}
+      {inspectingMealsLog && inspectingMealsLog.meals && inspectingMealsLog.meals.length > 0 && (
+        <MealsDetailModal
+          log={inspectingMealsLog}
+          dateTitle={formatDateLang(inspectingMealsLog.date, language)}
+          language={language}
+          onUpdateLog={onUpdateLog}
+          onClose={() => setInspectingMealsLogId(null)}
+        />
       )}
     </div>
   );

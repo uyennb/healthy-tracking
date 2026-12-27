@@ -812,6 +812,7 @@ export function App() {
               isSyncingWhoop={isSyncingWhoopToday}
               onRefreshWhoop={handleQuickRefreshWhoop}
               onEditLog={handleEditClick}
+              onUpdateLog={handleSaveLog}
             />
             <PeriodFilter
               period={period}
@@ -939,6 +940,7 @@ export function App() {
             <LogDataTable
               logs={filteredLogs}
               onEdit={handleEditClick}
+              onUpdateLog={handleSaveLog}
               onDelete={handleDeleteLog}
               language={language}
             />

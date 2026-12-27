@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 import {
   Dumbbell,
   ChevronLeft,
@@ -8,7 +7,6 @@ import {
   Watch,
   RefreshCw,
   Edit2,
-  X,
 } from 'lucide-react';
 import { addDays, format, parseISO } from 'date-fns';
 import { DailyLog, Language, UserProfile } from '../../types/health';
@@ -16,6 +14,7 @@ import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../ut
 import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
+import { MealsDetailModal } from '../meals/MealsDetailModal';
 
 interface TodayOverviewCardProps {
   logs: DailyLog[];
@@ -25,6 +24,7 @@ interface TodayOverviewCardProps {
   isSyncingWhoop?: boolean;
   onRefreshWhoop?: () => void;
   onEditLog?: (log: DailyLog) => void;
+  onUpdateLog?: (updatedLog: DailyLog) => void;
 }
 
 type RingDemoMode = 'real' | '45' | '85' | '112';
@@ -78,6 +78,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   isSyncingWhoop = false,
   onRefreshWhoop,
   onEditLog,
+  onUpdateLog,
 }) => {
   const t = getTranslation(language);
   const isVI = language === 'vi';
@@ -423,10 +424,11 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMealsModal(true)}
-                className="text-[11px] font-medium text-amber-600 dark:text-[#FACC15] glass-btn px-2.5 py-1 rounded-xl flex items-center gap-1 active:scale-95 flex-shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-[#4ADE80] border border-emerald-500/35 hover:bg-emerald-500/20 active:scale-95 transition flex-shrink-0"
+                title={isVI ? `Xem & sửa ${meals.length} bữa ăn` : `View & edit ${meals.length} meals`}
               >
-                <Utensils className="w-3 h-3" strokeWidth={1.75} />
-                <span>{meals.length} {isVI ? 'món' : 'items'}</span>
+                <Utensils className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>{meals.length}</span>
               </button>
             )}
           </div>
@@ -503,59 +505,15 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         </p>
       )}
 
-      {/* Hidden Meal Details iOS Bottom Sheet */}
-      {showMealsModal && meals.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn">
-          <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[85vh] overflow-y-auto space-y-3 animate-sheetUp">
-            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden" />
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200/70 dark:border-white/[0.08]">
-              <div>
-                <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-                  <Utensils className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
-                  <span>{isVI ? `Bữa ăn ${formattedDate}` : `Meals ${formattedDate}`}</span>
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                  {caloIn} kcal · P {protein}g · C {carbs}g · F {fats}g · Xơ {fiber}g
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMealsModal(false)}
-                className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {meals.map(meal => (
-                <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs text-slate-900 dark:text-white">{meal.name}</span>
-                    <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums">{meal.calories} kcal</span>
-                  </div>
-                  {meal.amountLabel && <p className="text-[10px] text-slate-400 dark:text-slate-500">{meal.amountLabel}</p>}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-normal tabular-nums">
-                    P {meal.protein}g · C {meal.carbs}g · F {meal.fats}g · Xơ {meal.fiber}g
-                  </p>
-                  {meal.ingredients && meal.ingredients.length > 0 && (
-                    <div className="pt-1 mt-1 border-t border-slate-200/60 dark:border-white/[0.06] space-y-0.5">
-                      {meal.ingredients.map((ing, idx) => (
-                        <p key={`${ing.name}-${idx}`} className="text-[10px] text-slate-500 dark:text-slate-400 flex justify-between">
-                          <span>• {ing.name} ({ing.grams}g)</span>
-                          <span>{ing.calories} kcal</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  <div className="pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
-                    <SaveToLibraryButton meal={meal} language={language} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      {/* Meals Breakdown & Inline Editor Bottom Sheet */}
+      {showMealsModal && dayLog && meals.length > 0 && (
+        <MealsDetailModal
+          log={dayLog}
+          dateTitle={formattedDate}
+          language={language}
+          onUpdateLog={onUpdateLog}
+          onClose={() => setShowMealsModal(false)}
+        />
       )}
     </div>
   );
