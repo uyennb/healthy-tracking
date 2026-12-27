@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch, Sun, Moon } from 'lucide-react';
+import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch } from 'lucide-react';
 import { UserProfile, DailyLog, Language } from '../../types/health';
-import { ThemeMode } from '../../utils/themeUtils';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { BadgesShowcase } from '../achievements/BadgesShowcase';
 import { GoogleUser } from '../../services/googleDriveService';
@@ -60,8 +59,6 @@ interface ProfileViewProps {
   onSaveProfile: (profile: UserProfile) => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
-  theme: ThemeMode;
-  onChangeTheme: (theme: ThemeMode) => void;
   onOpenDataManagement: () => void;
   onOpenCloudSync?: () => void;
   syncCode?: string;
@@ -77,8 +74,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   logs,
   onSaveProfile,
   language,
-  theme,
-  onChangeTheme,
   onOpenDataManagement,
   onOpenCloudSync,
   syncCode,
@@ -166,44 +161,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   return (
     <div className="space-y-4 mb-6">
-      {/* Theme Appearance Switcher */}
-      <div className="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="font-semibold text-slate-900 dark:text-white text-xs">
-            {language === 'vi' ? 'Giao diện hiển thị' : 'Appearance'}
-          </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {language === 'vi' ? 'Tối mềm có chiều sâu hoặc Sáng trong trẻo' : 'Layered Dark Glass or Crisp Light'}
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-1 glass-subcard p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => onChangeTheme('dark')}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition ${
-              theme === 'dark'
-                ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>{language === 'vi' ? 'Tối' : 'Dark'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeTheme('light')}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition ${
-              theme === 'light'
-                ? 'glass-btn text-amber-700 font-semibold'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>{language === 'vi' ? 'Sáng' : 'Light'}</span>
-          </button>
-        </div>
-      </div>
-
       {/* Profile Card Header */}
       <div className="glass-card rounded-3xl p-5 text-center relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-emerald-500/15 dark:from-amber-400/18 dark:via-yellow-400/10 dark:to-emerald-400/12" />

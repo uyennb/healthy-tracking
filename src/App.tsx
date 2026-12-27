@@ -788,8 +788,6 @@ export function App() {
             onSaveProfile={handleSaveProfile}
             language={language}
             onChangeLanguage={handleChangeLanguage}
-            theme={theme}
-            onChangeTheme={handleChangeTheme}
             onOpenDataManagement={() => setIsDataModalOpen(true)}
             onOpenCloudSync={() => setIsSyncModalOpen(true)}
             syncCode={syncCode}
