@@ -220,7 +220,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
         </svg>
 
         <Icon
-          className={`absolute ${iconSize} text-white drop-shadow-[0_0_3px_rgba(255,255,255,0.35)]`}
+          className={`whoop-badge-symbol absolute ${iconSize} text-white drop-shadow-[0_0_3px_rgba(255,255,255,0.35)]`}
           fill={iconFill ? 'currentColor' : 'none'}
           strokeWidth={1.8}
         />
@@ -265,7 +265,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
         />
       </svg>
       <Icon
-        className={`absolute ${iconSize} ${cfg.iconClass}`}
+        className={`whoop-badge-symbol absolute ${iconSize} ${cfg.iconClass}`}
         fill={iconFill ? 'currentColor' : 'none'}
         strokeWidth={1.65}
       />

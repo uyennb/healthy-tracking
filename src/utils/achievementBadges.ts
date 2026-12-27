@@ -6,16 +6,103 @@ import { WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 export type BadgeIconKey =
   | 'flame'
   | 'trophy'
+  | 'sunrise'
+  | 'sprout'
+  | 'sun'
+  | 'compass'
+  | 'shield'
+  | 'gem'
+  | 'mountain'
+  | 'orbit'
+  | 'star'
+  | 'crown'
   | 'zap'
   | 'award'
-  | 'dumbbell'
-  | 'activity'
-  | 'shield'
-  | 'sparkles'
-  | 'crown'
-  | 'medal'
+  | 'bolt'
+  | 'cloud-lightning'
   | 'target'
-  | 'calendar';
+  | 'diamond'
+  | 'rocket'
+  | 'pyramid'
+  | 'castle'
+  | 'dumbbell'
+  | 'footprints'
+  | 'bike'
+  | 'biceps-flexed'
+  | 'person-standing'
+  | 'sword'
+  | 'swords'
+  | 'anchor'
+  | 'ship'
+  | 'plane'
+  | 'medal'
+  | 'activity'
+  | 'heart-pulse'
+  | 'gauge'
+  | 'battery-charging'
+  | 'wind'
+  | 'waves'
+  | 'tornado'
+  | 'atom'
+  | 'sparkles'
+  | 'timer'
+  | 'watch'
+  | 'flashlight'
+  | 'lightbulb'
+  | 'crosshair'
+  | 'aperture'
+  | 'wand-sparkles'
+  | 'egg'
+  | 'fish'
+  | 'beef'
+  | 'salad'
+  | 'apple'
+  | 'wheat'
+  | 'cherry'
+  | 'nut'
+  | 'calendar'
+  | 'clock'
+  | 'hourglass'
+  | 'milestone'
+  | 'route'
+  | 'map-pin'
+  | 'flag'
+  | 'binoculars'
+  | 'telescope'
+  | 'earth'
+  | 'globe'
+  | 'infinity'
+  // Endless perpetual reserve icons
+  | 'cat'
+  | 'dog'
+  | 'turtle'
+  | 'rabbit'
+  | 'paw-print'
+  | 'feather'
+  | 'flower'
+  | 'clover'
+  | 'trees'
+  | 'leaf'
+  | 'palmtree'
+  | 'landmark'
+  | 'hexagon'
+  | 'octagon'
+  | 'pentagon'
+  | 'tent'
+  | 'backpack'
+  | 'key'
+  | 'dna'
+  | 'brain'
+  | 'radar'
+  | 'satellite'
+  | 'sunset'
+  | 'snowflake'
+  | 'hammer'
+  | 'pickaxe'
+  | 'ribbon'
+  | 'badge'
+  | 'thumbs-up'
+  | 'party-popper';
 
 export type BadgeCategory = 'streak' | 'deficit' | 'workout' | 'longterm';
 
@@ -153,16 +240,49 @@ interface TrackTierSpec {
   };
 }
 
-function expandTrackBadges(spec: TrackTierSpec): AchievementBadge[] {
+const PERPETUAL_RESERVE_ICONS: BadgeIconKey[] = [
+  'cat',
+  'dog',
+  'turtle',
+  'rabbit',
+  'paw-print',
+  'feather',
+  'flower',
+  'clover',
+  'trees',
+  'leaf',
+  'palmtree',
+  'landmark',
+  'hexagon',
+  'octagon',
+  'pentagon',
+  'tent',
+  'backpack',
+  'key',
+  'dna',
+  'brain',
+  'radar',
+  'satellite',
+  'sunset',
+  'snowflake',
+  'hammer',
+  'pickaxe',
+  'ribbon',
+  'badge',
+  'thumbs-up',
+  'party-popper',
+];
+
+function expandTrackBadges(spec: TrackTierSpec, reserveOffset = 0): AchievementBadge[] {
   return spec.targets.map((target, idx) => {
     const level = idx + 1;
     const unlocked = spec.currentValue >= target;
     const copy = spec.makeCopy(target, level);
     const tone = spec.tones[idx % spec.tones.length];
     const iconKey =
-      idx >= spec.targets.length - 2
-        ? 'crown'
-        : spec.icons[Math.min(idx, spec.icons.length - 1)];
+      idx < spec.icons.length
+        ? spec.icons[idx]
+        : PERPETUAL_RESERVE_ICONS[(reserveOffset + (idx - spec.icons.length)) % PERPETUAL_RESERVE_ICONS.length];
 
     return {
       id: `${spec.trackId}-${target}`,
@@ -324,136 +444,223 @@ export function evaluateBadges(
   }
 
   const badges: AchievementBadge[] = [
-    ...expandTrackBadges({
-      trackId: 'deficit-streak',
-      category: 'streak',
-      currentValue: deficitStreak.best,
-      targets: deficitStreakTargets,
-      tones: ['emerald', 'gold'],
-      icons: ['flame', 'trophy', 'flame', 'trophy', 'crown'],
-      milestoneDates: deficitStreak.milestoneDates,
-      makeCopy: (target, level) => ({
-        title: isVI ? `Chuỗi Thâm Hụt ${target} Ngày` : `${target}-Day Deficit Streak`,
-        subtitle: isVI
-          ? `Cấp ${level} · ${target} ngày thâm hụt liên tiếp`
-          : `Lv.${level} · ${target} consecutive deficit days`,
-        heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
-        progressLabel: `${Math.min(deficitStreak.best, target)}/${target} ${dayUnit}`,
-      }),
-    }),
-    ...expandTrackBadges({
-      trackId: 'fat-loss',
-      category: 'deficit',
-      currentValue: deficitTotals.total,
-      targets: deficitTargets,
-      tones: ['emerald', 'gold', 'coral'],
-      icons: ['zap', 'award', 'target', 'crown'],
-      milestoneDates: deficitTotals.milestoneDates,
-      makeCopy: (target, level) => {
-        const kgEq = Number((target / 7700).toFixed(1));
-        return {
-          title: isVI
-            ? `Thâm Hụt ${fmtNum(target)} kcal (~${kgEq} kg)`
-            : `${fmtNum(target)} kcal Deficit (~${kgEq} kg)`,
+    ...expandTrackBadges(
+      {
+        trackId: 'deficit-streak',
+        category: 'streak',
+        currentValue: deficitStreak.best,
+        targets: deficitStreakTargets,
+        tones: ['emerald', 'gold'],
+        icons: [
+          'flame',
+          'trophy',
+          'sunrise',
+          'sprout',
+          'sun',
+          'compass',
+          'shield',
+          'gem',
+          'mountain',
+          'orbit',
+          'star',
+          'crown',
+        ],
+        milestoneDates: deficitStreak.milestoneDates,
+        makeCopy: (target, level) => ({
+          title: isVI ? `Chuỗi Thâm Hụt ${target} Ngày` : `${target}-Day Deficit Streak`,
           subtitle: isVI
-            ? `Cấp ${level} · Tích lũy đốt ~${kgEq} kg mỡ`
-            : `Lv.${level} · Cumulative ~${kgEq} kg equivalent`,
-          heroMetric: `-${fmtNum(target)} KCAL`,
-          progressLabel: `${fmtNum(Math.min(deficitTotals.total, target))} / ${fmtNum(target)}`,
-        };
+            ? `Cấp ${level} · ${target} ngày thâm hụt liên tiếp`
+            : `Lv.${level} · ${target} consecutive deficit days`,
+          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
+          progressLabel: `${Math.min(deficitStreak.best, target)}/${target} ${dayUnit}`,
+        }),
       },
-    }),
-    ...expandTrackBadges({
-      trackId: 'workout-streak',
-      category: 'workout',
-      currentValue: workoutStreak.best,
-      targets: workoutStreakTargets,
-      tones: ['violet', 'gold'],
-      icons: ['dumbbell', 'medal', 'crown'],
-      milestoneDates: workoutStreak.milestoneDates,
-      makeCopy: (target, level) => ({
-        title: isVI ? `Chuỗi Tập ${target} Ngày` : `${target}-Day Training Streak`,
-        subtitle: isVI
-          ? `Cấp ${level} · ${target} ngày tập liên tiếp`
-          : `Lv.${level} · ${target} consecutive active days`,
-        heroMetric: isVI ? `${target} BUỔI` : `${target} DAYS`,
-        progressLabel: `${Math.min(workoutStreak.best, target)}/${target} ${dayUnit}`,
-      }),
-    }),
-    ...expandTrackBadges({
-      trackId: 'workout-burn',
-      category: 'workout',
-      currentValue: workoutTotals.total,
-      targets: workoutBurnTargets,
-      tones: ['coral', 'gold', 'violet'],
-      icons: ['activity', 'zap', 'medal', 'crown'],
-      milestoneDates: workoutTotals.milestoneDates,
-      makeCopy: (target, level) => ({
-        title: isVI ? `Tổng Đốt ${fmtNum(target)} kcal Tập` : `${fmtNum(target)} Workout Burn`,
-        subtitle: isVI
-          ? `Cấp ${level} · Calo tập luyện tích lũy`
-          : `Lv.${level} · Cumulative workout kcal`,
-        heroMetric: `${fmtNum(target)} KCAL`,
-        progressLabel: `${fmtNum(Math.min(workoutTotals.total, target))} / ${fmtNum(target)}`,
-      }),
-    }),
-    ...expandTrackBadges({
-      trackId: 'workout-peak',
-      category: 'workout',
-      currentValue: maxSingleBurn,
-      targets: peakBurnTargets,
-      tones: ['coral', 'gold'],
-      icons: ['activity', 'flame', 'crown'],
-      milestoneDates: peakBurnDates,
-      makeCopy: (target, level) => ({
-        title: isVI ? `Bùng Nổ ${fmtNum(target)} kcal / Ngày` : `${fmtNum(target)} kcal Single Day`,
-        subtitle: isVI
-          ? `Cấp ${level} · Đốt ≥ ${fmtNum(target)} kcal trong 1 ngày`
-          : `Lv.${level} · Burn ≥ ${fmtNum(target)} kcal in 1 day`,
-        heroMetric: `${fmtNum(target)} KCAL`,
-        progressLabel: `${fmtNum(Math.min(maxSingleBurn, target))} / ${fmtNum(target)}`,
-      }),
-    }),
-    ...expandTrackBadges({
-      trackId: 'protein-pro',
-      category: 'longterm',
-      currentValue: proteinGoalDays.length,
-      targets: proteinTargets,
-      tones: ['blue', 'emerald'],
-      icons: ['shield', 'medal', 'crown'],
-      milestoneDates: proteinDates,
-      makeCopy: (target, level) => ({
-        title: isVI ? `Đủ Đạm ${target} Ngày` : `${target}× Protein Target`,
-        subtitle: isVI
-          ? `Cấp ${level} · Đạt ≥ ${proteinTargetGrams}g đạm`
-          : `Lv.${level} · Hit ≥ ${proteinTargetGrams}g protein`,
-        heroMetric: `${proteinTargetGrams}G × ${target}`,
-        progressLabel: `${Math.min(proteinGoalDays.length, target)}/${target} ${dayUnit}`,
-      }),
-    }),
-    ...expandTrackBadges({
-      trackId: 'complete-days',
-      category: 'longterm',
-      currentValue: completeLogs.length,
-      targets: completeDayTargets,
-      tones: ['emerald', 'gold', 'violet'],
-      icons: ['sparkles', 'calendar', 'target', 'medal', 'crown'],
-      milestoneDates: completeDayDates,
-      makeCopy: (target, level) => ({
-        title: isVI
-          ? target >= 365
-            ? `Đồng Hành ${target} Ngày (${Math.floor(target / 365)} Năm)`
-            : `Ghi Chép Đủ ${target} Ngày`
-          : target >= 365
-          ? `${target} Complete Days (${Math.floor(target / 365)}Y)`
-          : `${target} Complete Days`,
-        subtitle: isVI
-          ? `Cấp ${level} · Đủ dữ liệu Calo & WHOOP TDEE`
-          : `Lv.${level} · Full Nutrition & TDEE tracked`,
-        heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
-        progressLabel: `${Math.min(completeLogs.length, target)}/${target} ${dayUnit}`,
-      }),
-    }),
+      0
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'fat-loss',
+        category: 'deficit',
+        currentValue: deficitTotals.total,
+        targets: deficitTargets,
+        tones: ['emerald', 'gold', 'coral'],
+        icons: [
+          'zap',
+          'award',
+          'bolt',
+          'cloud-lightning',
+          'target',
+          'diamond',
+          'rocket',
+          'pyramid',
+          'castle',
+        ],
+        milestoneDates: deficitTotals.milestoneDates,
+        makeCopy: (target, level) => {
+          const kgEq = Number((target / 7700).toFixed(1));
+          return {
+            title: isVI
+              ? `Thâm Hụt ${fmtNum(target)} kcal (~${kgEq} kg)`
+              : `${fmtNum(target)} kcal Deficit (~${kgEq} kg)`,
+            subtitle: isVI
+              ? `Cấp ${level} · Tích lũy đốt ~${kgEq} kg mỡ`
+              : `Lv.${level} · Cumulative ~${kgEq} kg equivalent`,
+            heroMetric: `-${fmtNum(target)} KCAL`,
+            progressLabel: `${fmtNum(Math.min(deficitTotals.total, target))} / ${fmtNum(target)}`,
+          };
+        },
+      },
+      4
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'workout-streak',
+        category: 'workout',
+        currentValue: workoutStreak.best,
+        targets: workoutStreakTargets,
+        tones: ['violet', 'gold'],
+        icons: [
+          'dumbbell',
+          'footprints',
+          'bike',
+          'biceps-flexed',
+          'person-standing',
+          'sword',
+          'swords',
+          'anchor',
+          'ship',
+          'plane',
+          'medal',
+        ],
+        milestoneDates: workoutStreak.milestoneDates,
+        makeCopy: (target, level) => ({
+          title: isVI ? `Chuỗi Tập ${target} Ngày` : `${target}-Day Training Streak`,
+          subtitle: isVI
+            ? `Cấp ${level} · ${target} ngày tập liên tiếp`
+            : `Lv.${level} · ${target} consecutive active days`,
+          heroMetric: isVI ? `${target} BUỔI` : `${target} DAYS`,
+          progressLabel: `${Math.min(workoutStreak.best, target)}/${target} ${dayUnit}`,
+        }),
+      },
+      8
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'workout-burn',
+        category: 'workout',
+        currentValue: workoutTotals.total,
+        targets: workoutBurnTargets,
+        tones: ['coral', 'gold', 'violet'],
+        icons: [
+          'activity',
+          'heart-pulse',
+          'gauge',
+          'battery-charging',
+          'wind',
+          'waves',
+          'tornado',
+          'atom',
+          'sparkles',
+        ],
+        milestoneDates: workoutTotals.milestoneDates,
+        makeCopy: (target, level) => ({
+          title: isVI ? `Tổng Đốt ${fmtNum(target)} kcal Tập` : `${fmtNum(target)} Workout Burn`,
+          subtitle: isVI
+            ? `Cấp ${level} · Calo tập luyện tích lũy`
+            : `Lv.${level} · Cumulative workout kcal`,
+          heroMetric: `${fmtNum(target)} KCAL`,
+          progressLabel: `${fmtNum(Math.min(workoutTotals.total, target))} / ${fmtNum(target)}`,
+        }),
+      },
+      12
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'workout-peak',
+        category: 'workout',
+        currentValue: maxSingleBurn,
+        targets: peakBurnTargets,
+        tones: ['coral', 'gold'],
+        icons: [
+          'timer',
+          'watch',
+          'flashlight',
+          'lightbulb',
+          'crosshair',
+          'aperture',
+          'wand-sparkles',
+        ],
+        milestoneDates: peakBurnDates,
+        makeCopy: (target, level) => ({
+          title: isVI ? `Bùng Nổ ${fmtNum(target)} kcal / Ngày` : `${fmtNum(target)} kcal Single Day`,
+          subtitle: isVI
+            ? `Cấp ${level} · Đốt ≥ ${fmtNum(target)} kcal trong 1 ngày`
+            : `Lv.${level} · Burn ≥ ${fmtNum(target)} kcal in 1 day`,
+          heroMetric: `${fmtNum(target)} KCAL`,
+          progressLabel: `${fmtNum(Math.min(maxSingleBurn, target))} / ${fmtNum(target)}`,
+        }),
+      },
+      16
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'protein-pro',
+        category: 'longterm',
+        currentValue: proteinGoalDays.length,
+        targets: proteinTargets,
+        tones: ['blue', 'emerald'],
+        icons: ['egg', 'fish', 'beef', 'salad', 'apple', 'wheat', 'cherry', 'nut'],
+        milestoneDates: proteinDates,
+        makeCopy: (target, level) => ({
+          title: isVI ? `Đủ Đạm ${target} Ngày` : `${target}× Protein Target`,
+          subtitle: isVI
+            ? `Cấp ${level} · Đạt ≥ ${proteinTargetGrams}g đạm`
+            : `Lv.${level} · Hit ≥ ${proteinTargetGrams}g protein`,
+          heroMetric: `${proteinTargetGrams}G × ${target}`,
+          progressLabel: `${Math.min(proteinGoalDays.length, target)}/${target} ${dayUnit}`,
+        }),
+      },
+      20
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'complete-days',
+        category: 'longterm',
+        currentValue: completeLogs.length,
+        targets: completeDayTargets,
+        tones: ['emerald', 'gold', 'violet'],
+        icons: [
+          'calendar',
+          'clock',
+          'hourglass',
+          'milestone',
+          'route',
+          'map-pin',
+          'flag',
+          'binoculars',
+          'telescope',
+          'earth',
+          'globe',
+          'infinity',
+        ],
+        milestoneDates: completeDayDates,
+        makeCopy: (target, level) => ({
+          title: isVI
+            ? target >= 365
+              ? `Đồng Hành ${target} Ngày (${Math.floor(target / 365)} Năm)`
+              : `Ghi Chép Đủ ${target} Ngày`
+            : target >= 365
+            ? `${target} Complete Days (${Math.floor(target / 365)}Y)`
+            : `${target} Complete Days`,
+          subtitle: isVI
+            ? `Cấp ${level} · Đủ dữ liệu Calo & WHOOP TDEE`
+            : `Lv.${level} · Full Nutrition & TDEE tracked`,
+          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
+          progressLabel: `${Math.min(completeLogs.length, target)}/${target} ${dayUnit}`,
+        }),
+      },
+      24
+    ),
   ];
 
   const bestDeficitVal =

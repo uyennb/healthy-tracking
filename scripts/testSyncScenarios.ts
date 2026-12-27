@@ -1118,6 +1118,11 @@ async function runAllTests() {
 
     const summary = evaluateBadges(badgeLogs as any, sampleProf, 'en');
     assert.ok(summary.totalCount >= 68, 'Endless badge library should start with 68+ progressive milestones');
+    assert.strictEqual(
+      new Set(summary.badges.map(b => b.iconKey)).size,
+      summary.badges.length,
+      'Every badge in the 68-badge catalog must have a unique iconKey'
+    );
     assert.strictEqual(summary.bestDeficitStreak, 3);
     assert.strictEqual(summary.bestWorkoutStreak, 3);
     assert.strictEqual(summary.cumulativeDeficitKcal, 3600);

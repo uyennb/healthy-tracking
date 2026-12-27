@@ -315,6 +315,36 @@ function drawBadgeVectorSymbol(
   ctx.restore();
 }
 
+async function loadSvgElementAsImage(
+  svgEl: SVGSVGElement,
+  color: string
+): Promise<HTMLImageElement | null> {
+  try {
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', '96');
+    clone.setAttribute('height', '96');
+    clone.setAttribute('stroke', color);
+    clone.removeAttribute('class');
+    const svgStr = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('SVG rasterize failed'));
+        img.src = url;
+      });
+      return img;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Renders a crisp 1080x1350 WHOOP-inspired dark-glass PNG share card for an achievement badge.
  */
@@ -322,7 +352,8 @@ export async function generateBadgeShareImage(
   badge: AchievementBadge,
   summary: AchievementSummary,
   userName: string,
-  language: Language = 'vi'
+  language: Language = 'vi',
+  svgIconEl?: SVGSVGElement | null
 ): Promise<RenderedBadgeCard> {
   const isVI = language === 'vi';
   const width = 1080;
@@ -380,15 +411,15 @@ export async function generateBadgeShareImage(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(100, 162, width - 200, 2);
 
-  // Hero Medallion (20-lobe scalloped WHOOP ombre + guilloche + sparkles)
+  // Hero Medallion (20-lobe scalloped WHOOP ombre + guilloche + sparkle)
   drawScallopedMedallion(ctx, width / 2, 420, 182, 162, 20, palette, badge.unlocked);
-  drawBadgeVectorSymbol(
-    ctx,
-    badge.iconKey,
-    width / 2,
-    420,
-    badge.unlocked ? '#FFFFFF' : palette.primary
-  );
+  const symbolColor = badge.unlocked ? '#FFFFFF' : palette.primary;
+  const svgImage = svgIconEl ? await loadSvgElementAsImage(svgIconEl, symbolColor) : null;
+  if (svgImage) {
+    ctx.drawImage(svgImage, width / 2 - 48, 420 - 48, 96, 96);
+  } else {
+    drawBadgeVectorSymbol(ctx, badge.iconKey, width / 2, 420, symbolColor);
+  }
 
   // Status Pill above hero metric
   const pillText = badge.unlocked
