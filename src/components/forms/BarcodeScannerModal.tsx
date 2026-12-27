@@ -149,11 +149,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-100">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-            <ScanBarcode className="w-4 h-4 text-emerald-600" />
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white dark:bg-[#131822] rounded-t-3xl sm:rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl border-t sm:border border-slate-200 dark:border-white/10 animate-sheetUp">
+        <div className="px-4 py-3 border-b border-slate-100 dark:border-white/[0.08] flex items-center justify-between">
+          <h4 className="font-extrabold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <ScanBarcode className="w-4 h-4 text-emerald-600 dark:text-[#00E599]" />
             <span>Quét mã vạch siêu thị</span>
           </h4>
           <button

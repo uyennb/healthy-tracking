@@ -441,16 +441,19 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-5 shadow-2xl border border-slate-100 relative max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-sm animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y">
+      <div className="bg-white dark:bg-[#131822] rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-5 shadow-2xl border-t sm:border border-slate-200 dark:border-white/10 relative max-h-[92vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-sheetUp">
+        {/* Mobile iOS Drag Handle */}
+        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mb-3 sm:hidden" />
+
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#00E599]/15 text-emerald-600 dark:text-[#00E599] border border-[#00E599]/25 flex items-center justify-center font-bold">
               <Utensils className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-800 text-base leading-tight">
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base leading-tight">
                 {isEditMode
                   ? t.editLogTitle
                   : language === 'vi'
@@ -458,7 +461,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   : 'Add Meal Nutrition'}
               </h3>
               {!isEditMode && (
-                <p className="text-[11px] text-slate-400 font-medium">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                   {language === 'vi'
                     ? 'Tự động cộng dồn vào ngày · Cân bằng Calo tính ở Trang chủ'
                     : 'Auto-adds to daily total · Balance calculated on Overview'}
@@ -468,7 +471,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition"
+            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -478,30 +481,30 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 w-full max-w-full overflow-x-hidden">
           {/* Log Date */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-emerald-600" /> {t.dateLabel}
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00E599]" /> {t.dateLabel}
             </label>
             <input
               type="date"
               required
               value={draft.date}
               onChange={e => setDraft(prev => ({ ...prev, date: e.target.value }))}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-[#0A0D12] border border-slate-200 dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00E599]/30 focus:border-[#00E599]"
             />
           </div>
 
           {/* Quick Food / Meal Nutrition Input Options */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
-                <Utensils className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-[11px] font-extrabold text-emerald-700 dark:text-[#00E599] uppercase tracking-wider flex items-center gap-1">
+                <Utensils className="w-3.5 h-3.5" />
                 <span>Tính nhanh dinh dưỡng bữa ăn</span>
               </span>
               {meals.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowMealDetails(!showMealDetails)}
-                  className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1 transition"
+                  className="text-[11px] font-bold text-emerald-700 dark:text-[#00E599] bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg border border-emerald-500/25 flex items-center gap-1 transition"
                 >
                   <span>Chi tiết ({meals.length})</span>
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMealDetails ? 'rotate-180' : ''}`} />
@@ -515,8 +518,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 onClick={() => setActiveMealBuilder(prev => (prev === 'photo' ? null : 'photo'))}
                 className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
                   activeMealBuilder === 'photo'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                    ? 'bg-[#00E599] text-slate-950 border-[#00E599] shadow-xs'
+                    : 'bg-slate-50 dark:bg-[#0A0D12] hover:bg-slate-100 dark:hover:bg-[#1A2130] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.08]'
                 }`}
               >
                 <Camera className="w-3.5 h-3.5" />
@@ -527,8 +530,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 onClick={() => setActiveMealBuilder(prev => (prev === 'database' ? null : 'database'))}
                 className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
                   activeMealBuilder === 'database'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                    ? 'bg-[#00E599] text-slate-950 border-[#00E599] shadow-xs'
+                    : 'bg-slate-50 dark:bg-[#0A0D12] hover:bg-slate-100 dark:hover:bg-[#1A2130] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.08]'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" />
@@ -539,8 +542,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 onClick={() => setActiveMealBuilder(prev => (prev === 'recipe' ? null : 'recipe'))}
                 className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 transition ${
                   activeMealBuilder === 'recipe'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                    : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                    ? 'bg-[#00E599] text-slate-950 border-[#00E599] shadow-xs'
+                    : 'bg-slate-50 dark:bg-[#0A0D12] hover:bg-slate-100 dark:hover:bg-[#1A2130] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.08]'
                 }`}
               >
                 <ChefHat className="w-3.5 h-3.5" />
@@ -594,9 +597,9 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           </div>
 
           {/* Section: Nutrition Only (Calo In + 4 Macros) */}
-          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-indigo-600" />
+          <div className="bg-slate-50 dark:bg-[#0A0D12] p-3.5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-sky-500 dark:text-[#38BDF8]" />
               <span>
                 {isEditMode
                   ? t.macroSection
@@ -607,7 +610,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             </h3>
 
             <div>
-              <label className="block text-[11px] font-bold text-indigo-900 mb-1">
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                 {t.caloInLabel}
               </label>
               <div className="relative">
@@ -619,7 +622,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   onFocus={e => e.target.select()}
                   onChange={e => handleFieldChange('caloIn', e.target.value, false)}
                   placeholder="0"
-                  className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-sm font-bold text-indigo-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-white/[0.1] rounded-xl px-3 py-2 text-sm font-extrabold text-sky-600 dark:text-[#38BDF8] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/30 focus:border-[#38BDF8]"
                 />
                 <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
               </div>
@@ -627,7 +630,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
-                <label className="block text-[11px] font-bold text-blue-700 mb-1">
+                <label className="block text-[11px] font-bold text-sky-700 dark:text-[#38BDF8] mb-1">
                   Protein (Đạm)
                 </label>
                 <div className="relative">
@@ -638,14 +641,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('protein', e.target.value, true)}
                     placeholder="0"
-                    className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-sm font-bold text-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="w-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-white/[0.1] rounded-xl px-3 py-2 text-sm font-bold text-sky-600 dark:text-[#38BDF8] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/30"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">g</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-amber-700 mb-1">
+                <label className="block text-[11px] font-bold text-amber-700 dark:text-[#F59E0B] mb-1">
                   Carbs (Tinh bột)
                 </label>
                 <div className="relative">
@@ -656,14 +659,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('carbs', e.target.value, true)}
                     placeholder="0"
-                    className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-sm font-bold text-amber-600 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+                    className="w-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-white/[0.1] rounded-xl px-3 py-2 text-sm font-bold text-amber-600 dark:text-[#F59E0B] tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/30"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">g</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-pink-700 mb-1">
+                <label className="block text-[11px] font-bold text-rose-600 dark:text-[#FB7185] mb-1">
                   Fats (Chất béo)
                 </label>
                 <div className="relative">
@@ -674,14 +677,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('fats', e.target.value, true)}
                     placeholder="0"
-                    className="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-sm font-bold text-pink-600 focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+                    className="w-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-white/[0.1] rounded-xl px-3 py-2 text-sm font-bold text-rose-500 dark:text-[#FB7185] tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/30"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">g</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-emerald-700 mb-1">
+                <label className="block text-[11px] font-bold text-emerald-700 dark:text-[#00E599] mb-1">
                   Fiber (Xơ)
                 </label>
                 <div className="relative">
@@ -692,7 +695,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('fiber', e.target.value, true)}
                     placeholder="0"
-                    className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-sm font-bold text-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    className="w-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-white/[0.1] rounded-xl px-3 py-2 text-sm font-bold text-emerald-600 dark:text-[#00E599] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#00E599]/30"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">g</span>
                 </div>
@@ -702,7 +705,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
           {/* Note */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               {isEditMode ? t.noteLabel : 'Tên bữa / Ghi chú (Tùy chọn)'}
             </label>
             <input
@@ -710,25 +713,25 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               value={draft.note}
               onChange={e => setDraft(prev => ({ ...prev, note: e.target.value }))}
               placeholder={isEditMode ? 'Ghi chú ngày...' : 'VD: Bữa sáng, Phở bò, Cơm trưa...'}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-[#0A0D12] border border-slate-200 dark:border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00E599]/30 focus:border-[#00E599]"
             />
           </div>
 
           {!isEditMode && (
-            <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900 cursor-pointer select-none">
+            <div className="bg-emerald-500/10 dark:bg-[#00E599]/10 border border-emerald-500/20 dark:border-[#00E599]/25 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-[#00E599] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={saveToLibrary}
                   onChange={e => setSaveToLibrary(e.target.checked)}
                   className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
                 />
-                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00E599]" />
                 <span>Lưu thành món mới vào kho</span>
               </label>
               {saveToLibrary && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-emerald-700">1 suất ≈</span>
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">1 suất ≈</span>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -736,9 +739,9 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => setSaveServingGrams(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
                     placeholder="100"
-                    className="w-14 bg-white border border-emerald-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 text-center"
+                    className="w-14 bg-white dark:bg-[#0A0D12] border border-emerald-300 dark:border-[#00E599]/30 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 dark:text-white text-center"
                   />
-                  <span className="text-[11px] font-medium text-emerald-700">g</span>
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">g</span>
                 </div>
               )}
             </div>
@@ -750,7 +753,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAdvancedEnergyWorkout(!showAdvancedEnergyWorkout)}
-                className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-between transition"
+                className="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-[#0A0D12] hover:bg-slate-200/80 dark:hover:bg-[#1A2130] text-slate-600 dark:text-slate-300 border border-transparent dark:border-white/[0.08] text-[11px] font-bold flex items-center justify-between transition"
               >
                 <span className="flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5 text-purple-600" />
@@ -895,13 +898,13 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
+              className="flex-1 py-3 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-[#0A0D12] hover:bg-slate-200 dark:hover:bg-[#1A2130] border border-transparent dark:border-white/[0.08] rounded-xl transition"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="flex-1 py-3 text-xs font-extrabold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 rounded-xl shadow-md shadow-emerald-500/20 transition flex items-center justify-center gap-1.5"
+              className="flex-1 py-3 text-xs font-black text-slate-950 bg-[#00E599] hover:bg-[#10F0A4] rounded-xl shadow-[0_6px_20px_rgba(0,229,153,0.25)] transition flex items-center justify-center gap-1.5"
             >
               <Save className="w-4 h-4" />
               <span>

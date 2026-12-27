@@ -38,6 +38,7 @@ import {
 } from './utils/storageUtils';
 import { filterLogsByPeriod, processChartData } from './utils/dateUtils';
 import { checkForAppUpdate, forceReloadApp } from './utils/appUpdate';
+import { ThemeMode, getStoredTheme, saveTheme, applyThemeToDocument } from './utils/themeUtils';
 import { getTranslation } from './utils/i18n';
 import { format, subDays } from 'date-fns';
 import { BarChart3, LineChart as LineChartIcon, Table as TableIcon, Database, Download } from 'lucide-react';
@@ -75,7 +76,23 @@ export function App() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [profile, setProfile] = useState<UserProfile>(getStoredProfile());
   const [language, setLanguage] = useState<Language>(getStoredLanguage());
+  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme());
   const [syncCode, setSyncCode] = useState<string>(getStoredSyncCode());
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    saveTheme(next);
+  };
+
+  const handleChangeTheme = (next: ThemeMode) => {
+    setTheme(next);
+    saveTheme(next);
+  };
   const [gdriveConnected, setGdriveConnected] = useState<boolean>(isGoogleDriveConnected());
   const [gdriveUser, setGdriveUser] = useState<GoogleUser | null>(getStoredGoogleUser());
   const [gdriveNeedsReauth, setGdriveNeedsReauth] = useState<boolean>(false);
@@ -723,10 +740,10 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 pb-24 font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-[#F6F8FB] dark:bg-[#0A0D12] text-slate-900 dark:text-slate-100 pb-24 font-['Plus_Jakarta_Sans',sans-serif] transition-colors">
       {/* Toast Notification Banner */}
       {toastMsg && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 backdrop-blur-md text-emerald-400 font-extrabold text-xs px-4 py-2.5 rounded-2xl shadow-xl border border-emerald-500/30 animate-fadeIn flex items-center gap-2">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-950/95 backdrop-blur-md text-[#00E599] font-extrabold text-xs px-4 py-2.5 rounded-2xl shadow-xl border border-[#00E599]/30 animate-fadeIn flex items-center gap-2">
           <span>{toastMsg}</span>
         </div>
       )}
@@ -738,6 +755,8 @@ export function App() {
         onOpenProfile={() => setActiveTab('profile')}
         language={language}
         onChangeLanguage={handleChangeLanguage}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         syncCode={syncCode}
         syncStatus={syncStatus}
         gdriveConnected={gdriveConnected}
@@ -749,8 +768,8 @@ export function App() {
       />
 
       {hasAppUpdate && (
-        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 py-2 shadow-sm">
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-bold">
+        <div className="bg-amber-500 text-slate-950 px-4 py-2 shadow-sm">
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-extrabold">
             <span>
               {language === 'vi'
                 ? '🚀 Có phiên bản mới của NutriFit!'
@@ -759,7 +778,7 @@ export function App() {
             <button
               type="button"
               onClick={() => forceReloadApp()}
-              className="bg-white text-amber-700 hover:bg-amber-50 font-extrabold px-3 py-1 rounded-lg shadow-xs active:scale-95 transition whitespace-nowrap"
+              className="bg-slate-950 text-amber-400 hover:bg-slate-900 font-extrabold px-3 py-1 rounded-lg active:scale-95 transition whitespace-nowrap"
             >
               {language === 'vi' ? 'Cập nhật ngay' : 'Update now'}
             </button>
@@ -776,6 +795,8 @@ export function App() {
             onSaveProfile={handleSaveProfile}
             language={language}
             onChangeLanguage={handleChangeLanguage}
+            theme={theme}
+            onChangeTheme={handleChangeTheme}
             onOpenDataManagement={() => setIsDataModalOpen(true)}
             onOpenCloudSync={() => setIsSyncModalOpen(true)}
             syncCode={syncCode}
@@ -822,17 +843,17 @@ export function App() {
 
             {/* Display Mode Selection: Bar vs Line */}
             <div className="flex items-center justify-between mt-4 mb-3 px-1">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 {t.displayTitle}
               </span>
 
-              <div className="flex items-center gap-1 bg-white p-1 rounded-xl shadow-xs border border-slate-100">
+              <div className="flex items-center gap-1 bg-white dark:bg-[#131822] p-1 rounded-xl border border-slate-200/80 dark:border-white/[0.08]">
                 <button
                   onClick={() => setDisplayMode('bar')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'bar'
-                      ? 'bg-emerald-500 text-white shadow-xs'
-                      : 'text-slate-400 hover:text-slate-600'
+                      ? 'bg-[#00E599] text-slate-950 shadow-xs'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeBar}
                 >
@@ -842,8 +863,8 @@ export function App() {
                   onClick={() => setDisplayMode('line')}
                   className={`p-1.5 rounded-lg transition ${
                     displayMode === 'line'
-                      ? 'bg-emerald-500 text-white shadow-xs'
-                      : 'text-slate-400 hover:text-slate-600'
+                      ? 'bg-[#00E599] text-slate-950 shadow-xs'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                   title={t.modeLine}
                 >
@@ -857,40 +878,40 @@ export function App() {
               <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 <button
                   onClick={() => setChartCategory('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
                     chartCategory === 'all'
-                      ? 'bg-slate-800 text-white shadow-sm'
-                      : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-100'
+                      ? 'bg-slate-900 dark:bg-[#00E599] text-white dark:text-slate-950 border-transparent'
+                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
                   }`}
                 >
                   {t.catAll}
                 </button>
                 <button
                   onClick={() => setChartCategory('nutrition')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
                     chartCategory === 'nutrition'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-100'
+                      ? 'bg-[#38BDF8] text-slate-950 border-transparent'
+                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
                   }`}
                 >
                   {t.catNutrition}
                 </button>
                 <button
                   onClick={() => setChartCategory('energy')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
                     chartCategory === 'energy'
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-100'
+                      ? 'bg-[#FF3B5C] text-white border-transparent'
+                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
                   }`}
                 >
                   {t.catEnergy}
                 </button>
                 <button
                   onClick={() => setChartCategory('workout')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition border ${
                     chartCategory === 'workout'
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-white text-slate-500 hover:bg-slate-100 border border-slate-100'
+                      ? 'bg-purple-500 text-white border-transparent'
+                      : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-white/[0.08]'
                   }`}
                 >
                   {t.catWorkout}
@@ -899,13 +920,13 @@ export function App() {
 
               {/* Render Selected Charts */}
               {(chartCategory === 'all' || chartCategory === 'nutrition') && (
-                <NutritionChart data={chartData} mode={displayMode} language={language} />
+                <NutritionChart data={chartData} mode={displayMode} language={language} theme={theme} />
               )}
               {(chartCategory === 'all' || chartCategory === 'energy') && (
-                <EnergyBalanceChart data={chartData} mode={displayMode} language={language} />
+                <EnergyBalanceChart data={chartData} mode={displayMode} language={language} theme={theme} />
               )}
               {(chartCategory === 'all' || chartCategory === 'workout') && (
-                <WorkoutChart data={chartData} mode={displayMode} language={language} />
+                <WorkoutChart data={chartData} mode={displayMode} language={language} theme={theme} />
               )}
             </div>
           </>

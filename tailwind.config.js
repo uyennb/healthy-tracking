@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,6 +8,16 @@ export default {
   theme: {
     extend: {
       colors: {
+        obsidian: {
+          950: '#07090D',
+          900: '#0A0D12',
+          850: '#0F141D',
+          800: '#131822',
+          750: '#1A2130',
+        },
+        whoopMint: '#00E599',
+        fitnessCoral: '#FF3B5C',
+        garminSky: '#38BDF8',
         brand: {
           50: '#f0fdf4',
           100: '#dcfce7',
@@ -14,13 +25,13 @@ export default {
           600: '#059669',
           700: '#047857',
         },
-        protein: '#3b82f6', // Bright Blue
-        carbs: '#f59e0b',   // Amber / Orange
-        fats: '#ec4899',    // Pink / Red
-        fiber: '#10b981',   // Emerald Green
-        caloIn: '#6366f1',  // Indigo
-        caloOut: '#f43f5e', // Rose
-        workout: '#8b5cf6', // Violet
+        protein: '#38BDF8', // Garmin Sky Blue
+        carbs: '#F59E0B',   // Amber
+        fats: '#FB7185',    // Coral Pink
+        fiber: '#00E599',   // WHOOP Mint
+        caloIn: '#38BDF8',  // Sky Blue
+        caloOut: '#FF3B5C', // Apple Fitness Coral Red
+        workout: '#A855F7', // Vibrant Violet
       }
     },
   },
