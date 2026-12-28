@@ -125,6 +125,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
       {/* Interactive Touch-Scrub & Tap Segmented Selector */}
       <div
         ref={trackRef}
+        data-no-tab-swipe="true"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointerDrag}

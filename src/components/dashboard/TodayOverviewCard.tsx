@@ -794,6 +794,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     <>
       <div
         ref={viewportRef}
+        data-no-tab-swipe="true"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}

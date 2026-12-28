@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Header } from './components/layout/Header';
 import { BottomNav, TabType } from './components/layout/BottomNav';
 import { PeriodFilter } from './components/common/PeriodFilter';
@@ -113,6 +113,14 @@ export function App() {
   });
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [tabSwipeOffset, setTabSwipeOffset] = useState<number>(0);
+  const tabSwipeRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    locked: 'x' | 'y' | null;
+  } | null>(null);
+  const TAB_ORDER: TabType[] = ['dashboard', 'charts', 'table', 'profile'];
   const [displayMode, setDisplayMode] = useState<DisplayMode>('bar');
   const [chartCategory, setChartCategory] = useState<'all' | ChartCategory>('all');
 
@@ -752,8 +760,96 @@ export function App() {
     setEditingLog(null);
   };
 
+  const isHorizontalGestureReserved = (
+    target: EventTarget | null,
+    root: HTMLElement | null
+  ): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+    if (
+      target.closest(
+        '[data-no-tab-swipe="true"], input, textarea, select, [contenteditable="true"], canvas, .recharts-wrapper, .recharts-surface'
+      )
+    ) {
+      return true;
+    }
+    let node: HTMLElement | null = target;
+    while (node && node !== root) {
+      if (node.scrollWidth > node.clientWidth + 2) {
+        const overflowX = window.getComputedStyle(node).overflowX;
+        if (overflowX === 'auto' || overflowX === 'scroll') {
+          return true;
+        }
+      }
+      node = node.parentElement;
+    }
+    return false;
+  };
+
+  const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (
+      e.touches.length !== 1 ||
+      isAddModalOpen ||
+      isDataModalOpen ||
+      isSyncModalOpen ||
+      isWhoopModalOpen ||
+      isHorizontalGestureReserved(e.target, e.currentTarget)
+    ) {
+      tabSwipeRef.current = null;
+      return;
+    }
+    tabSwipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now(),
+      locked: null,
+    };
+  };
+
+  const handleMainTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    const state = tabSwipeRef.current;
+    if (!state || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - state.x;
+    const dy = e.touches[0].clientY - state.y;
+
+    if (!state.locked) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      state.locked = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y';
+    }
+
+    if (state.locked !== 'x') return;
+
+    const currentIdx = TAB_ORDER.indexOf(activeTab);
+    if ((dx < 0 && currentIdx >= TAB_ORDER.length - 1) || (dx > 0 && currentIdx <= 0)) {
+      setTabSwipeOffset(Math.max(-16, Math.min(16, dx * 0.12)));
+    } else {
+      setTabSwipeOffset(Math.max(-88, Math.min(88, dx * 0.3)));
+    }
+  };
+
+  const handleMainTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const state = tabSwipeRef.current;
+    tabSwipeRef.current = null;
+    setTabSwipeOffset(0);
+    if (!state || state.locked !== 'x' || e.changedTouches.length === 0) return;
+
+    const dx = e.changedTouches[0].clientX - state.x;
+    const elapsed = Math.max(1, Date.now() - state.time);
+    const velocity = Math.abs(dx) / elapsed;
+    const triggered = Math.abs(dx) >= 60 || (velocity >= 0.38 && Math.abs(dx) >= 28);
+    if (!triggered) return;
+
+    const currentIdx = TAB_ORDER.indexOf(activeTab);
+    if (dx < 0 && currentIdx < TAB_ORDER.length - 1) {
+      setActiveTab(TAB_ORDER[currentIdx + 1]);
+      window.scrollTo({ top: 0 });
+    } else if (dx > 0 && currentIdx > 0) {
+      setActiveTab(TAB_ORDER[currentIdx - 1]);
+      window.scrollTo({ top: 0 });
+    }
+  };
+
   return (
-    <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors">
+    <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors overflow-x-clip">
       {/* Toast Notification Banner */}
       {toastMsg && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-card text-amber-700 dark:text-[#FACC15] font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
@@ -792,7 +888,20 @@ export function App() {
       )}
 
       {/* Main Container */}
-      <main className="app-main-container max-w-xl mx-auto px-3.5 pt-4">
+      <main
+        onTouchStart={handleMainTouchStart}
+        onTouchMove={handleMainTouchMove}
+        onTouchEnd={handleMainTouchEnd}
+        onTouchCancel={() => {
+          tabSwipeRef.current = null;
+          setTabSwipeOffset(0);
+        }}
+        style={{
+          transform: tabSwipeOffset !== 0 ? `translate3d(${tabSwipeOffset}px, 0, 0)` : undefined,
+          transition: tabSwipeOffset === 0 ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+        }}
+        className="app-main-container max-w-xl mx-auto px-3.5 pt-4 min-h-[calc(100vh-8rem)] touch-pan-y"
+      >
         {activeTab === 'profile' && (
           /* Profile Tab */
           <ProfileView

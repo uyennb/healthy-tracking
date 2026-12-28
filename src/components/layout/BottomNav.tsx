@@ -36,9 +36,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <span className={`text-[10px] tracking-normal ${isActive ? 'font-semibold' : 'font-normal'}`}>
           {label}
         </span>
-        {isActive && (
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-[#FACC15] shadow-[0_0_8px_rgba(250,204,21,0.85)] mt-0.5" />
-        )}
       </button>
     );
   };
