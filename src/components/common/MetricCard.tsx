@@ -9,6 +9,7 @@ interface MetricCardProps {
   subtitle?: string;
   icon: LucideIcon;
   tone?: WhoopBadgeTone;
+  flat?: boolean;
   badge?: {
     text: string;
     type?: 'positive' | 'negative' | 'neutral';
@@ -22,10 +23,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   subtitle,
   icon,
   tone = 'blue',
+  flat = false,
   badge,
 }) => {
   return (
-    <div className="glass-card rounded-2xl p-3.5 flex flex-col justify-between transition-colors">
+    <div
+      className={`flex flex-col justify-between transition-colors ${
+        flat ? 'py-1' : 'glass-card rounded-2xl p-3.5'
+      }`}
+    >
       <div className="flex items-start justify-between gap-1.5 mb-2">
         <div className="flex items-center gap-2 min-w-0">
           <WhoopBadgeIcon icon={icon} tone={tone} size="sm" />

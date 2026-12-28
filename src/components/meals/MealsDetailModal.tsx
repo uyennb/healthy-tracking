@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Edit2, Trash2, Utensils, X } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealIngredient } from '../../types/health';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 import {
   applyMealDeleteFromLog,
   applyMealEditToLog,
@@ -43,6 +44,9 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
 
   const [editingMealId, setEditingMealId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
+    onClose,
+  });
   const [draft, setDraft] = useState<MealEditDraft | null>(null);
 
   useEffect(() => {
@@ -122,9 +126,22 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
   };
 
   const modalContent = (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn">
-      <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-3 animate-sheetUp">
-        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden" />
+    <div
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={scrollContainerRef}
+        style={sheetStyle}
+        {...touchHandlers}
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-3 animate-sheetUp"
+      >
+        <div
+          className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab"
+          title={isVI ? 'Vuốt xuống để đóng' : 'Swipe down to close'}
+        />
         <div className="flex items-center justify-between pb-2 border-b border-slate-200/70 dark:border-white/[0.08]">
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">

@@ -38,8 +38,8 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
         </div>
       </div>
 
-      {/* Glass Segmented Selector */}
-      <div className="grid grid-cols-6 gap-1 glass-subcard p-1 rounded-xl w-full min-w-0">
+      {/* Flat Segmented Selector */}
+      <div className="grid grid-cols-6 gap-1 bg-slate-900/[0.04] dark:bg-white/[0.03] p-1 rounded-xl w-full min-w-0">
         {periods.map(p => (
           <button
             key={p.id}

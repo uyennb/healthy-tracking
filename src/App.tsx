@@ -14,7 +14,7 @@ import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
-import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, Language, SyncStatus } from './types/health';
+import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus } from './types/health';
 import {
   getStoredLogs,
   getAllStoredLogsWithTombstones,
@@ -27,6 +27,8 @@ import {
   saveLogs,
   getStoredProfile,
   saveProfile,
+  getStoredGoals,
+  saveGoals,
   getStoredLanguage,
   saveLanguage,
   getStoredSyncCode,
@@ -75,6 +77,7 @@ import {
 export function App() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [profile, setProfile] = useState<UserProfile>(getStoredProfile());
+  const [goals, setGoals] = useState<UserGoals>(getStoredGoals());
   const [language, setLanguage] = useState<Language>(getStoredLanguage());
   const [theme, setTheme] = useState<ThemeMode>(getStoredTheme());
   const [syncCode, setSyncCode] = useState<string>(getStoredSyncCode());
@@ -551,6 +554,16 @@ export function App() {
     setLanguage(newLang);
   };
 
+  const handleSaveGoals = (updatedGoals: UserGoals) => {
+    saveGoals(updatedGoals);
+    setGoals(updatedGoals);
+    showToast(
+      language === 'vi'
+        ? '🎯 Đã cập nhật mục tiêu dinh dưỡng!'
+        : '🎯 Daily macro targets saved!'
+    );
+  };
+
   const handleConnectSync = (code: string, cloudData?: { logs: DailyLog[]; profile: UserProfile }) => {
     saveSyncCode(code);
     setSyncCode(code);
@@ -805,12 +818,14 @@ export function App() {
             <TodayOverviewCard
               logs={logs}
               profile={profile}
+              goals={goals}
               language={language}
               whoopConnected={whoopConnected}
               isSyncingWhoop={isSyncingWhoopToday}
               onRefreshWhoop={handleQuickRefreshWhoop}
               onEditLog={handleEditClick}
               onUpdateLog={handleSaveLog}
+              onSaveGoals={handleSaveGoals}
             />
             <PeriodFilter
               period={period}
@@ -819,7 +834,7 @@ export function App() {
               onChangeCustomRange={setCustomRange}
               language={language}
             />
-            <SummaryCards logs={filteredLogs} language={language} />
+            <SummaryCards logs={filteredLogs} goals={goals} language={language} />
           </>
         )}
 

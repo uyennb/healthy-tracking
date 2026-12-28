@@ -363,6 +363,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             icon={IconComp}
             tone={badge.unlocked ? badge.tone : 'slate'}
             variant={badge.unlocked ? 'ombre' : 'clean'}
+            shape={badge.shape}
             size="lg"
           />
           {!badge.unlocked && (
@@ -432,13 +433,14 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </button>
       </div>
 
-      {/* WHOOP Profile-style Top 3 Streaks Row */}
-      <div className="grid grid-cols-3 gap-2 glass-subcard rounded-2xl p-2.5 text-center tabular-nums">
+      {/* WHOOP Profile-style Top 3 Streaks Row (flat divider inside outer card) */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-3 gap-2 text-center tabular-nums">
         <div className="flex flex-col items-center gap-1">
           <WhoopBadgeIcon
             icon={Flame}
             tone={summary.bestDeficitStreak > 0 ? 'emerald' : 'slate'}
             variant={summary.bestDeficitStreak > 0 ? 'ombre' : 'clean'}
+            shape="scallop"
             size="sm"
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -452,8 +454,9 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         <div className="flex flex-col items-center gap-1 border-x border-slate-200/70 dark:border-white/[0.08]">
           <WhoopBadgeIcon
             icon={Dumbbell}
-            tone={summary.bestWorkoutStreak > 0 ? 'violet' : 'slate'}
+            tone={summary.bestWorkoutStreak > 0 ? 'gold' : 'slate'}
             variant={summary.bestWorkoutStreak > 0 ? 'ombre' : 'clean'}
+            shape="octagon"
             size="sm"
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -469,6 +472,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             icon={CheckCircle2}
             tone={summary.totalCompleteDays > 0 ? 'gold' : 'slate'}
             variant={summary.totalCompleteDays > 0 ? 'ombre' : 'clean'}
+            shape="shield"
             size="sm"
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -480,16 +484,16 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
       </div>
 
-      {/* Compact Notable Stats (2x2) */}
-      <div className="grid grid-cols-2 gap-2 tabular-nums">
+      {/* Compact Notable Stats (2x2 borderless inside outer card) */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 gap-x-3 gap-y-2.5 tabular-nums">
         {summary.notableStats.map(stat => {
           const StatIcon = ICON_MAP[stat.iconKey];
           return (
             <div
               key={stat.id}
-              className="glass-subcard rounded-xl px-2.5 py-2 flex items-center gap-2 min-w-0"
+              className="flex items-center gap-2.5 min-w-0 py-0.5"
             >
-              <WhoopBadgeIcon icon={StatIcon} tone={stat.tone} size="sm" />
+              <WhoopBadgeIcon icon={StatIcon} tone={stat.tone} shape={stat.shape} size="sm" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                   {stat.valueLabel}
@@ -503,8 +507,8 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         })}
       </div>
 
-      {/* Compact 4 Featured Badges Strip on Profile */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Compact 4 Featured Badges Strip on Profile (borderless grid) */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 sm:grid-cols-4 gap-2">
         {featuredBadges.map(badge => {
           const IconComp = ICON_MAP[badge.iconKey];
           return (
@@ -512,10 +516,8 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               key={badge.id}
               type="button"
               onClick={() => handleOpenBadgePreview(badge)}
-              className={`rounded-2xl p-2.5 text-center flex flex-col items-center gap-1.5 transition active:scale-95 ${
-                badge.unlocked
-                  ? 'glass-subcard border border-amber-500/30 dark:border-amber-400/25'
-                  : 'glass-subcard opacity-80'
+              className={`rounded-2xl p-2 text-center flex flex-col items-center gap-1.5 transition hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04] active:scale-95 ${
+                badge.unlocked ? '' : 'opacity-75'
               }`}
             >
               <div className="relative">
@@ -523,6 +525,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   icon={IconComp}
                   tone={badge.unlocked ? badge.tone : 'slate'}
                   variant={badge.unlocked ? 'ombre' : 'clean'}
+                  shape={badge.shape}
                   size="md"
                 />
                 {!badge.unlocked && (
@@ -546,7 +549,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       <button
         type="button"
         onClick={() => setShowAllModal(true)}
-        className="w-full py-2 rounded-xl glass-subcard hover:bg-white/60 dark:hover:bg-white/[0.07] text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1 transition"
+        className="w-full pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06] text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] hover:opacity-80 flex items-center justify-center gap-1 transition"
       >
         <span>
           {isVI
@@ -606,6 +609,26 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   </button>
                 ))}
               </div>
+
+              {/* Distinct Geometric Shape Legend by Category */}
+              <div className="max-w-2xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-400">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#34D399]" />
+                  {isVI ? 'Viền sò: Chuỗi ngày' : 'Scallop: Streaks'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rotate-45 bg-[#F59E0B]" />
+                  {isVI ? 'Lục giác: Thâm hụt' : 'Hexagon: Deficit'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-[2px] bg-[#F59E0B]" />
+                  {isVI ? 'Bát giác: Tập luyện' : 'Octagon: Workout'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-b-full bg-[#34D399]" />
+                  {isVI ? 'Khiên: Dài hạn' : 'Shield: Long-Term'}
+                </span>
+              </div>
             </div>
 
             <div className="max-w-2xl w-full mx-auto px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -630,15 +653,9 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             style={{
               backgroundImage: selectedBadge.unlocked
                 ? selectedBadge.tone === 'emerald'
-                  ? 'radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.34), transparent 56%)'
-                  : selectedBadge.tone === 'violet'
-                  ? 'radial-gradient(circle at 50% 18%, rgba(139, 92, 246, 0.34), transparent 56%)'
-                  : selectedBadge.tone === 'coral'
-                  ? 'radial-gradient(circle at 50% 18%, rgba(244, 63, 94, 0.32), transparent 56%)'
-                  : selectedBadge.tone === 'blue'
-                  ? 'radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.32), transparent 56%)'
-                  : 'radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.32), transparent 56%)'
-                : 'radial-gradient(circle at 50% 18%, rgba(148, 163, 184, 0.16), transparent 52%)',
+                  ? 'radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.28), transparent 56%)'
+                  : 'radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.28), transparent 56%)'
+                : 'radial-gradient(circle at 50% 18%, rgba(148, 163, 184, 0.14), transparent 52%)',
             }}
           >
             {/* Top Bar */}
@@ -686,6 +703,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                     icon={ICON_MAP[selectedBadge.iconKey]}
                     tone={selectedBadge.unlocked ? selectedBadge.tone : 'slate'}
                     variant={selectedBadge.unlocked ? 'ombre' : 'clean'}
+                    shape={selectedBadge.shape}
                     size="xl"
                   />
                 </div>
@@ -742,7 +760,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                     <p className="text-[10px] uppercase tracking-wider text-slate-400">
                       {isVI ? 'Tập luyện' : 'Workouts'}
                     </p>
-                    <p className="text-sm font-semibold text-[#A78BFA] mt-0.5">
+                    <p className="text-sm font-semibold text-[#34D399] mt-0.5">
                       {summary.totalWorkoutDays} {isVI ? 'buổi' : 'd'}
                     </p>
                   </div>
@@ -797,6 +815,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                           icon={RelIcon}
                           tone={rel.unlocked ? rel.tone : 'slate'}
                           variant={rel.unlocked ? 'ombre' : 'clean'}
+                          shape={rel.shape}
                           size="md"
                         />
                         <span className="mt-1.5 text-xs font-bold text-white tabular-nums leading-tight">

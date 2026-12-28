@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { DailyLog, Language, UserProfile } from '../types/health';
 import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from './dateUtils';
-import { WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
+import { WhoopBadgeShape, WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 
 export type BadgeIconKey =
   | 'flame'
@@ -106,11 +106,19 @@ export type BadgeIconKey =
 
 export type BadgeCategory = 'streak' | 'deficit' | 'workout' | 'longterm';
 
+export const CATEGORY_SHAPE_MAP: Record<BadgeCategory, WhoopBadgeShape> = {
+  streak: 'scallop',
+  deficit: 'hexagon',
+  workout: 'octagon',
+  longterm: 'shield',
+};
+
 export interface AchievementBadge {
   id: string;
   trackId: string;
   level: number;
   category: BadgeCategory;
+  shape: WhoopBadgeShape;
   tone: WhoopBadgeTone;
   iconKey: BadgeIconKey;
   title: string;
@@ -128,6 +136,7 @@ export interface NotableStatRecord {
   valueLabel: string;
   date?: string;
   tone: WhoopBadgeTone;
+  shape: WhoopBadgeShape;
   iconKey: BadgeIconKey;
 }
 
@@ -289,6 +298,7 @@ function expandTrackBadges(spec: TrackTierSpec, reserveOffset = 0): AchievementB
       trackId: spec.trackId,
       level,
       category: spec.category,
+      shape: CATEGORY_SHAPE_MAP[spec.category],
       tone,
       iconKey,
       title: copy.title,
@@ -483,7 +493,7 @@ export function evaluateBadges(
         category: 'deficit',
         currentValue: deficitTotals.total,
         targets: deficitTargets,
-        tones: ['emerald', 'gold', 'coral'],
+        tones: ['emerald', 'gold'],
         icons: [
           'zap',
           'award',
@@ -518,7 +528,7 @@ export function evaluateBadges(
         category: 'workout',
         currentValue: workoutStreak.best,
         targets: workoutStreakTargets,
-        tones: ['violet', 'gold'],
+        tones: ['gold', 'emerald'],
         icons: [
           'dumbbell',
           'footprints',
@@ -550,7 +560,7 @@ export function evaluateBadges(
         category: 'workout',
         currentValue: workoutTotals.total,
         targets: workoutBurnTargets,
-        tones: ['coral', 'gold', 'violet'],
+        tones: ['gold', 'emerald'],
         icons: [
           'activity',
           'heart-pulse',
@@ -580,7 +590,7 @@ export function evaluateBadges(
         category: 'workout',
         currentValue: maxSingleBurn,
         targets: peakBurnTargets,
-        tones: ['coral', 'gold'],
+        tones: ['gold', 'emerald'],
         icons: [
           'timer',
           'watch',
@@ -608,7 +618,7 @@ export function evaluateBadges(
         category: 'longterm',
         currentValue: proteinGoalDays.length,
         targets: proteinTargets,
-        tones: ['blue', 'emerald'],
+        tones: ['emerald', 'gold'],
         icons: ['egg', 'fish', 'beef', 'salad', 'apple', 'wheat', 'cherry', 'nut'],
         milestoneDates: proteinDates,
         makeCopy: (target, level) => ({
@@ -628,7 +638,7 @@ export function evaluateBadges(
         category: 'longterm',
         currentValue: completeLogs.length,
         targets: completeDayTargets,
-        tones: ['emerald', 'gold', 'violet'],
+        tones: ['gold', 'emerald'],
         icons: [
           'calendar',
           'clock',
@@ -676,6 +686,7 @@ export function evaluateBadges(
           : `+${fmtNum(Math.abs(bestDeficitVal))} kcal`,
       date: bestDeficitLog?.date,
       tone: 'emerald',
+      shape: 'hexagon',
       iconKey: 'flame',
     },
     {
@@ -683,7 +694,8 @@ export function evaluateBadges(
       label: isVI ? 'Buổi đốt calo cao nhất' : 'Peak Single-Day Burn',
       valueLabel: `${fmtNum(maxSingleBurn)} kcal`,
       date: maxBurnLog?.date,
-      tone: 'coral',
+      tone: 'gold',
+      shape: 'octagon',
       iconKey: 'activity',
     },
     {
@@ -691,7 +703,8 @@ export function evaluateBadges(
       label: isVI ? 'Thời gian tập lâu nhất' : 'Longest Session',
       valueLabel: formatWorkoutDurationHMS(longestWorkoutLog?.workoutDuration || 0),
       date: longestWorkoutLog?.date,
-      tone: 'violet',
+      tone: 'gold',
+      shape: 'octagon',
       iconKey: 'dumbbell',
     },
     {
@@ -699,7 +712,8 @@ export function evaluateBadges(
       label: isVI ? 'Đạm cao nhất 1 ngày' : 'Highest Daily Protein',
       valueLabel: `${maxProteinLog?.protein || 0} g`,
       date: maxProteinLog?.date,
-      tone: 'blue',
+      tone: 'emerald',
+      shape: 'shield',
       iconKey: 'shield',
     },
   ];

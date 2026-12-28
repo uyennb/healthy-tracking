@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Dumbbell,
   ChevronLeft,
@@ -7,44 +8,240 @@ import {
   Watch,
   RefreshCw,
   Edit2,
+  SlidersHorizontal,
+  X,
+  RotateCcw,
 } from 'lucide-react';
 import { addDays, format, parseISO } from 'date-fns';
-import { DailyLog, Language, UserProfile } from '../../types/health';
+import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
+import { DEFAULT_GOALS } from '../../utils/storageUtils';
 import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
 import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { MealsDetailModal } from '../meals/MealsDetailModal';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 
 interface TodayOverviewCardProps {
   logs: DailyLog[];
   profile?: UserProfile;
+  goals?: UserGoals;
   language?: Language;
   whoopConnected?: boolean;
   isSyncingWhoop?: boolean;
   onRefreshWhoop?: () => void;
   onEditLog?: (log: DailyLog) => void;
   onUpdateLog?: (updatedLog: DailyLog) => void;
+  onSaveGoals?: (goals: UserGoals) => void;
 }
+
+function cleanTargetInput(raw: string): string {
+  if (raw === '') return '';
+  let val = raw.replace(/[^0-9.,]/g, '').replace(',', '.');
+  const firstDot = val.indexOf('.');
+  if (firstDot !== -1) {
+    val = val.slice(0, firstDot + 1) + val.slice(firstDot + 1).replace(/\./g, '');
+  }
+  if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
+    val = val.replace(/^0+/, '');
+    if (val === '' || val.startsWith('.')) val = '0' + val;
+  }
+  return val;
+}
+
+interface GoalsEditModalProps {
+  goals: UserGoals;
+  language: Language;
+  onSave: (nextGoals: UserGoals) => void;
+  onClose: () => void;
+}
+
+const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
+  goals,
+  language,
+  onSave,
+  onClose,
+}) => {
+  const isVI = language === 'vi';
+  const [protein, setProtein] = useState(String(goals.targetProtein));
+  const [carbs, setCarbs] = useState(String(goals.targetCarbs));
+  const [fats, setFats] = useState(String(goals.targetFats));
+  const [fiber, setFiber] = useState(String(goals.targetFiber));
+
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
+    onClose,
+  });
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
+  const handleReset = () => {
+    setProtein(String(DEFAULT_GOALS.targetProtein));
+    setCarbs(String(DEFAULT_GOALS.targetCarbs));
+    setFats(String(DEFAULT_GOALS.targetFats));
+    setFiber(String(DEFAULT_GOALS.targetFiber));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parseOr = (s: string, fallback: number) => {
+      const n = Number(s.replace(',', '.'));
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : fallback;
+    };
+    onSave({
+      ...goals,
+      targetProtein: parseOr(protein, DEFAULT_GOALS.targetProtein),
+      targetCarbs: parseOr(carbs, DEFAULT_GOALS.targetCarbs),
+      targetFats: parseOr(fats, DEFAULT_GOALS.targetFats),
+      targetFiber: parseOr(fiber, DEFAULT_GOALS.targetFiber),
+    });
+    onClose();
+  };
+
+  const fields = [
+    {
+      label: 'Protein (g)',
+      val: protein,
+      set: setProtein,
+      accent: 'text-emerald-600 dark:text-[#34D399]',
+    },
+    {
+      label: 'Carbs (g)',
+      val: carbs,
+      set: setCarbs,
+      accent: 'text-amber-600 dark:text-[#FACC15]',
+    },
+    {
+      label: 'Fats (g)',
+      val: fats,
+      set: setFats,
+      accent: 'text-orange-600 dark:text-[#FB923C]',
+    },
+    {
+      label: 'Fiber (g)',
+      val: fiber,
+      set: setFiber,
+      accent: 'text-teal-600 dark:text-[#2DD4BF]',
+    },
+  ];
+
+  const modalNode = (
+    <div
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <form
+        ref={scrollContainerRef as unknown as React.RefObject<HTMLFormElement>}
+        style={sheetStyle}
+        {...touchHandlers}
+        onSubmit={handleSubmit}
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-sm w-full p-5 max-h-[85vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
+      >
+        <div
+          className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab"
+          title={isVI ? 'Vuốt xuống để đóng' : 'Swipe down to close'}
+        />
+        <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/70 dark:border-white/[0.08]">
+          <div>
+            <h4 className="font-semibold text-slate-900 dark:text-white text-sm">
+              {isVI ? 'Mục tiêu dinh dưỡng / ngày' : 'Daily Macro Targets'}
+            </h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isVI
+                ? 'Hiển thị tiến độ đạt / mục tiêu trên màn hình chính'
+                : 'Displayed as achieved / target on Overview'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 tabular-nums">
+          {fields.map(f => (
+            <div key={f.label}>
+              <label className={`block text-[11px] font-semibold mb-1 ${f.accent}`}>
+                {f.label}
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={f.val}
+                onFocus={e => e.target.select()}
+                onChange={e => f.set(cleanTargetInput(e.target.value))}
+                className="w-full glass-subcard rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="px-3 py-2.5 rounded-xl glass-btn text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1 active:scale-95"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{isVI ? 'Mặc định' : 'Default'}</span>
+          </button>
+          <button
+            type="submit"
+            className="flex-1 py-2.5 px-4 rounded-xl glass-btn-primary text-xs font-semibold active:scale-[0.98]"
+          >
+            {isVI ? 'Lưu mục tiêu' : 'Save Targets'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+
+  if (typeof document === 'undefined') return modalNode;
+  return createPortal(modalNode, document.body);
+};
 
 export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   logs,
   profile,
+  goals,
   language = 'vi',
   whoopConnected = false,
   isSyncingWhoop = false,
   onRefreshWhoop,
   onEditLog,
   onUpdateLog,
+  onSaveGoals,
 }) => {
   const t = getTranslation(language);
   const isVI = language === 'vi';
   const numLoc = isVI ? 'vi-VN' : 'en-US';
+  const activeGoals = goals || DEFAULT_GOALS;
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [showMealsModal, setShowMealsModal] = useState<boolean>(false);
+  const [showGoalsModal, setShowGoalsModal] = useState<boolean>(false);
   const [now, setNow] = useState<Date>(() => new Date());
+
+  // Horizontal touch swipe state (swipe right -> Yesterday & earlier; swipe left -> toward Today)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState<number>(0);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60000);
@@ -107,8 +304,53 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const shiftDay = (delta: number) => {
     try {
       const next = format(addDays(parseISO(selectedDate), delta), 'yyyy-MM-dd');
+      if (next > todayStr) return;
       setSelectedDate(next);
     } catch {}
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+    setSwipeOffset(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - touchStartRef.current.x;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > Math.abs(dy) * 1.35 && Math.abs(dx) > 12) {
+      // Swiping right goes backward in history (always allowed); swiping left goes forward up to today
+      if (dx < 0 && selectedDate >= todayStr) {
+        setSwipeOffset(Math.max(-10, dx * 0.1));
+      } else {
+        setSwipeOffset(Math.max(-36, Math.min(36, dx * 0.28)));
+      }
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || e.changedTouches.length === 0) {
+      setSwipeOffset(0);
+      return;
+    }
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    setSwipeOffset(0);
+
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx > 0) {
+        // Swipe right -> yesterday / day before yesterday / earlier days
+        shiftDay(-1);
+      } else if (selectedDate < todayStr) {
+        // Swipe left -> move forward toward today
+        shiftDay(1);
+      }
+    }
   };
 
   const formattedDate = (() => {
@@ -119,39 +361,63 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     }
   })();
 
+  const dayTitleLabel = (() => {
+    if (isToday) return isVI ? 'Hôm nay' : 'Today';
+    try {
+      const yesterdayStr = format(addDays(parseISO(todayStr), -1), 'yyyy-MM-dd');
+      const dayBeforeStr = format(addDays(parseISO(todayStr), -2), 'yyyy-MM-dd');
+      if (selectedDate === yesterdayStr) return isVI ? 'Hôm qua' : 'Yesterday';
+      if (selectedDate === dayBeforeStr) return isVI ? 'Hôm kia' : '2 days ago';
+    } catch {}
+    return isVI ? 'Theo ngày' : 'Daily';
+  })();
+
   const macroBars = [
     {
       label: 'Protein',
       val: protein,
-      ref: 130,
-      bar: 'bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]',
-      text: 'text-blue-600 dark:text-[#60A5FA]',
+      ref: Math.max(1, activeGoals.targetProtein),
+      bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
+      text: 'text-emerald-600 dark:text-[#34D399]',
     },
     {
       label: 'Carbs',
       val: carbs,
-      ref: 200,
-      bar: 'bg-gradient-to-r from-[#FDE047] to-[#EAB308]',
+      ref: Math.max(1, activeGoals.targetCarbs),
+      bar: 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B]',
       text: 'text-amber-600 dark:text-[#FACC15]',
     },
     {
       label: 'Fats',
       val: fats,
-      ref: 70,
-      bar: 'bg-gradient-to-r from-[#FB7185] to-[#F43F5E]',
-      text: 'text-rose-600 dark:text-[#FB7185]',
+      ref: Math.max(1, activeGoals.targetFats),
+      bar: 'bg-gradient-to-r from-[#FB923C] to-[#F97316]',
+      text: 'text-orange-600 dark:text-[#FB923C]',
     },
     {
       label: 'Fiber',
       val: fiber,
-      ref: 28,
-      bar: 'bg-gradient-to-r from-[#4ADE80] to-[#22C55E]',
-      text: 'text-emerald-600 dark:text-[#4ADE80]',
+      ref: Math.max(1, activeGoals.targetFiber),
+      bar: 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488]',
+      text: 'text-teal-600 dark:text-[#2DD4BF]',
     },
   ];
 
   return (
-    <div className="glass-card rounded-3xl p-4 sm:p-5 mb-4 space-y-3.5 transition-colors">
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+        setSwipeOffset(0);
+      }}
+      style={{
+        transform: swipeOffset !== 0 ? `translateX(${swipeOffset}px)` : undefined,
+        transition: swipeOffset === 0 ? 'transform 0.22s ease-out' : 'none',
+      }}
+      className="glass-card rounded-3xl p-4 sm:p-5 mb-4 space-y-3.5 transition-colors touch-pan-y select-none sm:select-auto"
+    >
       {/* Top Row: Live Status + Date Stepper + WHOOP Refresh */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -160,21 +426,26 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <span className="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.85)] flex-shrink-0" />
             )}
             <h2 className="text-xs font-semibold text-slate-800 dark:text-white uppercase tracking-wider truncate">
-              {isToday ? (isVI ? 'Hôm nay' : 'Today') : (isVI ? 'Theo ngày' : 'Daily')}
+              {dayTitleLabel}
             </h2>
             <span className="text-xs font-medium text-slate-400 dark:text-slate-400 tabular-nums">
               {formattedDate}
             </span>
           </div>
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none">
+            {isToday
+              ? (isVI ? '← Vuốt phải xem hôm qua & các ngày trước' : '← Swipe right for yesterday')
+              : (isVI ? '← Vuốt trái/phải đổi ngày →' : '← Swipe left/right to switch day →')}
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1 flex-shrink-0">
           {whoopConnected && onRefreshWhoop && (
             <button
               type="button"
               disabled={isSyncingWhoop}
               onClick={onRefreshWhoop}
-              className="px-2.5 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
+              className="px-2 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
               title={isVI ? 'Đồng bộ WHOOP' : 'Sync WHOOP'}
             >
               {isSyncingWhoop ? (
@@ -197,12 +468,13 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             </button>
           )}
 
-          <div className="flex items-center glass-subcard rounded-xl p-0.5">
+          <div className="flex items-center rounded-xl bg-slate-900/[0.04] dark:bg-white/[0.05] p-0.5">
             <button
               type="button"
               onClick={() => shiftDay(-1)}
               className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition"
               title={isVI ? 'Ngày trước' : 'Prev'}
+              aria-label={isVI ? 'Ngày trước' : 'Previous day'}
             >
               <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.8} />
             </button>
@@ -221,6 +493,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               onClick={() => shiftDay(1)}
               className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition disabled:opacity-30"
               title={isVI ? 'Ngày sau' : 'Next'}
+              aria-label={isVI ? 'Ngày sau' : 'Next day'}
             >
               <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.8} />
             </button>
@@ -228,8 +501,8 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         </div>
       </div>
 
-      {/* Hero Apple Fitness / WHOOP Activity Ring + Calo-In / TDEE Split */}
-      <div className="flex items-center gap-4 glass-subcard rounded-2xl p-3.5">
+      {/* Hero Activity Ring + Calo-In / TDEE (flat inside outer card) */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex items-center gap-4">
         {/* Animated Dual-Lap SVG Energy Ring */}
         <div className="relative w-[116px] h-[116px] flex-shrink-0 flex items-center justify-center">
           <svg className="w-full h-full" viewBox="0 0 120 120">
@@ -383,35 +656,59 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         </div>
       </div>
 
-      {/* Garmin-style Crisp Macro Progress Bars */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-        {macroBars.map(m => {
-          const pct = Math.min(100, Math.round((m.val / m.ref) * 100));
-          return (
-            <div key={m.label} className="glass-subcard rounded-xl p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-slate-500 dark:text-slate-400">{m.label}</span>
-                <span className={`font-semibold text-xs ${m.text}`}>{m.val}g</span>
+      {/* Borderless Macro Progress Bars with Achieved / Goal & Target Edit Trigger */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+            {isVI ? 'Dinh dưỡng (Đạt / Mục tiêu)' : 'Macros (Achieved / Target)'}
+          </span>
+          {onSaveGoals && (
+            <button
+              type="button"
+              onClick={() => setShowGoalsModal(true)}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] hover:opacity-80 active:scale-95 transition"
+              title={isVI ? 'Chỉnh sửa mục tiêu dinh dưỡng' : 'Edit daily targets'}
+            >
+              <SlidersHorizontal className="w-3 h-3" strokeWidth={1.9} />
+              <span>{isVI ? 'Sửa mục tiêu' : 'Edit targets'}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2.5 tabular-nums">
+          {macroBars.map(m => {
+            const pct = Math.min(100, Math.round((m.val / m.ref) * 100));
+            return (
+              <div key={m.label} className="space-y-1">
+                <div className="flex items-baseline justify-between text-[11px] gap-1">
+                  <span className="font-medium text-slate-500 dark:text-slate-400">{m.label}</span>
+                  <span className={`font-semibold text-xs ${m.text}`}>
+                    {m.val}
+                    <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                      /{m.ref}g
+                    </span>
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.09] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${m.bar} transition-all duration-500`}
+                    style={{ width: `${m.val > 0 ? Math.max(6, pct) : 0}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.09] overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${m.bar} transition-all duration-500`}
-                  style={{ width: `${m.val > 0 ? Math.max(6, pct) : 0}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Minimal Workout Strain Row with WHOOP Badge */}
-      <div className="flex items-center justify-between glass-subcard rounded-xl px-3 py-2 tabular-nums">
+      {/* Minimal Workout Strain Row with Harmonized Gold Octagon Badge */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between tabular-nums">
         <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-          <WhoopBadgeIcon icon={Dumbbell} tone="violet" size="sm" />
+          <WhoopBadgeIcon icon={Dumbbell} tone="gold" shape="octagon" size="sm" />
           <span>{isVI ? 'Tập luyện' : 'Workout'}</span>
         </div>
         <div className="flex items-center gap-3 text-xs">
-          <span className="font-mono font-semibold text-violet-600 dark:text-[#A78BFA]">
+          <span className="font-mono font-semibold text-amber-600 dark:text-[#FACC15]">
             {formatWorkoutDurationHMS(workoutDurationVal)}
           </span>
           <span className="text-slate-300 dark:text-white/15">|</span>
@@ -435,6 +732,16 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
           language={language}
           onUpdateLog={onUpdateLog}
           onClose={() => setShowMealsModal(false)}
+        />
+      )}
+
+      {/* Editable Daily Macro Targets Modal */}
+      {showGoalsModal && onSaveGoals && (
+        <GoalsEditModal
+          goals={activeGoals}
+          language={language}
+          onSave={onSaveGoals}
+          onClose={() => setShowGoalsModal(false)}
         />
       )}
     </div>

@@ -1,19 +1,25 @@
 import React from 'react';
-import { Flame, Zap, Dumbbell, ShieldCheck, Scale } from 'lucide-react';
+import { Flame, Zap, Dumbbell, Scale } from 'lucide-react';
 import { MetricCard } from '../common/MetricCard';
-import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { calculateSummary, formatWorkoutDurationHMS } from '../../utils/dateUtils';
-import { DailyLog, Language } from '../../types/health';
+import { DailyLog, Language, UserGoals } from '../../types/health';
+import { DEFAULT_GOALS } from '../../utils/storageUtils';
 import { getTranslation } from '../../utils/i18n';
 
 interface SummaryCardsProps {
   logs: DailyLog[];
+  goals?: UserGoals;
   language?: Language;
 }
 
-export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi' }) => {
+export const SummaryCards: React.FC<SummaryCardsProps> = ({
+  logs,
+  goals,
+  language = 'vi',
+}) => {
   const t = getTranslation(language);
   const summary = calculateSummary(logs);
+  const activeGoals = goals || DEFAULT_GOALS;
 
   const hasBalance = summary.validBalanceDays > 0;
   const isDeficit = summary.avgDeficit <= 0;
@@ -35,43 +41,43 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
     {
       label: 'Protein',
       value: summary.avgProtein,
-      ref: 130,
-      bar: 'bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]',
-      text: 'text-blue-600 dark:text-[#60A5FA]',
+      ref: Math.max(1, activeGoals.targetProtein),
+      bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
+      text: 'text-emerald-600 dark:text-[#34D399]',
     },
     {
       label: 'Carbs',
       value: summary.avgCarbs,
-      ref: 200,
-      bar: 'bg-gradient-to-r from-[#FDE047] to-[#EAB308]',
+      ref: Math.max(1, activeGoals.targetCarbs),
+      bar: 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B]',
       text: 'text-amber-600 dark:text-[#FACC15]',
     },
     {
       label: 'Fats',
       value: summary.avgFats,
-      ref: 70,
-      bar: 'bg-gradient-to-r from-[#FB7185] to-[#F43F5E]',
-      text: 'text-rose-600 dark:text-[#FB7185]',
+      ref: Math.max(1, activeGoals.targetFats),
+      bar: 'bg-gradient-to-r from-[#FB923C] to-[#F97316]',
+      text: 'text-orange-600 dark:text-[#FB923C]',
     },
     {
       label: 'Fiber',
       value: summary.avgFiber,
-      ref: 28,
-      bar: 'bg-gradient-to-r from-[#4ADE80] to-[#22C55E]',
-      text: 'text-emerald-600 dark:text-[#4ADE80]',
+      ref: Math.max(1, activeGoals.targetFiber),
+      bar: 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488]',
+      text: 'text-teal-600 dark:text-[#2DD4BF]',
     },
   ];
 
   return (
-    <div className="space-y-3 mb-5">
-      <div className="flex items-center justify-between px-1">
+    <div className="glass-card rounded-3xl p-4 sm:p-5 mb-5 space-y-4 transition-colors">
+      <div className="flex items-center justify-between">
         <h2 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
           {t.avgPeriod} · {summary.totalDays} {language === 'vi' ? 'ngày' : 'd'}
         </h2>
         <span
           className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
             !hasBalance
-              ? 'text-slate-500 dark:text-slate-400 glass-subcard'
+              ? 'text-slate-500 dark:text-slate-400 border-slate-300/60 dark:border-white/10'
               : isDeficit
               ? 'text-emerald-700 dark:text-[#4ADE80] bg-emerald-500/12 border-emerald-500/25'
               : 'text-rose-700 dark:text-[#FB7185] bg-rose-500/12 border-rose-500/25'
@@ -85,28 +91,33 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
         </span>
       </div>
 
-      {/* Row 1: Calo In vs Calo Out */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Unified Row 1: Calo In vs Calo Out */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 gap-3">
         <MetricCard
+          flat
           title={t.avgCaloIn}
           value={summary.avgCaloIn.toLocaleString(numLoc)}
           unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
           icon={Zap}
-          tone="blue"
+          tone="gold"
         />
 
-        <MetricCard
-          title={t.avgCaloOut}
-          value={summary.avgCaloOut.toLocaleString(numLoc)}
-          unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
-          icon={Flame}
-          tone="coral"
-        />
+        <div className="pl-3 border-l border-slate-200/70 dark:border-white/[0.06]">
+          <MetricCard
+            flat
+            title={t.avgCaloOut}
+            value={summary.avgCaloOut.toLocaleString(numLoc)}
+            unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
+            icon={Flame}
+            tone="emerald"
+          />
+        </div>
       </div>
 
-      {/* Row 2: Deficit & Workout */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Unified Row 2: Deficit & Workout */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 gap-3">
         <MetricCard
+          flat
           title={t.netBalance}
           value={hasBalance ? deficitText : '-- kcal'}
           subtitle={balanceSubtitle}
@@ -122,36 +133,44 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ logs, language = 'vi
           }
         />
 
-        <MetricCard
-          title={t.workoutTotal}
-          value={formatWorkoutDurationHMS(summary.totalWorkoutDuration)}
-          unit=""
-          subtitle={`~${summary.totalWorkoutCalo.toLocaleString(numLoc)} ${t.unitKcal}`}
-          icon={Dumbbell}
-          tone="violet"
-        />
+        <div className="pl-3 border-l border-slate-200/70 dark:border-white/[0.06]">
+          <MetricCard
+            flat
+            title={t.workoutTotal}
+            value={formatWorkoutDurationHMS(summary.totalWorkoutDuration)}
+            unit=""
+            subtitle={`~${summary.totalWorkoutCalo.toLocaleString(numLoc)} ${t.unitKcal}`}
+            icon={Dumbbell}
+            tone="gold"
+          />
+        </div>
       </div>
 
-      {/* Row 3: Crisp Macro Telemetry Card */}
-      <div className="glass-card rounded-2xl p-4 transition-colors">
-        <div className="flex items-center gap-2 mb-3">
-          <WhoopBadgeIcon icon={ShieldCheck} tone="emerald" size="sm" />
-          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-            {t.avgNutrients}
-          </span>
-        </div>
+      {/* Unified Row 3: Borderless Macro Telemetry */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+        <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          {t.avgNutrients}
+        </span>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2.5 tabular-nums">
           {macroRows.map(m => {
             const pct = Math.min(100, Math.round((m.value / m.ref) * 100));
             return (
-              <div key={m.label} className="glass-subcard p-2.5 rounded-xl space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
+              <div key={m.label} className="space-y-1">
+                <div className="flex items-baseline justify-between text-[11px] gap-1">
                   <span className="font-medium text-slate-500 dark:text-slate-400">{m.label}</span>
-                  <span className={`font-semibold text-xs ${m.text}`}>{m.value}g</span>
+                  <span className={`font-semibold text-xs ${m.text}`}>
+                    {m.value}
+                    <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                      /{m.ref}g
+                    </span>
+                  </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-white/[0.09] overflow-hidden">
-                  <div className={`h-full rounded-full ${m.bar} transition-all duration-500`} style={{ width: `${Math.max(4, pct)}%` }} />
+                  <div
+                    className={`h-full rounded-full ${m.bar} transition-all duration-500`}
+                    style={{ width: `${m.value > 0 ? Math.max(5, pct) : 0}%` }}
+                  />
                 </div>
               </div>
             );

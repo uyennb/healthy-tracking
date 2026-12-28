@@ -13,16 +13,45 @@ const SYNC_CODE_STORAGE_KEY = 'nutrifit_sync_code_v1';
 const SYNC_TOKEN_STORAGE_KEY = 'nutrifit_sync_token_v1';
 const DEVICE_ID_STORAGE_KEY = 'nutrifit_device_id_v1';
 const LAST_SYNC_TIME_KEY = 'nutrifit_last_sync_time_v1';
+const GOALS_STORAGE_KEY = 'nutrifit_goals_v1';
 
 export const DEFAULT_GOALS: UserGoals = {
-  targetCaloIn: 2200,
-  targetCaloOut: 2300,
-  targetProtein: 140,
-  targetCarbs: 230,
+  targetCaloIn: 1300,
+  targetCaloOut: 1400,
+  targetProtein: 95,
+  targetCarbs: 140,
   targetFats: 60,
-  targetFiber: 30,
+  targetFiber: 20,
   targetWorkoutMinutes: 45,
 };
+
+export function getStoredGoals(): UserGoals {
+  try {
+    const raw = localStorage.getItem(GOALS_STORAGE_KEY);
+    if (!raw) return DEFAULT_GOALS;
+    const parsed = JSON.parse(raw);
+    return {
+      targetCaloIn: Number(parsed?.targetCaloIn) > 0 ? Number(parsed.targetCaloIn) : DEFAULT_GOALS.targetCaloIn,
+      targetCaloOut: Number(parsed?.targetCaloOut) > 0 ? Number(parsed.targetCaloOut) : DEFAULT_GOALS.targetCaloOut,
+      targetProtein: Number(parsed?.targetProtein) > 0 ? Number(parsed.targetProtein) : DEFAULT_GOALS.targetProtein,
+      targetCarbs: Number(parsed?.targetCarbs) > 0 ? Number(parsed.targetCarbs) : DEFAULT_GOALS.targetCarbs,
+      targetFats: Number(parsed?.targetFats) > 0 ? Number(parsed.targetFats) : DEFAULT_GOALS.targetFats,
+      targetFiber: Number(parsed?.targetFiber) > 0 ? Number(parsed.targetFiber) : DEFAULT_GOALS.targetFiber,
+      targetWorkoutMinutes:
+        Number(parsed?.targetWorkoutMinutes) > 0
+          ? Number(parsed.targetWorkoutMinutes)
+          : DEFAULT_GOALS.targetWorkoutMinutes,
+    };
+  } catch {
+    return DEFAULT_GOALS;
+  }
+}
+
+export function saveGoals(goals: UserGoals): void {
+  try {
+    localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
+  } catch {}
+}
 
 /**
  * Get or generate persistent unique device ID

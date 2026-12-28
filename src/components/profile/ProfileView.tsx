@@ -212,21 +212,38 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {age > 0 ? `${age} ${t.unitYears}` : ''} • {formData.gender === 'male' ? t.male : formData.gender === 'female' ? t.female : t.otherGender}
         </p>
 
-        {/* Quick Health Stats Banner */}
-        <div className="mt-4 grid grid-cols-3 gap-2 glass-subcard p-3 rounded-2xl text-center tabular-nums">
-          <div>
-            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.heightLabel}</span>
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{formData.height} {t.unitCm}</span>
+        {/* Quick Health Stats Banner — Aligned Baseline for Height / Weight / BMI */}
+        <div className="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-white/[0.07] grid grid-cols-3 items-start gap-1 text-center tabular-nums">
+          <div className="px-1">
+            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">
+              {language === 'vi' ? 'Chiều cao' : 'Height'}
+            </span>
+            <div className="mt-0.5 text-base font-bold text-slate-800 dark:text-slate-100 leading-tight">
+              {formData.height}{' '}
+              <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">{t.unitCm}</span>
+            </div>
           </div>
 
-          <div className="border-x border-slate-200/70 dark:border-white/[0.08]">
-            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.weightLabel}</span>
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{weightStr || formData.weight} {t.unitKg}</span>
+          <div className="px-1 border-x border-slate-200/70 dark:border-white/[0.08]">
+            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">
+              {language === 'vi' ? 'Cân nặng' : 'Weight'}
+            </span>
+            <div className="mt-0.5 text-base font-bold text-slate-800 dark:text-slate-100 leading-tight">
+              {weightStr || formData.weight}{' '}
+              <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">{t.unitKg}</span>
+            </div>
           </div>
 
-          <div>
-            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">{t.bmiTitle}</span>
-            <span className={`text-sm font-semibold ${bmiInfo.color}`}>{bmiInfo.bmi} ({bmiInfo.category})</span>
+          <div className="px-1">
+            <span className="block text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">
+              {t.bmiTitle}
+            </span>
+            <div className={`mt-0.5 text-base font-bold leading-tight ${bmiInfo.color}`}>
+              {bmiInfo.bmi}
+            </div>
+            <span className={`block text-[10px] font-medium mt-0.5 leading-tight ${bmiInfo.color}`}>
+              {bmiInfo.category}
+            </span>
           </div>
         </div>
       </div>
@@ -235,7 +252,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <form onSubmit={handleSubmit} className="glass-card rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/[0.07]">
           <h3 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
-            <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-300" strokeWidth={1.85} /> {t.profileTitle}
+            <UserCheck className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.85} /> {t.profileTitle}
           </h3>
         </div>
 
@@ -247,7 +264,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             required
             value={formData.name}
             onChange={e => setFormData({ ...formData, name: e.target.value })}
-            className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400/35"
+            className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
           />
         </div>
 
@@ -266,7 +283,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() => setFormData({ ...formData, gender: g.id as any })}
                 className={`py-2 text-xs font-medium rounded-xl transition ${
                   formData.gender === g.id
-                    ? 'bg-teal-500/15 dark:bg-teal-400/15 border border-teal-500/40 dark:border-teal-300/40 text-teal-700 dark:text-teal-300 font-semibold'
+                    ? 'bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/45 dark:border-amber-400/45 text-amber-700 dark:text-[#FACC15] font-semibold'
                     : 'glass-btn text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -280,10 +297,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-teal-600 dark:text-teal-300 flex-shrink-0" strokeWidth={1.85} />
+              <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15] flex-shrink-0" strokeWidth={1.85} />
               <span>{t.birthDate}</span>
             </label>
-            <div className="text-[11px] font-medium text-teal-700 dark:text-teal-300 bg-teal-500/10 dark:bg-teal-400/10 px-2.5 py-1 rounded-lg border border-teal-500/20 dark:border-teal-300/20">
+            <div className="text-[11px] font-medium text-amber-700 dark:text-[#FACC15] bg-amber-500/10 dark:bg-amber-400/10 px-2.5 py-1 rounded-lg border border-amber-500/25 dark:border-amber-400/25">
               {t.ageCalculated}: {age} {t.unitYears}
             </div>
           </div>
@@ -292,7 +309,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             required
             value={formData.birthDate}
             onChange={e => setFormData({ ...formData, birthDate: e.target.value })}
-            className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400/35"
+            className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
           />
         </div>
 
@@ -300,7 +317,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1">
-              <Ruler className="w-3.5 h-3.5 text-teal-600 dark:text-teal-300" strokeWidth={1.85} /> {t.heightLabel}
+              <Ruler className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.85} /> {t.heightLabel}
             </label>
             <div className="relative">
               <input
@@ -311,7 +328,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 value={formData.height}
                 onFocus={e => e.target.select()}
                 onChange={e => setFormData({ ...formData, height: Number(e.target.value) })}
-                className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-400/35"
+                className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-400/40"
               />
               <span className="absolute right-3 top-2.5 text-xs font-normal text-slate-400">cm</span>
             </div>
@@ -319,7 +336,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1">
-              <Scale className="w-3.5 h-3.5 text-teal-600 dark:text-teal-300" strokeWidth={1.85} /> {t.weightLabel}
+              <Scale className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" strokeWidth={1.85} /> {t.weightLabel}
             </label>
             <div className="relative">
               <input
@@ -330,7 +347,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onFocus={e => e.target.select()}
                 onChange={e => handleWeightChange(e.target.value)}
                 placeholder="54"
-                className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-400/35"
+                className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-400/40"
               />
               <span className="absolute right-3 top-2.5 text-xs font-normal text-slate-400">kg</span>
             </div>

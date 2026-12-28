@@ -23,6 +23,7 @@ import { MealEntryPanel } from './MealEntryPanel';
 import { SaveToLibraryButton } from './SaveToLibraryButton';
 import { saveMealAsCustomFood } from '../../data/foodDatabase';
 import { fetchWhoopDays } from '../../services/whoopService';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 
 export interface SingleMealSubmission {
   date: string;
@@ -142,6 +143,9 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   const [showAdvancedEnergyWorkout, setShowAdvancedEnergyWorkout] = useState<boolean>(false);
   const [isFetchingWhoop, setIsFetchingWhoop] = useState<boolean>(false);
   const [whoopMsg, setWhoopMsg] = useState<string>('');
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
+    onClose,
+  });
   const [saveToLibrary, setSaveToLibrary] = useState<boolean>(false);
   const [saveServingGrams, setSaveServingGrams] = useState<string>('100');
 
@@ -441,10 +445,23 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y">
-      <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-5 relative max-h-[92vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-sheetUp">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={scrollContainerRef}
+        style={sheetStyle}
+        {...touchHandlers}
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-5 relative max-h-[92vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-sheetUp"
+      >
         {/* Mobile iOS Drag Handle */}
-        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3 sm:hidden" />
+        <div
+          className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3 sm:hidden cursor-grab"
+          title={language === 'vi' ? 'Vuốt xuống để đóng' : 'Swipe down to close'}
+        />
 
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/[0.08]">

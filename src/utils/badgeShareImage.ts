@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { Language } from '../types/health';
-import { WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
+import { WhoopBadgeShape, WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 import { AchievementBadge, AchievementSummary } from './achievementBadges';
 
 export interface RenderedBadgeCard {
@@ -114,42 +114,44 @@ function drawCanvasSparkle(
   ctx.restore();
 }
 
-function drawScallopedMedallion(
+function traceMedallionShape(
   ctx: CanvasRenderingContext2D,
+  shape: WhoopBadgeShape,
   cx: number,
   cy: number,
   rOuter: number,
   rInner: number,
-  lobes: number,
-  palette: {
-    primary: string;
-    ombreStart: string;
-    ombreEnd: string;
-    softBg: string;
-    border: string;
-  },
-  unlocked: boolean
+  lobes: number
 ) {
-  ctx.save();
-
-  // Restrained 2-tone analogous metallic ombre gradient
-  const ombreGrad = ctx.createLinearGradient(
-    cx - rOuter,
-    cy - rOuter,
-    cx + rOuter,
-    cy + rOuter
-  );
-  if (unlocked) {
-    ombreGrad.addColorStop(0, palette.ombreStart);
-    ombreGrad.addColorStop(0.5, palette.primary);
-    ombreGrad.addColorStop(1, palette.ombreEnd);
-  } else {
-    ombreGrad.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
-    ombreGrad.addColorStop(1, 'rgba(100, 116, 139, 0.35)');
+  ctx.beginPath();
+  if (shape === 'hexagon' || shape === 'octagon') {
+    const sides = shape === 'hexagon' ? 6 : 8;
+    const offset = ((shape === 'hexagon' ? -90 : -67.5) * Math.PI) / 180;
+    for (let i = 0; i < sides; i++) {
+      const a = offset + (i * 2 * Math.PI) / sides;
+      const x = cx + rOuter * Math.cos(a);
+      const y = cy + rOuter * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    return;
   }
 
-  // Outer 20-lobe scalloped silhouette
-  ctx.beginPath();
+  if (shape === 'shield') {
+    const topY = cy - rOuter * 0.96;
+    const sideY = cy - rOuter * 0.62;
+    const midY = cy + rOuter * 0.16;
+    const botY = cy + rOuter * 1.02;
+    const halfW = rOuter * 0.88;
+    ctx.moveTo(cx, topY);
+    ctx.lineTo(cx + halfW, sideY);
+    ctx.quadraticCurveTo(cx + halfW * 0.96, midY, cx, botY);
+    ctx.quadraticCurveTo(cx - halfW * 0.96, midY, cx - halfW, sideY);
+    ctx.closePath();
+    return;
+  }
+
   for (let i = 0; i < lobes; i++) {
     const a1 = (i * 2 * Math.PI) / lobes;
     const aMid = ((i + 0.5) * 2 * Math.PI) / lobes;
@@ -166,40 +168,93 @@ function drawScallopedMedallion(
     ctx.quadraticCurveTo(xc, yc, x2, y2);
   }
   ctx.closePath();
+}
+
+function drawScallopedMedallion(
+  ctx: CanvasRenderingContext2D,
+  shape: WhoopBadgeShape,
+  cx: number,
+  cy: number,
+  rOuter: number,
+  rInner: number,
+  lobes: number,
+  palette: {
+    primary: string;
+    ombreStart: string;
+    ombreEnd: string;
+    softBg: string;
+    border: string;
+  },
+  unlocked: boolean
+) {
+  ctx.save();
+
+  const ombreGrad = ctx.createLinearGradient(
+    cx - rOuter,
+    cy - rOuter,
+    cx + rOuter,
+    cy + rOuter
+  );
+  if (unlocked) {
+    ombreGrad.addColorStop(0, palette.ombreStart);
+    ombreGrad.addColorStop(0.5, palette.primary);
+    ombreGrad.addColorStop(1, palette.ombreEnd);
+  } else {
+    ombreGrad.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
+    ombreGrad.addColorStop(1, 'rgba(100, 116, 139, 0.35)');
+  }
+
+  traceMedallionShape(ctx, shape, cx, cy, rOuter, rInner, lobes);
   ctx.fillStyle = unlocked ? 'rgba(16, 21, 31, 0.85)' : palette.softBg;
   ctx.fill();
   ctx.lineWidth = 6;
   ctx.strokeStyle = ombreGrad;
+  ctx.lineJoin = 'round';
   ctx.stroke();
 
-  // Delicate tonal guilloché swirls
   if (unlocked) {
-    const ringAngles = [-0.42, 0.0, 0.42];
-    ringAngles.forEach(angle => {
+    if (shape === 'scallop') {
+      const ringAngles = [-0.42, 0.0, 0.42];
+      ringAngles.forEach(angle => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.globalAlpha = 0.34;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rInner * 0.91, rInner * 0.74, 0, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = ombreGrad;
+        ctx.stroke();
+        ctx.restore();
+      });
+    } else {
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
-      ctx.globalAlpha = 0.36;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rInner * 0.91, rInner * 0.74, 0, 0, Math.PI * 2);
-      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.32;
+      traceMedallionShape(ctx, shape, cx, cy, rOuter * 0.84, rInner * 0.84, lobes);
+      ctx.lineWidth = 2.5;
       ctx.strokeStyle = ombreGrad;
+      ctx.lineJoin = 'round';
       ctx.stroke();
       ctx.restore();
-    });
+    }
   }
 
-  // Dark inner disc + luminous ombre ring
-  ctx.beginPath();
-  ctx.arc(cx, cy, rInner * 0.68, 0, Math.PI * 2);
+  // Dark inner core matching badge shape
+  if (shape === 'scallop') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rInner * 0.68, 0, Math.PI * 2);
+  } else {
+    traceMedallionShape(ctx, shape, cx, cy, rOuter * 0.66, rInner * 0.66, lobes);
+  }
   ctx.fillStyle = 'rgba(14, 18, 26, 0.94)';
   ctx.fill();
   ctx.lineWidth = 4;
   ctx.strokeStyle = unlocked ? ombreGrad : palette.border;
+  ctx.lineJoin = 'round';
   ctx.stroke();
 
   if (unlocked) {
-    drawCanvasSparkle(ctx, cx, cy - rOuter - 6, 14, palette.ombreStart);
+    drawCanvasSparkle(ctx, cx, cy - rOuter - 8, 14, palette.ombreStart);
   }
 
   ctx.restore();
@@ -411,8 +466,8 @@ export async function generateBadgeShareImage(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(100, 162, width - 200, 2);
 
-  // Hero Medallion (20-lobe scalloped WHOOP ombre + guilloche + sparkle)
-  drawScallopedMedallion(ctx, width / 2, 420, 182, 162, 20, palette, badge.unlocked);
+  // Hero Medallion (distinct geometric shape per category + restrained 2-tone ombre)
+  drawScallopedMedallion(ctx, badge.shape, width / 2, 420, 182, 162, 20, palette, badge.unlocked);
   const symbolColor = badge.unlocked ? '#FFFFFF' : palette.primary;
   const svgImage = svgIconEl ? await loadSvgElementAsImage(svgIconEl, symbolColor) : null;
   if (svgImage) {
