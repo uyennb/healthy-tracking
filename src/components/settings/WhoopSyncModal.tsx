@@ -13,16 +13,9 @@ import {
   Dumbbell,
 } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
-import {
-  WhoopUser,
-  checkWhoopAuthStatus,
-  startWhoopSignIn,
-  fetchWhoopDays,
-  applyWhoopMetricsToLogs,
-  disconnectWhoop,
-  getWhoopLastSyncTime,
-} from '../../services/whoopService';
+import { fetchWhoopDays, applyWhoopMetricsToLogs, disconnectWhoop, getWhoopLastSyncTime, WhoopUser, checkWhoopAuthStatus, startWhoopSignIn } from '../../services/whoopService';
 import { copyToClipboard } from './CloudSyncModal';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 
 interface WhoopSyncModalProps {
   isOpen: boolean;
@@ -54,6 +47,7 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [lastSync, setLastSync] = useState<string | null>(getWhoopLastSyncTime());
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({ onClose });
 
   const refreshStatus = async () => {
     setIsChecking(true);
@@ -128,7 +122,13 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto overflow-x-hidden animate-sheetUp">
+      <div
+        ref={scrollContainerRef}
+        style={sheetStyle}
+        {...touchHandlers}
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain animate-sheetUp"
+      >
+        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3 sm:hidden cursor-grab" />
         <button
           type="button"
           onClick={onClose}

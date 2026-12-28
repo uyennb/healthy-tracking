@@ -17,7 +17,7 @@ import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
-import { DailyLog, PeriodType, ChartGranularity, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
+import { DailyLog, PeriodType, ChartGranularity, DisplayMode, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
 import {
   getStoredLogs,
   getAllStoredLogsWithTombstones,
@@ -141,7 +141,6 @@ export function App() {
     };
   }, []);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('bar');
-  const [chartCategory, setChartCategory] = useState<'all' | ChartCategory>('all');
   const [chartGranularity, setChartGranularity] = useState<ChartGranularity>('day');
   const [showChartTrend, setShowChartTrend] = useState<boolean>(false);
 
@@ -1110,84 +1109,34 @@ export function App() {
           </div>
 
           <div className="space-y-4">
-            {/* Category Filter for Charts */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              <button
-                onClick={() => setChartCategory('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                  chartCategory === 'all'
-                    ? 'glass-btn-primary font-semibold'
-                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                }`}
-              >
-                {t.catAll}
-              </button>
-              <button
-                onClick={() => setChartCategory('nutrition')}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                  chartCategory === 'nutrition'
-                    ? 'bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-[#FACC15] font-semibold'
-                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                }`}
-              >
-                {t.catNutrition}
-              </button>
-              <button
-                onClick={() => setChartCategory('energy')}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                  chartCategory === 'energy'
-                    ? 'bg-rose-500/20 border border-rose-500/50 text-rose-700 dark:text-[#FB7185] font-semibold'
-                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                }`}
-              >
-                {t.catEnergy}
-              </button>
-              <button
-                onClick={() => setChartCategory('workout')}
-                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                  chartCategory === 'workout'
-                    ? 'bg-violet-500/20 border border-violet-500/50 text-violet-700 dark:text-[#A78BFA] font-semibold'
-                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                }`}
-              >
-                {t.catWorkout}
-              </button>
-            </div>
-
-            {/* Render Selected Charts */}
-            {(chartCategory === 'all' || chartCategory === 'nutrition') && (
-              <NutritionChart
-                data={chartData}
-                mode={displayMode}
-                granularity={chartGranularity}
-                showTrendLine={showChartTrend}
-                onSelectDate={handleSelectChartDate}
-                language={language}
-                theme={theme}
-              />
-            )}
-            {(chartCategory === 'all' || chartCategory === 'energy') && (
-              <EnergyBalanceChart
-                data={chartData}
-                mode={displayMode}
-                granularity={chartGranularity}
-                showTrendLine={showChartTrend}
-                onSelectDate={handleSelectChartDate}
-                language={language}
-                theme={theme}
-              />
-            )}
-            {(chartCategory === 'all' || chartCategory === 'workout') && (
-              <WorkoutChart
-                data={chartData}
-                mode={displayMode}
-                granularity={chartGranularity}
-                showTrendLine={showChartTrend}
-                onSelectDate={handleSelectChartDate}
-                language={language}
-                theme={theme}
-              />
-            )}
+            {/* Render All 3 Charts */}
+            <NutritionChart
+              data={chartData}
+              mode={displayMode}
+              granularity={chartGranularity}
+              showTrendLine={showChartTrend}
+              onSelectDate={handleSelectChartDate}
+              language={language}
+              theme={theme}
+            />
+            <EnergyBalanceChart
+              data={chartData}
+              mode={displayMode}
+              granularity={chartGranularity}
+              showTrendLine={showChartTrend}
+              onSelectDate={handleSelectChartDate}
+              language={language}
+              theme={theme}
+            />
+            <WorkoutChart
+              data={chartData}
+              mode={displayMode}
+              granularity={chartGranularity}
+              showTrendLine={showChartTrend}
+              onSelectDate={handleSelectChartDate}
+              language={language}
+              theme={theme}
+            />
           </div>
         </>
       );

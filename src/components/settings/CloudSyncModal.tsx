@@ -20,6 +20,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 import { Language, DailyLog, UserProfile, SyncStatus } from '../../types/health';
 import {
   exportFullBackup,
@@ -167,6 +168,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [redirectUri, setRedirectUri] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState('');
   const [showQR, setShowQR] = useState(false);
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({ onClose });
 
   const isVI = language === 'vi';
   const displayCode = formatDisplayCode(syncCode);
@@ -506,7 +508,13 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto overflow-x-hidden animate-sheetUp">
+      <div
+        ref={scrollContainerRef}
+        style={sheetStyle}
+        {...touchHandlers}
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain animate-sheetUp"
+      >
+        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3 sm:hidden cursor-grab" />
         {/* Close Button */}
         <button
           type="button"

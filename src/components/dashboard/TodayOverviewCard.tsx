@@ -512,11 +512,6 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                 {dFormattedDate}
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none">
-              {dIsToday
-                ? (isVI ? '→ Vuốt phải xem hôm qua & các ngày trước' : '→ Swipe right for yesterday')
-                : (isVI ? '← Vuốt trái/phải đổi ngày →' : '← Swipe left/right to switch day →')}
-            </p>
           </div>
 
           <div className="flex items-center gap-1 flex-shrink-0">
@@ -724,31 +719,18 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                {dMeals.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={isPreviewPane}
-                    onClick={() => setShowMealsModal(true)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-[#4ADE80] border border-emerald-500/35 hover:bg-emerald-500/20 active:scale-95 transition"
-                    title={isVI ? `Xem & sửa ${dMeals.length} bữa ăn` : `View & edit ${dMeals.length} meals`}
-                  >
-                    <Utensils className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span>{dMeals.length}</span>
-                  </button>
-                )}
-                {onQuickAddMeal && !isPreviewPane && (
-                  <button
-                    type="button"
-                    onClick={() => onQuickAddMeal(dateStr)}
-                    className="p-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] active:scale-95"
-                    title={isVI ? 'Thêm bữa ăn cho ngày này' : 'Add meal for this date'}
-                    aria-label={isVI ? 'Thêm bữa ăn' : 'Add meal'}
-                  >
-                    <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
-                  </button>
-                )}
-              </div>
+              {dMeals.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isPreviewPane}
+                  onClick={() => setShowMealsModal(true)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-[#4ADE80] border border-emerald-500/35 hover:bg-emerald-500/20 active:scale-95 transition flex-shrink-0"
+                  title={isVI ? `Xem & sửa ${dMeals.length} bữa ăn` : `View & edit ${dMeals.length} meals`}
+                >
+                  <Utensils className="w-3.5 h-3.5" strokeWidth={2} />
+                  <span>{dMeals.length}</span>
+                </button>
+              )}
             </div>
 
             <div className="h-px bg-slate-200/70 dark:bg-white/[0.08]" />
@@ -778,35 +760,22 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                {dTdeeSourceLabel && (
-                  <span
-                    title={
-                      isVI
-                        ? 'Tổng TDEE đã bao gồm cả năng lượng tập luyện (không cộng trùng)'
-                        : 'Total TDEE already includes workout burn (not double-counted)'
-                    }
-                    className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      dIsEstTdee
-                        ? 'bg-slate-500/12 text-slate-500 dark:text-slate-300 border-slate-400/25'
-                        : 'bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30'
-                    }`}
-                  >
-                    {dTdeeSourceLabel}
-                  </span>
-                )}
-                {onQuickEditTdee && !isPreviewPane && (
-                  <button
-                    type="button"
-                    onClick={() => onQuickEditTdee(dateStr)}
-                    className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
-                    title={isVI ? 'Chỉnh TDEE ngày này' : 'Edit daily TDEE'}
-                    aria-label={isVI ? 'Chỉnh TDEE' : 'Edit TDEE'}
-                  >
-                    <Edit2 className="w-3 h-3" strokeWidth={1.8} />
-                  </button>
-                )}
-              </div>
+              {dTdeeSourceLabel && (
+                <span
+                  title={
+                    isVI
+                      ? 'Tổng TDEE đã bao gồm cả năng lượng tập luyện (không cộng trùng)'
+                      : 'Total TDEE already includes workout burn (not double-counted)'
+                  }
+                  className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border flex-shrink-0 ${
+                    dIsEstTdee
+                      ? 'bg-slate-500/12 text-slate-500 dark:text-slate-300 border-slate-400/25'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30'
+                  }`}
+                >
+                  {dTdeeSourceLabel}
+                </span>
+              )}
             </div>
           </div>
         </div>
