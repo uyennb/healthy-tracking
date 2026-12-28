@@ -17,7 +17,7 @@ import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
-import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
+import { DailyLog, PeriodType, ChartGranularity, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
 import {
   getStoredLogs,
   getAllStoredLogsWithTombstones,
@@ -26,6 +26,8 @@ import {
   appendNutritionEntryToDate,
   saveWorkoutsForDate,
   saveTdeeForDate,
+  getGoalHistory,
+  addWeightRecord,
   deleteLog,
   resetToSampleData,
   clearAllLogs,
@@ -140,6 +142,8 @@ export function App() {
   }, []);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('bar');
   const [chartCategory, setChartCategory] = useState<'all' | ChartCategory>('all');
+  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>('day');
+  const [showChartTrend, setShowChartTrend] = useState<boolean>(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState<boolean>(false);
@@ -454,9 +458,23 @@ export function App() {
     return filterLogsByPeriod(logs, period, customRange);
   }, [logs, period, customRange]);
 
+  const goalHistory = useMemo(() => getGoalHistory(), [goals]);
+
   const chartData = useMemo(() => {
-    return processChartData(filteredLogs);
-  }, [filteredLogs]);
+    return processChartData(filteredLogs, chartGranularity, goals, goalHistory);
+  }, [filteredLogs, chartGranularity, goals, goalHistory]);
+
+  const handleSelectChartDate = (dateStr: string) => {
+    if (chartGranularity !== 'day') return;
+    const match = logs.find(l => l.date === dateStr && !l.deletedAt);
+    if (match) {
+      setEditingLog(match);
+      setIsAddModalOpen(true);
+    } else {
+      setActiveOverviewDate(dateStr);
+      setActiveTab('dashboard');
+    }
+  };
 
   const pushActiveCloudSync = (overrideProfile?: UserProfile) => {
     const targetProfile = overrideProfile || profile;
@@ -607,6 +625,9 @@ export function App() {
       ...updatedProfile,
       updatedAt: new Date().toISOString(),
     };
+    if (profileWithMeta.weight > 0 && profileWithMeta.weight !== profile.weight) {
+      addWeightRecord(profileWithMeta.weight);
+    }
     saveProfile(profileWithMeta);
     setProfile(profileWithMeta);
     pushActiveCloudSync(profileWithMeta);
@@ -954,6 +975,7 @@ export function App() {
         <ProfileView
           profile={profile}
           logs={logs}
+          goals={goals}
           onSaveProfile={handleSaveProfile}
           language={language}
           onChangeLanguage={handleChangeLanguage}
@@ -1022,35 +1044,68 @@ export function App() {
             language={language}
           />
 
-          {/* Display Mode Selection: Bar vs Line */}
-          <div className="flex items-center justify-between mt-4 mb-3 px-1">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {t.displayTitle}
-            </span>
+          {/* Chart View Controls: Granularity + 7d Trend + Bar/Line */}
+          <div className="flex items-center justify-between gap-2 mt-4 mb-3 px-1 flex-wrap">
+            <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl text-[11px]">
+              {(
+                [
+                  { id: 'day', label: language === 'vi' ? 'Ngày' : 'Day' },
+                  { id: 'week', label: language === 'vi' ? 'Tuần' : 'Week' },
+                  { id: 'month', label: language === 'vi' ? 'Tháng' : 'Month' },
+                ] as const
+              ).map(g => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setChartGranularity(g.id)}
+                  className={`px-2.5 py-1 rounded-lg transition ${
+                    chartGranularity === g.id
+                      ? 'glass-btn-primary font-semibold'
+                      : 'text-slate-500 dark:text-slate-300 font-medium'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
 
-            <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl">
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => setDisplayMode('bar')}
-                className={`p-1.5 rounded-lg transition ${
-                  displayMode === 'bar'
-                    ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
-                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                type="button"
+                onClick={() => setShowChartTrend(prev => !prev)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition ${
+                  showChartTrend
+                    ? 'glass-btn-primary'
+                    : 'glass-btn text-slate-600 dark:text-slate-300'
                 }`}
-                title={t.modeBar}
               >
-                <BarChart3 className="w-4 h-4" strokeWidth={1.85} />
+                {language === 'vi' ? 'TB 7 ngày' : '7d Trend'}
               </button>
-              <button
-                onClick={() => setDisplayMode('line')}
-                className={`p-1.5 rounded-lg transition ${
-                  displayMode === 'line'
-                    ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
-                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                }`}
-                title={t.modeLine}
-              >
-                <LineChartIcon className="w-4 h-4" strokeWidth={1.85} />
-              </button>
+
+              <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl">
+                <button
+                  onClick={() => setDisplayMode('bar')}
+                  className={`p-1.5 rounded-lg transition ${
+                    displayMode === 'bar'
+                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                  title={t.modeBar}
+                >
+                  <BarChart3 className="w-4 h-4" strokeWidth={1.85} />
+                </button>
+                <button
+                  onClick={() => setDisplayMode('line')}
+                  className={`p-1.5 rounded-lg transition ${
+                    displayMode === 'line'
+                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  }`}
+                  title={t.modeLine}
+                >
+                  <LineChartIcon className="w-4 h-4" strokeWidth={1.85} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1101,13 +1156,37 @@ export function App() {
 
             {/* Render Selected Charts */}
             {(chartCategory === 'all' || chartCategory === 'nutrition') && (
-              <NutritionChart data={chartData} mode={displayMode} language={language} theme={theme} />
+              <NutritionChart
+                data={chartData}
+                mode={displayMode}
+                granularity={chartGranularity}
+                showTrendLine={showChartTrend}
+                onSelectDate={handleSelectChartDate}
+                language={language}
+                theme={theme}
+              />
             )}
             {(chartCategory === 'all' || chartCategory === 'energy') && (
-              <EnergyBalanceChart data={chartData} mode={displayMode} language={language} theme={theme} />
+              <EnergyBalanceChart
+                data={chartData}
+                mode={displayMode}
+                granularity={chartGranularity}
+                showTrendLine={showChartTrend}
+                onSelectDate={handleSelectChartDate}
+                language={language}
+                theme={theme}
+              />
             )}
             {(chartCategory === 'all' || chartCategory === 'workout') && (
-              <WorkoutChart data={chartData} mode={displayMode} language={language} theme={theme} />
+              <WorkoutChart
+                data={chartData}
+                mode={displayMode}
+                granularity={chartGranularity}
+                showTrendLine={showChartTrend}
+                onSelectDate={handleSelectChartDate}
+                language={language}
+                theme={theme}
+              />
             )}
           </div>
         </>

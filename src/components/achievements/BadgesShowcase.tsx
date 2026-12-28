@@ -484,8 +484,12 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
       </div>
 
-      {/* Compact Notable Stats (2x2 borderless inside outer card) */}
-      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 gap-x-3 gap-y-2.5 tabular-nums">
+      {/* Compact Neutral Reference Records (2x2 borderless inside outer card) */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2 tabular-nums">
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          {isVI ? 'Thống kê nổi bật (tham khảo)' : 'Notable Records (reference)'}
+        </span>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
         {summary.notableStats.map(stat => {
           const StatIcon = ICON_MAP[stat.iconKey];
           return (
@@ -505,6 +509,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* Compact 4 Featured Badges Strip on Profile (borderless grid) */}
@@ -576,10 +581,10 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${summary.totalCount}+)` },
                   { id: 'unlocked', label: `${isVI ? 'Đã đạt' : 'Unlocked'} (${summary.unlockedCount})` },
                   { id: 'next', label: isVI ? 'Mục tiêu kế' : 'Next Up' },
-                  { id: 'streak', label: isVI ? 'Chuỗi ngày' : 'Streaks' },
-                  { id: 'deficit', label: isVI ? 'Thâm hụt' : 'Deficit' },
+                  { id: 'streak', label: isVI ? 'Thói quen' : 'Habits' },
+                  { id: 'deficit', label: isVI ? 'Cân bằng' : 'Balance' },
                   { id: 'workout', label: isVI ? 'Tập luyện' : 'Workout' },
-                  { id: 'longterm', label: isVI ? 'Dài hạn' : 'Long-Term' },
+                  { id: 'longterm', label: isVI ? 'Kho & Dài hạn' : 'Kitchen & Long' },
                 ] as { id: FilterMode; label: string }[]).map(tab => (
                   <button
                     key={tab.id}

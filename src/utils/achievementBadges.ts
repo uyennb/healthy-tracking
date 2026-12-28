@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { DailyLog, Language, UserProfile } from '../types/health';
-import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from './dateUtils';
+import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData, hasRecordedNutrition } from './dateUtils';
+import { getCustomFoods } from '../data/foodDatabase';
 import { WhoopBadgeShape, WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 
 export type BadgeIconKey =
@@ -256,18 +257,10 @@ const PERPETUAL_RESERVE_ICONS: BadgeIconKey[] = [
   'rabbit',
   'paw-print',
   'feather',
-  'flower',
-  'clover',
-  'trees',
-  'leaf',
-  'palmtree',
   'landmark',
   'hexagon',
   'octagon',
   'pentagon',
-  'tent',
-  'backpack',
-  'key',
   'dna',
   'brain',
   'radar',
@@ -276,7 +269,6 @@ const PERPETUAL_RESERVE_ICONS: BadgeIconKey[] = [
   'snowflake',
   'hammer',
   'pickaxe',
-  'ribbon',
   'badge',
   'thumbs-up',
   'party-popper',
@@ -319,7 +311,8 @@ function expandTrackBadges(spec: TrackTierSpec, reserveOffset = 0): AchievementB
 export function evaluateBadges(
   logs: DailyLog[],
   profile?: Partial<UserProfile> | null,
-  language: Language = 'vi'
+  language: Language = 'vi',
+  customFoodsCount?: number
 ): AchievementSummary {
   const isVI = language === 'vi';
   const fmtNum = (n: number) => Math.round(n).toLocaleString(isVI ? 'vi-VN' : 'en-US');
@@ -331,8 +324,37 @@ export function evaluateBadges(
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const completeLogs = activeLogs.filter(l => hasCompleteEnergyBalanceData(l));
+  const nutritionLogs = activeLogs.filter(l => hasRecordedNutrition(l));
   const deficitDays = completeLogs.filter(l => l.caloIn <= l.caloOut);
   const workoutDays = activeLogs.filter(l => l.workoutDuration > 0 || l.workoutCalo > 0);
+  const resolvedCustomCount =
+    typeof customFoodsCount === 'number'
+      ? Math.max(0, customFoodsCount)
+      : typeof localStorage !== 'undefined'
+      ? getCustomFoods().length
+      : 0;
+
+  // Nutrition logging habit streak (prioritizes daily consistency over extreme targets)
+  const preliminaryNutritionStreak = computeStreakDates(
+    nutritionLogs.map(l => l.date),
+    []
+  ).best;
+  const nutritionHabitTargets = buildEndlessTargets(
+    [3, 7, 14, 21, 30, 60, 90, 180, 365],
+    preliminaryNutritionStreak,
+    90
+  );
+  const nutritionHabitStreak = computeStreakDates(
+    nutritionLogs.map(l => l.date),
+    nutritionHabitTargets
+  );
+
+  // Personal Food & Recipe Library Milestones
+  const libraryTargets = buildEndlessTargets(
+    [1, 3, 5, 10, 20, 35, 50],
+    resolvedCustomCount,
+    25
+  );
 
   // Best streak upper-bound pass first, then dynamic endless targets
   const preliminaryDeficitStreak = computeStreakDates(
@@ -417,16 +439,6 @@ export function evaluateBadges(
   }
 
   const maxSingleBurn = maxBurnLog?.workoutCalo || 0;
-  const peakBurnTargets = buildEndlessTargets(
-    [300, 500, 750, 1000, 1250, 1500, 2000],
-    maxSingleBurn,
-    500
-  );
-  const peakBurnDates: Record<number, string | undefined> = {};
-  for (const t of peakBurnTargets) {
-    const match = workoutDays.find(l => l.workoutCalo >= t);
-    if (match) peakBurnDates[t] = match.date;
-  }
 
   // Protein consistency
   const refWeight = profile?.weight && profile.weight > 0 ? profile.weight : 54;
@@ -586,28 +598,50 @@ export function evaluateBadges(
     ),
     ...expandTrackBadges(
       {
-        trackId: 'workout-peak',
-        category: 'workout',
-        currentValue: maxSingleBurn,
-        targets: peakBurnTargets,
-        tones: ['gold', 'emerald'],
+        trackId: 'nutrition-habit',
+        category: 'streak',
+        currentValue: nutritionHabitStreak.best,
+        targets: nutritionHabitTargets,
+        tones: ['emerald', 'gold'],
         icons: [
+          'lightbulb',
           'timer',
           'watch',
           'flashlight',
-          'lightbulb',
           'crosshair',
           'aperture',
           'wand-sparkles',
+          'clover',
+          'trees',
         ],
-        milestoneDates: peakBurnDates,
+        milestoneDates: nutritionHabitStreak.milestoneDates,
         makeCopy: (target, level) => ({
-          title: isVI ? `Bùng Nổ ${fmtNum(target)} kcal / Ngày` : `${fmtNum(target)} kcal Single Day`,
+          title: isVI ? `Nhật Ký Đều Đặn ${target} Ngày` : `${target}-Day Logging Habit`,
           subtitle: isVI
-            ? `Cấp ${level} · Đốt ≥ ${fmtNum(target)} kcal trong 1 ngày`
-            : `Lv.${level} · Burn ≥ ${fmtNum(target)} kcal in 1 day`,
-          heroMetric: `${fmtNum(target)} KCAL`,
-          progressLabel: `${fmtNum(Math.min(maxSingleBurn, target))} / ${fmtNum(target)}`,
+            ? `Cấp ${level} · Duy trì ghi chép dinh dưỡng ${target} ngày liên tiếp`
+            : `Lv.${level} · Logged nutrition ${target} consecutive days`,
+          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
+          progressLabel: `${Math.min(nutritionHabitStreak.best, target)}/${target} ${dayUnit}`,
+        }),
+      },
+      12
+    ),
+    ...expandTrackBadges(
+      {
+        trackId: 'library-builder',
+        category: 'longterm',
+        currentValue: resolvedCustomCount,
+        targets: libraryTargets,
+        tones: ['gold', 'emerald'],
+        icons: ['flower', 'leaf', 'palmtree', 'tent', 'backpack', 'key', 'ribbon'],
+        milestoneDates: {},
+        makeCopy: (target, level) => ({
+          title: isVI ? `Kho Món Riêng (${target} món)` : `Personal Kitchen (${target})`,
+          subtitle: isVI
+            ? `Cấp ${level} · Tự lưu ${target} món & công thức cá nhân`
+            : `Lv.${level} · Saved ${target} custom foods & recipes`,
+          heroMetric: isVI ? `${target} MÓN` : `${target} ITEMS`,
+          progressLabel: `${Math.min(resolvedCustomCount, target)}/${target}`,
         }),
       },
       16

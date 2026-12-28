@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer,
-  BarChart,
+  ComposedChart,
   Bar,
   LineChart,
   Line,
@@ -11,7 +11,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
-import { DisplayMode, AggregatedData, Language } from '../../types/health';
+import { ChartGranularity, DisplayMode, AggregatedData, Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { formatWorkoutDurationHMS } from '../../utils/dateUtils';
@@ -19,6 +19,9 @@ import { formatWorkoutDurationHMS } from '../../utils/dateUtils';
 interface WorkoutChartProps {
   data: AggregatedData[];
   mode: DisplayMode;
+  granularity?: ChartGranularity;
+  showTrendLine?: boolean;
+  onSelectDate?: (dateStr: string) => void;
   language?: Language;
   theme?: ThemeMode;
 }
@@ -26,15 +29,20 @@ interface WorkoutChartProps {
 export const WorkoutChart: React.FC<WorkoutChartProps> = ({
   data,
   mode,
+  granularity = 'day',
+  showTrendLine = false,
+  onSelectDate,
   language = 'vi',
   theme = 'dark',
 }) => {
   const t = getTranslation(language);
+  const isVI = language === 'vi';
   const isDark = theme === 'dark';
+  const [hiddenKeys, setHiddenKeys] = useState<Record<string, boolean>>({});
 
   if (data.length === 0) {
     return (
-      <div className="h-64 flex items-center justify-center text-slate-400 text-xs font-medium bg-white dark:bg-[#131822] rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
+      <div className="h-64 flex items-center justify-center text-slate-400 text-xs font-medium glass-card rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
         {t.tableEmpty}
       </div>
     );
@@ -46,10 +54,10 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
 
   const chartData = data.map(d => {
     let totalSeconds = Number(d.workoutDuration) || 0;
-    if (totalSeconds <= 300 && Number.isInteger(totalSeconds)) {
+    if (totalSeconds > 0 && totalSeconds <= 300 && Number.isInteger(totalSeconds)) {
       totalSeconds = totalSeconds * 60;
     }
-    const minutes = Math.round(totalSeconds / 60);
+    const minutes = d.workoutMinutesPlot !== undefined ? d.workoutMinutesPlot : Math.round(totalSeconds / 60);
     const hasWo = d.hasWorkout !== undefined ? d.hasWorkout : (totalSeconds > 0 || (Number(d.workoutCalo) || 0) > 0);
     return {
       ...d,
@@ -59,20 +67,38 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
     };
   });
 
+  const handleLegendClick = (entry: any) => {
+    const key = String(entry?.dataKey || '');
+    if (!key) return;
+    setHiddenKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleChartClick = (state: any) => {
+    if (!onSelectDate || granularity !== 'day') return;
+    const row = state?.activePayload?.[0]?.payload as AggregatedData | undefined;
+    if (row?.dateStr) onSelectDate(row.dateStr);
+  };
+
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
+      const row = payload[0]?.payload as AggregatedData | undefined;
       return (
         <div className="bg-slate-950/95 backdrop-blur-md text-white text-xs p-3 rounded-xl shadow-xl border border-white/10 tabular-nums">
-          <p className="font-bold text-slate-300 mb-1.5 border-b border-white/10 pb-1">{label}</p>
+          <p className="font-bold text-slate-300 mb-1.5 border-b border-white/10 pb-1">
+            {label}
+            {granularity !== 'day' && row?.count ? ` (${row.count} ${isVI ? 'ngày' : 'd'})` : ''}
+          </p>
           <div className="space-y-1 font-medium">
             {payload.map((p: any, i: number) => {
               let displayVal =
                 p.value == null
-                  ? (language === 'vi' ? 'Chưa tập / chưa ghi' : 'Not logged')
+                  ? (isVI ? 'Chưa tập / chưa ghi' : 'Not logged')
                   : `${p.value} kcal`;
-              if (p.dataKey === 'workoutMinutes' && p.value != null) {
-                const rawSec = p.payload.rawWorkoutSeconds ?? (p.value * 60);
-                displayVal = `${p.value} ${language === 'vi' ? 'phút' : 'min'} (${formatWorkoutDurationHMS(rawSec)})`;
+              if ((p.dataKey === 'workoutMinutes' || p.dataKey === 'workoutMinutesMa7') && p.value != null) {
+                const rawSec = p.dataKey === 'workoutMinutes'
+                  ? (p.payload.rawWorkoutSeconds ?? (p.value * 60))
+                  : (p.value * 60);
+                displayVal = `${p.value} ${isVI ? 'phút' : 'min'} (${formatWorkoutDurationHMS(rawSec)})`;
               }
               return (
                 <div key={i} className="flex items-center justify-between gap-4">
@@ -85,13 +111,18 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
               );
             })}
           </div>
+          {granularity === 'day' && onSelectDate && (
+            <p className="text-[10px] text-amber-300/90 mt-1.5 pt-1 border-t border-white/10">
+              {isVI ? 'Chạm để mở nhật ký ngày này' : 'Tap to inspect day'}
+            </p>
+          )}
         </div>
       );
     }
     return null;
   };
 
-  const minUnit = language === 'vi' ? ' p' : ' m';
+  const minUnit = isVI ? ' p' : ' m';
 
   return (
     <div className="glass-card rounded-2xl p-4 mb-4 transition-colors">
@@ -109,7 +140,11 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
       <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
           {mode === 'bar' ? (
-            <BarChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
+            <ComposedChart
+              data={chartData}
+              margin={{ top: 10, right: 15, left: 0, bottom: 0 }}
+              onClick={handleChartClick}
+            >
               <defs>
                 <linearGradient id="barDuration" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#A78BFA" stopOpacity={1} />
@@ -125,20 +160,60 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
               <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A78BFA' }} axisLine={false} tickLine={false} />
               <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#4ADE80' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Bar yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="url(#barDuration)" radius={[6, 6, 0, 0]} />
-              <Bar yAxisId="right" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} fill="url(#barBurn)" radius={[6, 6, 0, 0]} />
-            </BarChart>
+              <Legend
+                verticalAlign="top"
+                height={36}
+                onClick={handleLegendClick}
+                wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor, cursor: 'pointer' }}
+              />
+              <Bar hide={Boolean(hiddenKeys.workoutMinutes)} yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="url(#barDuration)" radius={[6, 6, 0, 0]} />
+              <Bar hide={Boolean(hiddenKeys.workoutCaloPlot)} yAxisId="right" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} fill="url(#barBurn)" radius={[6, 6, 0, 0]} />
+              {showTrendLine && (
+                <Line
+                  connectNulls={false}
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="workoutMinutesMa7"
+                  name={`${t.legendWorkoutDuration} (TB)`}
+                  stroke="#C4B5FD"
+                  strokeWidth={2}
+                  strokeDasharray="4 3"
+                  dot={false}
+                />
+              )}
+            </ComposedChart>
           ) : (
-            <LineChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
+            <LineChart
+              data={chartData}
+              margin={{ top: 10, right: 15, left: 0, bottom: 0 }}
+              onClick={handleChartClick}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 10, fill: tickColor }} axisLine={{ stroke: axisStroke }} tickLine={false} />
               <YAxis yAxisId="left" unit={minUnit} tick={{ fontSize: 10, fill: '#A78BFA' }} axisLine={false} tickLine={false} />
               <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#4ADE80' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
-              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line connectNulls={false} yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A78BFA" strokeWidth={2.75} dot={{ r: 3.5 }} />
-              <Line connectNulls={false} yAxisId="right" type="monotone" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} stroke="#4ADE80" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Legend
+                verticalAlign="top"
+                height={36}
+                onClick={handleLegendClick}
+                wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor, cursor: 'pointer' }}
+              />
+              <Line hide={Boolean(hiddenKeys.workoutMinutes)} connectNulls={false} yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A78BFA" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line hide={Boolean(hiddenKeys.workoutCaloPlot)} connectNulls={false} yAxisId="right" type="monotone" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} stroke="#4ADE80" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              {showTrendLine && (
+                <Line
+                  connectNulls={false}
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="workoutMinutesMa7"
+                  name={`${t.legendWorkoutDuration} (TB)`}
+                  stroke="#C4B5FD"
+                  strokeWidth={2}
+                  strokeDasharray="4 3"
+                  dot={false}
+                />
+              )}
             </LineChart>
           )}
         </ResponsiveContainer>

@@ -114,9 +114,29 @@ export interface DailyLog {
 
 export type PeriodType = 'all' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
 
+export type ChartGranularity = 'day' | 'week' | 'month';
+
 export type DisplayMode = 'bar' | 'line' | 'table';
 
 export type ChartCategory = 'nutrition' | 'energy' | 'workout';
+
+export type ActivitySourceType = 'whoop' | 'garmin' | 'apple_health' | 'strava' | 'manual';
+
+export interface WeightRecord {
+  id: string;
+  date: string; // 'YYYY-MM-DD'
+  weight: number; // kg
+  note?: string;
+  createdAt: string;
+}
+
+export interface GoalHistoryRecord {
+  id: string;
+  effectiveFrom: string; // 'YYYY-MM-DD'
+  goals: UserGoals;
+  note?: string;
+  createdAt: string;
+}
 
 export type SyncStatus = 'synced' | 'syncing' | 'pending' | 'error';
 
@@ -149,6 +169,18 @@ export interface AggregatedData {
   fiberPlot?: number | null;
   workoutDurationPlot?: number | null;
   workoutCaloPlot?: number | null;
+  workoutMinutesPlot?: number | null;
+  energyBalancePlot?: number | null;
+  proteinPctPlot?: number | null;
+  carbsPctPlot?: number | null;
+  fatsPctPlot?: number | null;
+  fiberPctPlot?: number | null;
+  caloInMa7?: number | null;
+  caloOutMa7?: number | null;
+  deficitMa7?: number | null;
+  proteinMa7?: number | null;
+  workoutMinutesMa7?: number | null;
+  workoutCaloMa7?: number | null;
 }
 
 export interface UserGoals {

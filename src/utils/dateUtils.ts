@@ -15,7 +15,7 @@ import {
   endOfDay,
 } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
-import { DailyLog, PeriodType, CustomDateRange, AggregatedData, Language } from '../types/health';
+import { DailyLog, PeriodType, ChartGranularity, CustomDateRange, AggregatedData, Language, UserGoals, GoalHistoryRecord } from '../types/health';
 
 /**
  * Filter logs based on period selection (Always sorted newest dates first!)
@@ -86,63 +86,214 @@ export function filterLogsByPeriod(
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
+function normalizeWorkoutSecVal(val: number): number {
+  const n = Number(val) || 0;
+  if (n <= 0) return 0;
+  if (n <= 300 && Number.isInteger(n)) return n * 60;
+  return n;
+}
+
+function resolveGoalsForChartDate(
+  dateStr: string,
+  fallbackGoals?: UserGoals,
+  goalHistory?: GoalHistoryRecord[]
+): UserGoals | undefined {
+  if (!goalHistory || goalHistory.length === 0) return fallbackGoals;
+  const asc = [...goalHistory].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  let matched: GoalHistoryRecord | null = null;
+  for (const item of asc) {
+    if (item.effectiveFrom <= dateStr) matched = item;
+  }
+  return matched ? matched.goals : asc[0].goals;
+}
+
+function computeRollingAverage(
+  series: (number | null | undefined)[],
+  windowSize = 7,
+  roundDecimals = 0
+): (number | null)[] {
+  return series.map((_, idx) => {
+    const start = Math.max(0, idx - windowSize + 1);
+    const slice = series.slice(start, idx + 1).filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+    if (slice.length === 0) return null;
+    const avg = slice.reduce((a, b) => a + b, 0) / slice.length;
+    if (roundDecimals <= 0) return Math.round(avg);
+    const factor = Math.pow(10, roundDecimals);
+    return Math.round(avg * factor) / factor;
+  });
+}
+
 /**
- * Prepare data for display in charts (Always sorted chronologically ASCENDING: Oldest -> Newest left-to-right)
+ * Prepare data for display in charts (Always sorted chronologically ASCENDING: Oldest -> Newest left-to-right).
+ * Supports daily, weekly, and monthly granularity, 7-point rolling averages, energy balance delta, and % of target macros.
  */
-export function processChartData(logs: DailyLog[]): AggregatedData[] {
+export function processChartData(
+  logs: DailyLog[],
+  granularity: ChartGranularity = 'day',
+  goals?: UserGoals,
+  goalHistory?: GoalHistoryRecord[]
+): AggregatedData[] {
   const safeLogs = (Array.isArray(logs) ? logs : []).filter(l => l && typeof l === 'object' && l.date && typeof l.date === 'string');
 
   // ALWAYS sort chronologically ASCENDING (oldest -> newest) for Left-to-Right Chart timeline!
   const sorted = [...safeLogs].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
-  return sorted.map(log => {
-    let label = log.date;
-    try {
-      const dateObj = parseISO(log.date);
-      if (!isNaN(dateObj.getTime())) {
-        label = format(dateObj, 'dd/MM');
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+
+  let baseRows: AggregatedData[];
+
+  if (granularity === 'day') {
+    baseRows = sorted.map(log => {
+      let label = log.date;
+      try {
+        const dateObj = parseISO(log.date);
+        if (!isNaN(dateObj.getTime())) {
+          label = format(dateObj, 'dd/MM');
+        }
+      } catch {}
+
+      const caloIn = Number(log.caloIn) || 0;
+      const caloOut = Number(log.caloOut) || 0;
+      const protein = Number(log.protein) || 0;
+      const carbs = Number(log.carbs) || 0;
+      const fats = Number(log.fats) || 0;
+      const fiber = Number(log.fiber) || 0;
+      const workoutDuration = Number(log.workoutDuration) || 0;
+      const workoutCalo = Number(log.workoutCalo) || 0;
+
+      const hasCaloIn = hasRecordedNutrition(log);
+      const hasCaloOut = hasRecordedTdee(log);
+      const hasWorkout = hasRecordedWorkout(log);
+      const hasBalance = hasCaloIn && hasCaloOut;
+
+      const activeGoals = resolveGoalsForChartDate(log.date, goals, goalHistory);
+      const woMin = Math.round(normalizeWorkoutSecVal(workoutDuration) / 60);
+
+      return {
+        label,
+        dateStr: log.date,
+        caloIn,
+        caloOut,
+        deficit: caloIn - caloOut,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        workoutDuration,
+        workoutCalo,
+        count: 1,
+        hasCaloIn,
+        hasCaloOut,
+        hasWorkout,
+        caloInPlot: hasCaloIn ? caloIn : null,
+        caloOutPlot: hasCaloOut ? caloOut : null,
+        proteinPlot: hasCaloIn ? protein : null,
+        carbsPlot: hasCaloIn ? carbs : null,
+        fatsPlot: hasCaloIn ? fats : null,
+        fiberPlot: hasCaloIn ? fiber : null,
+        workoutDurationPlot: hasWorkout ? workoutDuration : null,
+        workoutCaloPlot: hasWorkout ? workoutCalo : null,
+        workoutMinutesPlot: hasWorkout ? woMin : null,
+        energyBalancePlot: hasBalance ? Math.round(caloIn - caloOut) : null,
+        proteinPctPlot: hasCaloIn && activeGoals?.targetProtein ? Math.round((protein / activeGoals.targetProtein) * 100) : null,
+        carbsPctPlot: hasCaloIn && activeGoals?.targetCarbs ? Math.round((carbs / activeGoals.targetCarbs) * 100) : null,
+        fatsPctPlot: hasCaloIn && activeGoals?.targetFats ? Math.round((fats / activeGoals.targetFats) * 100) : null,
+        fiberPctPlot: hasCaloIn && activeGoals?.targetFiber ? Math.round((fiber / activeGoals.targetFiber) * 100) : null,
+      };
+    });
+  } else {
+    // Weekly or Monthly aggregation (averages strictly over valid days per metric)
+    const buckets = new Map<string, { label: string; dateStr: string; items: DailyLog[] }>();
+
+    for (const log of sorted) {
+      let bucketKey = log.date;
+      let bucketLabel = log.date;
+      let bucketDateStr = log.date;
+      try {
+        const dObj = parseISO(log.date);
+        if (!isNaN(dObj.getTime())) {
+          if (granularity === 'week') {
+            const ws = startOfWeek(dObj, { weekStartsOn: 1 });
+            bucketKey = format(ws, 'yyyy-MM-dd');
+            bucketLabel = `${format(ws, 'dd/MM')}`;
+            bucketDateStr = bucketKey;
+          } else {
+            bucketKey = format(dObj, 'yyyy-MM');
+            bucketLabel = format(dObj, 'MM/yyyy');
+            bucketDateStr = `${bucketKey}-01`;
+          }
+        }
+      } catch {}
+
+      const existing = buckets.get(bucketKey);
+      if (existing) {
+        existing.items.push(log);
+      } else {
+        buckets.set(bucketKey, { label: bucketLabel, dateStr: bucketDateStr, items: [log] });
       }
-    } catch {}
+    }
 
-    const caloIn = Number(log.caloIn) || 0;
-    const caloOut = Number(log.caloOut) || 0;
-    const protein = Number(log.protein) || 0;
-    const carbs = Number(log.carbs) || 0;
-    const fats = Number(log.fats) || 0;
-    const fiber = Number(log.fiber) || 0;
-    const workoutDuration = Number(log.workoutDuration) || 0;
-    const workoutCalo = Number(log.workoutCalo) || 0;
+    baseRows = Array.from(buckets.values()).map(bucket => {
+      const s = calculateSummary(bucket.items);
+      const hasCaloIn = s.validCaloInDays > 0;
+      const hasCaloOut = s.validCaloOutDays > 0;
+      const hasWorkout = s.validWorkoutDays > 0;
+      const hasBalance = s.validBalanceDays > 0;
 
-    const hasCaloIn = hasRecordedNutrition(log);
-    const hasCaloOut = hasRecordedTdee(log);
-    const hasWorkout = hasRecordedWorkout(log);
+      const activeGoals = resolveGoalsForChartDate(bucket.dateStr, goals, goalHistory);
+      const woMin = Math.round(normalizeWorkoutSecVal(s.avgWorkoutDuration) / 60);
 
-    return {
-      label,
-      dateStr: log.date,
-      caloIn,
-      caloOut,
-      deficit: caloIn - caloOut,
-      protein,
-      carbs,
-      fats,
-      fiber,
-      workoutDuration,
-      workoutCalo,
-      count: 1,
-      hasCaloIn,
-      hasCaloOut,
-      hasWorkout,
-      caloInPlot: hasCaloIn ? caloIn : null,
-      caloOutPlot: hasCaloOut ? caloOut : null,
-      proteinPlot: hasCaloIn ? protein : null,
-      carbsPlot: hasCaloIn ? carbs : null,
-      fatsPlot: hasCaloIn ? fats : null,
-      fiberPlot: hasCaloIn ? fiber : null,
-      workoutDurationPlot: hasWorkout ? workoutDuration : null,
-      workoutCaloPlot: hasWorkout ? workoutCalo : null,
-    };
-  });
+      return {
+        label: bucket.label,
+        dateStr: bucket.dateStr,
+        caloIn: s.avgCaloIn,
+        caloOut: s.avgCaloOut,
+        deficit: s.avgDeficit,
+        protein: s.avgProtein,
+        carbs: s.avgCarbs,
+        fats: s.avgFats,
+        fiber: s.avgFiber,
+        workoutDuration: s.avgWorkoutDuration,
+        workoutCalo: s.avgWorkoutCalo,
+        count: bucket.items.length,
+        hasCaloIn,
+        hasCaloOut,
+        hasWorkout,
+        caloInPlot: hasCaloIn ? s.avgCaloIn : null,
+        caloOutPlot: hasCaloOut ? s.avgCaloOut : null,
+        proteinPlot: hasCaloIn ? s.avgProtein : null,
+        carbsPlot: hasCaloIn ? s.avgCarbs : null,
+        fatsPlot: hasCaloIn ? s.avgFats : null,
+        fiberPlot: hasCaloIn ? s.avgFiber : null,
+        workoutDurationPlot: hasWorkout ? s.avgWorkoutDuration : null,
+        workoutCaloPlot: hasWorkout ? s.avgWorkoutCalo : null,
+        workoutMinutesPlot: hasWorkout ? woMin : null,
+        energyBalancePlot: hasBalance ? Math.round(s.avgDeficit) : null,
+        proteinPctPlot: hasCaloIn && activeGoals?.targetProtein ? round1((s.avgProtein / activeGoals.targetProtein) * 100) : null,
+        carbsPctPlot: hasCaloIn && activeGoals?.targetCarbs ? round1((s.avgCarbs / activeGoals.targetCarbs) * 100) : null,
+        fatsPctPlot: hasCaloIn && activeGoals?.targetFats ? round1((s.avgFats / activeGoals.targetFats) * 100) : null,
+        fiberPctPlot: hasCaloIn && activeGoals?.targetFiber ? round1((s.avgFiber / activeGoals.targetFiber) * 100) : null,
+      };
+    });
+  }
+
+  const maWindow = granularity === 'day' ? 7 : 3;
+  const caloInMa = computeRollingAverage(baseRows.map(r => r.caloInPlot), maWindow, 0);
+  const caloOutMa = computeRollingAverage(baseRows.map(r => r.caloOutPlot), maWindow, 0);
+  const deficitMa = computeRollingAverage(baseRows.map(r => r.energyBalancePlot), maWindow, 0);
+  const proteinMa = computeRollingAverage(baseRows.map(r => r.proteinPlot), maWindow, 1);
+  const workoutMinMa = computeRollingAverage(baseRows.map(r => r.workoutMinutesPlot), maWindow, 0);
+  const workoutCaloMa = computeRollingAverage(baseRows.map(r => r.workoutCaloPlot), maWindow, 0);
+
+  return baseRows.map((row, idx) => ({
+    ...row,
+    caloInMa7: caloInMa[idx],
+    caloOutMa7: caloOutMa[idx],
+    deficitMa7: deficitMa[idx],
+    proteinMa7: proteinMa[idx],
+    workoutMinutesMa7: workoutMinMa[idx],
+    workoutCaloMa7: workoutCaloMa[idx],
+  }));
 }
 
 /**

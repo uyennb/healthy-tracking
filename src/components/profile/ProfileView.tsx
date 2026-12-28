@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch, Edit2, Bookmark, X } from 'lucide-react';
-import { UserProfile, DailyLog, Language } from '../../types/health';
+import { UserProfile, DailyLog, Language, UserGoals } from '../../types/health';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { BadgesShowcase } from '../achievements/BadgesShowcase';
 import { FoodLibraryManagerModal } from '../meals/FoodLibraryManagerModal';
+import { WeightGoalHistoryCard } from './WeightGoalHistoryCard';
 import { getCustomFoods } from '../../data/foodDatabase';
+import { DEFAULT_GOALS } from '../../utils/storageUtils';
 import { GoogleUser } from '../../services/googleDriveService';
 import { WhoopUser } from '../../services/whoopService';
 import { getTranslation } from '../../utils/i18n';
@@ -58,6 +60,7 @@ function parseNumericValue(val: string): number {
 interface ProfileViewProps {
   profile: UserProfile;
   logs: DailyLog[];
+  goals?: UserGoals;
   onSaveProfile: (profile: UserProfile) => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
@@ -74,6 +77,7 @@ interface ProfileViewProps {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   profile,
   logs,
+  goals,
   onSaveProfile,
   language,
   onOpenDataManagement,
@@ -405,6 +409,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </form>
       )}
+
+      {/* Weight Check-In & Effective-Date Goal History */}
+      <WeightGoalHistoryCard
+        profile={formData}
+        goals={goals || DEFAULT_GOALS}
+        language={language}
+        onUpdateWeight={nextWeight => {
+          setWeightStr(String(nextWeight));
+          const updated = { ...formData, weight: nextWeight };
+          setFormData(updated);
+          onSaveProfile(updated);
+        }}
+      />
 
       {/* Achievement Badges & Shareable PNG Cards */}
       <BadgesShowcase logs={logs} profile={formData} language={language} />

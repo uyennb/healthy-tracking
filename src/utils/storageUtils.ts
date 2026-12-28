@@ -1,4 +1,4 @@
-import { DailyLog, MealEntry, TdeeSource, UserGoals, UserProfile, Language, WorkoutSession } from '../types/health';
+import { DailyLog, GoalHistoryRecord, MealEntry, TdeeSource, UserGoals, UserProfile, Language, WeightRecord, WorkoutSession } from '../types/health';
 import { DEMO_DEFAULT_PROFILE, generateSampleData } from './sampleData';
 import { sanitizeLog, isExactSampleLog, generateSecureToken } from './syncEngine';
 
@@ -14,6 +14,8 @@ const SYNC_TOKEN_STORAGE_KEY = 'nutrifit_sync_token_v1';
 const DEVICE_ID_STORAGE_KEY = 'nutrifit_device_id_v1';
 const LAST_SYNC_TIME_KEY = 'nutrifit_last_sync_time_v1';
 const GOALS_STORAGE_KEY = 'nutrifit_goals_v1';
+const WEIGHT_HISTORY_KEY = 'nutrifit_weight_history_v1';
+const GOAL_HISTORY_KEY = 'nutrifit_goal_history_v1';
 const STORAGE_INITIALIZED_KEY = 'nutrifit_initialized_v1';
 
 export const DEFAULT_GOALS: UserGoals = {
@@ -48,10 +50,131 @@ export function getStoredGoals(): UserGoals {
   }
 }
 
-export function saveGoals(goals: UserGoals): void {
+export function saveGoals(goals: UserGoals, effectiveFrom?: string, note?: string): void {
   try {
     localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
+    recordGoalChange(goals, effectiveFrom, note);
   } catch {}
+}
+
+export function getWeightHistory(): WeightRecord[] {
+  try {
+    const raw = localStorage.getItem(WEIGHT_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(r => r && typeof r.date === 'string' && Number(r.weight) > 0)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export function addWeightRecord(weight: number, date?: string, note?: string): WeightRecord[] {
+  const safeWeight = Math.round(Math.max(0, Number(weight) || 0) * 10) / 10;
+  if (safeWeight <= 0) return getWeightHistory();
+
+  const d = new Date();
+  const localToday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const targetDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localToday;
+
+  const existing = getWeightHistory();
+  const entry: WeightRecord = {
+    id: `wt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    date: targetDate,
+    weight: safeWeight,
+    note: note?.trim() || undefined,
+    createdAt: new Date().toISOString(),
+  };
+
+  // Replace entry if same date already logged cleanly, or keep newest record per day
+  const deduped = existing.filter(r => r.date !== targetDate);
+  const next = [entry, ...deduped].sort((a, b) => b.date.localeCompare(a.date));
+  try {
+    localStorage.setItem(WEIGHT_HISTORY_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+export function deleteWeightRecord(id: string): WeightRecord[] {
+  const next = getWeightHistory().filter(r => r.id !== id);
+  try {
+    localStorage.setItem(WEIGHT_HISTORY_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+export function getGoalHistory(): GoalHistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(GOAL_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(r => r && typeof r.effectiveFrom === 'string' && r.goals)
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.createdAt.localeCompare(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export function recordGoalChange(goals: UserGoals, effectiveFrom?: string, note?: string): GoalHistoryRecord[] {
+  const d = new Date();
+  const localToday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const targetDate = effectiveFrom && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) ? effectiveFrom : localToday;
+
+  const existing = getGoalHistory();
+  const latestSameDay = existing.find(r => r.effectiveFrom === targetDate);
+  const entry: GoalHistoryRecord = {
+    id: latestSameDay?.id || `gh-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    effectiveFrom: targetDate,
+    goals: { ...goals },
+    note: note?.trim() || undefined,
+    createdAt: new Date().toISOString(),
+  };
+
+  // Avoid duplicate consecutive identical goal snapshots
+  const prevNewest = existing[0];
+  if (
+    prevNewest &&
+    prevNewest.effectiveFrom === targetDate &&
+    JSON.stringify(prevNewest.goals) === JSON.stringify(goals) &&
+    !note
+  ) {
+    return existing;
+  }
+
+  const filtered = existing.filter(r => r.effectiveFrom !== targetDate);
+  const next = [entry, ...filtered].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+  try {
+    localStorage.setItem(GOAL_HISTORY_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+/**
+ * Resolves which UserGoals applied on a specific date so modifying goals today does not
+ * retroactively re-grade earlier history.
+ */
+export function resolveGoalsForDate(
+  dateStr: string,
+  fallbackGoals: UserGoals,
+  history?: GoalHistoryRecord[]
+): UserGoals {
+  const list = history || getGoalHistory();
+  if (!list || list.length === 0) return fallbackGoals;
+
+  // list is sorted newest effectiveFrom first; find latest snapshot <= dateStr
+  const asc = [...list].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  let matched: GoalHistoryRecord | null = null;
+  for (const rec of asc) {
+    if (rec.effectiveFrom <= dateStr) {
+      matched = rec;
+    }
+  }
+  // If dateStr predates every recorded snapshot, keep the earliest historical snapshot instead of applying today's newest goal
+  return matched ? matched.goals : asc[0].goals;
 }
 
 /**

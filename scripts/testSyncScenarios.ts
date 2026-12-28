@@ -36,7 +36,16 @@ import {
   moveOrCopyMealToDate,
   appendNutritionEntryToDate,
   saveLogsWithTombstones,
+  addWeightRecord,
+  deleteWeightRecord,
+  recordGoalChange,
+  resolveGoalsForDate,
+  DEFAULT_GOALS,
 } from '../src/utils/storageUtils';
+import {
+  normalizeActivitySourceRecord,
+  mergeExternalSessions,
+} from '../src/services/activitySourceAdapter';
 import { calculateSummary, hasCompleteEnergyBalanceData, processChartData } from '../src/utils/dateUtils';
 import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
 import { evaluateBadges } from '../src/utils/achievementBadges';
@@ -1147,7 +1156,7 @@ async function runAllTests() {
     assert.strictEqual(summary.badges.find(b => b.id === 'fat-loss-3500')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-streak-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-burn-1000')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'workout-peak-500')?.unlocked, true);
+    assert.strictEqual(summary.badges.find(b => b.id === 'nutrition-habit-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-7')?.unlocked, false);
     assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-30')?.unlocked, false);
     assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-365')?.progressLabel, '3/365 days');
@@ -1474,7 +1483,81 @@ async function runAllTests() {
     console.log('✅ Scenario P1 PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario P2: Chart Granularity/MA7/Delta, Goal & Weight History, Habit Badges & Activity Adapter
+  {
+    console.log('Testing Scenario P2: Weekly/Monthly Charts, MA7, Goal/Weight History, Habit Badges & Adapters');
+
+    // 1. Goal history respects effectiveFrom without rewriting historical days
+    const oldGoals = { ...DEFAULT_GOALS, targetProtein: 80 };
+    const newGoals = { ...DEFAULT_GOALS, targetProtein: 120 };
+    const g1 = recordGoalChange(oldGoals, '2026-12-01');
+    assert.ok(g1.length >= 1);
+    const goalHistory = recordGoalChange(newGoals, '2026-12-15');
+    assert.strictEqual(resolveGoalsForDate('2026-12-10', newGoals, goalHistory).targetProtein, 80);
+    assert.strictEqual(resolveGoalsForDate('2026-12-15', newGoals, goalHistory).targetProtein, 120);
+
+    // 2. Weight history add & delete
+    const wh1 = addWeightRecord(55.4, '2026-12-10');
+    const wh2 = addWeightRecord(54.8, '2026-12-20');
+    assert.strictEqual(wh2[0].weight, 54.8);
+    assert.strictEqual(wh1[0].weight, 55.4);
+    const whAfterDel = deleteWeightRecord(wh2[0].id);
+    assert.strictEqual(whAfterDel.length, 1);
+
+    // 3. Chart daily MA7 + energyBalancePlot + date-effective % target + weekly/monthly buckets
+    const p2Logs = [
+      { id: 'p2-1', date: '2026-12-07', caloIn: 1600, protein: 80, carbs: 140, fats: 50, fiber: 20, workoutDuration: 2700, workoutCalo: 250, caloOut: 1900 },
+      { id: 'p2-2', date: '2026-12-08', caloIn: 1500, protein: 80, carbs: 130, fats: 45, fiber: 18, workoutDuration: 0, workoutCalo: 0, caloOut: 1800 },
+      { id: 'p2-3', date: '2026-12-15', caloIn: 1800, protein: 120, carbs: 150, fats: 55, fiber: 22, workoutDuration: 3600, workoutCalo: 350, caloOut: 1700 },
+      { id: 'p2-4', date: '2026-12-16', caloIn: 1400, protein: 90, carbs: 120, fats: 40, fiber: 15, workoutDuration: 1800, workoutCalo: 150, caloOut: 0 }, // missing TDEE!
+    ];
+
+    const dailyCharts = processChartData(p2Logs, 'day', newGoals, goalHistory);
+    assert.strictEqual(dailyCharts.length, 4);
+    assert.strictEqual(dailyCharts[0].proteinPctPlot, 100, '2026-12-07 uses old targetProtein=80 -> 80/80 = 100%');
+    assert.strictEqual(dailyCharts[2].proteinPctPlot, 100, '2026-12-15 uses new targetProtein=120 -> 120/120 = 100%');
+    assert.strictEqual(dailyCharts[0].energyBalancePlot, -300);
+    assert.strictEqual(dailyCharts[2].energyBalancePlot, 100);
+    assert.strictEqual(dailyCharts[3].energyBalancePlot, null, 'Missing TDEE must keep energyBalancePlot=null');
+    assert.strictEqual(dailyCharts[2].caloInMa7, Math.round((1600 + 1500 + 1800) / 3));
+
+    const weeklyCharts = processChartData(p2Logs, 'week', newGoals, goalHistory);
+    assert.strictEqual(weeklyCharts.length, 2, 'Logs span 2 distinct ISO weeks');
+    assert.strictEqual(weeklyCharts[1].caloOutPlot, 1700, 'Week 2 has only 1 valid TDEE day (missing day excluded)');
+
+    const monthlyCharts = processChartData(p2Logs, 'month', newGoals, goalHistory);
+    assert.strictEqual(monthlyCharts.length, 1);
+
+    // 4. Habit-first badges replace single-day peak burn escalation with habit & library tracks
+    const habitLogs = [
+      ...p2Logs,
+      { id: 'p2-5', date: '2026-12-14', caloIn: 1450, protein: 95, carbs: 130, fats: 45, fiber: 19, workoutDuration: 0, workoutCalo: 0, caloOut: 1850 },
+    ];
+    const badgeEval = evaluateBadges(habitLogs, { weight: 54 }, 'vi', 3);
+    assert.ok(badgeEval.badges.some(b => b.trackId === 'nutrition-habit' && b.unlocked), '3 consecutive nutrition days should unlock nutrition-habit');
+    assert.ok(badgeEval.badges.some(b => b.trackId === 'library-builder' && b.unlocked), '3 custom foods should unlock library-builder lv1-2');
+    assert.ok(!badgeEval.badges.some(b => b.trackId === 'workout-peak'), 'Extreme peak single-day burn milestone must not be a badge target');
+    assert.strictEqual(badgeEval.notableStats.length, 4, 'Neutral notableStats preserved');
+
+    // 5. Activity source adapter normalizes Garmin / Apple Health / kJ inputs cleanly
+    const garminSession = normalizeActivitySourceRecord({
+      provider: 'garmin',
+      externalId: 'garmin-99',
+      date: '2026-12-20',
+      sportName: 'Run',
+      durationSeconds: 1800,
+      kilojoules: 1000,
+    });
+    assert.strictEqual(garminSession.source, 'garmin');
+    assert.strictEqual(garminSession.calories, 239);
+    const mergedSessions = mergeExternalSessions([garminSession], [{ ...garminSession, calories: 250 }]);
+    assert.strictEqual(mergedSessions.length, 1);
+    assert.strictEqual(mergedSessions[0].calories, 250);
+
+    console.log('✅ Scenario P2 PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1 + P2) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {
