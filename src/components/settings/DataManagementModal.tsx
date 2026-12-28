@@ -1,8 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Download, Upload, RefreshCw, Trash2, Database, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { DailyLog, UserProfile, Language } from '../../types/health';
-import { exportLogsToCSV, exportLogsToJSON } from '../../utils/storageUtils';
+import { exportLogsToJSON } from '../../utils/storageUtils';
 import { exportHealthReportToExcel } from '../../utils/excelExport';
+import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 
 interface DataManagementModalProps {
   isOpen: boolean;
@@ -27,6 +29,24 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const isVI = language === 'vi';
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
+    onClose,
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -36,7 +56,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
       await exportHealthReportToExcel(logs, profile, language);
     } catch (err) {
       console.error('Error exporting Excel report:', err);
-      alert(language === 'vi' ? 'Không thể xuất báo cáo Excel. Vui lòng thử lại.' : 'Could not export Excel report. Please try again.');
+      alert(isVI ? 'Không thể xuất báo cáo Excel. Vui lòng thử lại.' : 'Could not export Excel report. Please try again.');
     } finally {
       setIsExportingExcel(false);
     }
@@ -47,79 +67,123 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = event => {
       try {
         const content = event.target?.result as string;
         const parsed = JSON.parse(content);
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].date) {
-          onImportLogs(parsed);
-          alert(`Đã nhập thành công ${parsed.length} bản ghi!`);
+        const validItems = Array.isArray(parsed)
+          ? parsed.filter(
+              item =>
+                item &&
+                typeof item === 'object' &&
+                typeof item.date === 'string' &&
+                /^\d{4}-\d{2}-\d{2}$/.test(item.date.trim())
+            )
+          : [];
+        if (validItems.length > 0) {
+          onImportLogs(validItems);
+          alert(
+            isVI
+              ? `Đã nhập thành công ${validItems.length} bản ghi hợp lệ!`
+              : `Imported ${validItems.length} valid records!`
+          );
           onClose();
         } else {
-          alert('Tệp JSON không đúng định dạng dữ liệu NutriFit.');
+          alert(
+            isVI
+              ? 'Tệp JSON không chứa bản ghi hợp lệ (giữ nguyên dữ liệu hiện tại).'
+              : 'JSON file has no valid records (existing data kept untouched).'
+          );
         }
       } catch {
-        alert('Lỗi đọc tệp JSON. Vui lòng kiểm tra lại cấu trúc tệp.');
+        alert(
+          isVI
+            ? 'Lỗi đọc tệp JSON. Vui lòng kiểm tra lại cấu trúc tệp (dữ liệu hiện tại được giữ nguyên).'
+            : 'Invalid JSON file (existing data kept untouched).'
+        );
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
     };
     reader.readAsText(file);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-slate-100">
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={scrollContainerRef}
+        style={sheetStyle}
+        {...touchHandlers}
+        className="glass-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y animate-sheetUp"
+      >
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-800 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Database className="w-5 h-5 text-emerald-400" />
-            <h2 className="font-extrabold text-base">Quản Lý Dữ Liệu App</h2>
+        <div className="p-4 sm:p-5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#34D399] border border-emerald-500/30 flex items-center justify-center">
+              <Database className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-slate-900 dark:text-white text-sm">
+                {isVI ? 'Quản Lý Dữ Liệu' : 'Data & Backup'}
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isVI ? `${logs.length} bản ghi trên thiết bị` : `${logs.length} records on device`}
+              </p>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition active:scale-95 text-white"
+            className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4">
-          <p className="text-xs text-slate-500 font-medium">
-            Tất cả dữ liệu được lưu trữ riêng tư trên trình duyệt di động của bạn ({logs.length} bản ghi).
-          </p>
-
+        <div className="p-4 sm:p-5 space-y-4">
           {/* Export Options */}
-          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2.5">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Xuất Dữ Liệu (Export)</h3>
-            
-            {/* Primary Action: Styled Excel Health Report */}
+          <div className="glass-subcard p-3.5 rounded-2xl space-y-2.5">
+            <h3 className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+              {isVI ? 'Xuất Dữ Liệu' : 'Export'}
+            </h3>
+
             <button
+              type="button"
               onClick={handleExportExcel}
               disabled={isExportingExcel}
-              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs py-3 px-3 rounded-xl transition active:scale-95 shadow-sm shadow-emerald-600/20 disabled:opacity-75"
+              className="w-full flex items-center justify-center gap-2 glass-btn-primary font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 disabled:opacity-75"
             >
               {isExportingExcel ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+                <FileSpreadsheet className="w-4 h-4" />
               )}
-              <span>{language === 'vi' ? 'Xuất Báo Cáo Excel (.xlsx)' : 'Export Excel Report (.xlsx)'}</span>
+              <span>{isVI ? 'Xuất Báo Cáo Excel (.xlsx)' : 'Export Excel Report (.xlsx)'}</span>
             </button>
 
-            {/* JSON Backup option */}
             <button
+              type="button"
               onClick={() => exportLogsToJSON(logs)}
-              className="w-full flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow-xs"
-              title="Sao lưu toàn bộ dữ liệu ra tệp JSON để khôi phục khi cần"
+              className="w-full flex items-center justify-center gap-1.5 glass-btn text-slate-800 dark:text-slate-100 font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
+              title={isVI ? 'Sao lưu toàn bộ dữ liệu ra tệp JSON' : 'Download full JSON backup'}
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{language === 'vi' ? 'Sao Lưu Dữ Liệu JSON' : 'Backup JSON Data'}</span>
+              <Download className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
+              <span>{isVI ? 'Sao Lưu Dữ Liệu JSON' : 'Backup JSON Data'}</span>
             </button>
           </div>
 
           {/* Import Option */}
-          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Nhập Dữ Liệu (Import)</h3>
+          <div className="glass-subcard p-3.5 rounded-2xl space-y-2">
+            <h3 className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+              {isVI ? 'Khôi Phục Dữ Liệu' : 'Restore'}
+            </h3>
             <input
               type="file"
               ref={fileInputRef}
@@ -128,42 +192,57 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
               className="hidden"
             />
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow-sm"
+              className="w-full flex items-center justify-center gap-2 glass-btn text-slate-800 dark:text-slate-100 font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
             >
-              <Upload className="w-4 h-4 text-emerald-600" />
-              <span>Khôi Phục Từ Tệp Sao Lưu JSON</span>
+              <Upload className="w-4 h-4 text-emerald-600 dark:text-[#34D399]" />
+              <span>{isVI ? 'Khôi Phục Từ Tệp JSON' : 'Import JSON Backup'}</span>
             </button>
           </div>
 
-          {/* Danger Zone */}
-          <div className="bg-rose-50/50 p-3.5 rounded-2xl border border-rose-100 space-y-2">
-            <h3 className="text-xs font-bold text-rose-700 uppercase tracking-wider">Cài Đặt Dữ Liệu Mẫu & Khởi Tạo</h3>
+          {/* Demo / Danger Zone */}
+          <div className="rounded-2xl p-3.5 bg-rose-500/[0.06] border border-rose-500/20 space-y-2">
+            <h3 className="text-[11px] font-semibold text-rose-600 dark:text-[#FB7185] uppercase tracking-wider">
+              {isVI ? 'Dữ Liệu Demo & Đặt Lại' : 'Demo Data & Reset'}
+            </h3>
             <div className="flex flex-col gap-2">
               <button
+                type="button"
                 onClick={() => {
-                  if (window.confirm('Nạp lại 8 ngày dữ liệu thật của bạn (14/8 - 21/8)?')) {
+                  const ok = window.confirm(
+                    isVI
+                      ? `Thao tác này sẽ thay ${logs.length} bản ghi hiện tại bằng bộ dữ liệu mẫu Demo tổng hợp. Bạn có nên sao lưu JSON trước không? Nhấn OK để nạp dữ liệu Demo.`
+                      : `Replace ${logs.length} current logs with synthetic Demo sample data? Consider backing up JSON first.`
+                  );
+                  if (ok) {
                     onResetSample();
                     onClose();
                   }
                 }}
-                className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow-sm"
+                className="flex items-center justify-center gap-2 glass-btn text-emerald-700 dark:text-[#34D399] font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>⚡ Nạp Lại 8 Ngày Dữ Liệu Thật (14/8 - 21/8)</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isVI ? 'Nạp Bộ Dữ Liệu Mẫu Demo (10 ngày)' : 'Load Demo Sample Data (10 days)'}</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => {
-                  if (window.confirm('CẢNH BÁO: Xóa toàn bộ nhật ký dữ liệu hiện tại?')) {
+                  const ok = window.confirm(
+                    isVI
+                      ? `CẢNH BÁO: Xóa sạch toàn bộ ${logs.length} bản ghi nhật ký trên thiết bị này? (Không thể hoàn tác nếu chưa sao lưu JSON)`
+                      : `WARNING: Clear all ${logs.length} log entries on this device?`
+                  );
+                  if (ok) {
                     onClearAll();
                     onClose();
                   }
                 }}
-                className="flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
+                className="flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Xóa Sạch Tất Cả Dữ Liệu</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isVI ? 'Xóa Sạch Tất Cả Dữ Liệu' : 'Clear All Local Data'}</span>
               </button>
             </div>
           </div>
@@ -171,4 +250,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 };

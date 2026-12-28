@@ -1,5 +1,5 @@
-import { DailyLog, MealEntry, MealIngredient, UserProfile } from '../types/health';
-import { USER_REAL_LOGS } from './sampleData';
+import { DailyLog, MealEntry, MealIngredient, UserProfile, WorkoutSession } from '../types/health';
+import { DEMO_SAMPLE_LOGS } from './sampleData';
 
 /**
  * Generate a cryptographically secure 256-bit (32 bytes) high-entropy token
@@ -35,11 +35,13 @@ export function getTimestampMs(isoString?: string | null): number {
 export function isExactSampleLog(log: any): boolean {
   if (!log || typeof log !== 'object') return false;
   if (log.timestampConfidence === 'sample') return true;
+  if (String(log.note || '').startsWith('Demo:') && String(log.id || '').startsWith('demo-')) {
+    return true;
+  }
 
-  const sampleMatch = USER_REAL_LOGS.find(s => s.date === log.date);
+  const sampleMatch = DEMO_SAMPLE_LOGS.find(s => s.date === log.date);
   if (!sampleMatch) return false;
 
-  // Compare key values to verify if it is untouched default sample data
   const isMatch = (
     Number(log.caloIn) === sampleMatch.caloIn &&
     Number(log.caloOut) === sampleMatch.caloOut &&
@@ -96,6 +98,25 @@ function sanitizeMeals(meals: any): MealEntry[] | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
+function sanitizeWorkouts(workouts: any): WorkoutSession[] | undefined {
+  if (!Array.isArray(workouts) || workouts.length === 0) return undefined;
+  const cleaned: WorkoutSession[] = [];
+  for (const w of workouts) {
+    if (!w || typeof w !== 'object') continue;
+    const sportName = String(w.sportName || '').trim() || 'Workout';
+    cleaned.push({
+      id: String(w.id || `wo-${Math.random().toString(36).slice(2, 8)}`),
+      sportName,
+      durationSeconds: Math.max(0, Math.round(Number(w.durationSeconds) || 0)),
+      calories: Math.max(0, Math.round(Number(w.calories) || 0)),
+      source: w.source === 'whoop' || w.source === 'garmin' || w.source === 'import' ? w.source : 'manual',
+      ...(typeof w.startedAt === 'string' ? { startedAt: w.startedAt } : {}),
+      ...(typeof w.note === 'string' && w.note.trim() ? { note: w.note.trim() } : {}),
+    });
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 /**
  * Robust sanitizer for DailyLog with timestamp confidence tracking
  */
@@ -126,22 +147,35 @@ export function sanitizeLog(log: any): DailyLog | null {
   const deletedAt = log.deletedAt && typeof log.deletedAt === 'string' ? log.deletedAt : null;
   const deviceId = log.deviceId && typeof log.deviceId === 'string' ? log.deviceId : undefined;
   const meals = sanitizeMeals(log.meals);
+  const workouts = sanitizeWorkouts(log.workouts);
   const whoopSyncedAt = typeof log.whoopSyncedAt === 'string' ? log.whoopSyncedAt : undefined;
+  const caloOut = Math.max(0, Number(log.caloOut) || 0);
+  const tdeeSource =
+    log.tdeeSource === 'whoop' || log.tdeeSource === 'manual' || log.tdeeSource === 'estimated'
+      ? log.tdeeSource
+      : whoopSyncedAt
+      ? 'whoop'
+      : caloOut > 0
+      ? 'manual'
+      : undefined;
 
   return {
     id: String(log.id || `log-${date}-${Math.random().toString(36).substring(2, 7)}`),
     date,
     caloIn: Math.max(0, Number(log.caloIn) || 0),
-    caloOut: Math.max(0, Number(log.caloOut) || 0),
+    caloOut,
     protein: Math.max(0, Number(log.protein) || 0),
     carbs: Math.max(0, Number(log.carbs) || 0),
     fats: Math.max(0, Number(log.fats) || 0),
     fiber: Math.max(0, Number(log.fiber) || 0),
     workoutDuration: Math.max(0, Number(log.workoutDuration) || 0),
     workoutCalo: Math.max(0, Number(log.workoutCalo) || 0),
+    ...(tdeeSource ? { tdeeSource } : {}),
     note: String(log.note || ''),
     ...(meals ? { meals } : {}),
+    ...(workouts ? { workouts } : {}),
     ...(whoopSyncedAt ? { whoopSyncedAt } : {}),
+    ...(typeof log.schemaVersion === 'number' ? { schemaVersion: log.schemaVersion } : {}),
     createdAt,
     updatedAt,
     deletedAt,

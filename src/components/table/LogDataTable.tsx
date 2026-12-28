@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { Edit2, Trash2, Calendar, Zap, Utensils } from 'lucide-react';
 import { DailyLog, Language } from '../../types/health';
-import { formatDateLang, calculateSummary, formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
+import {
+  formatDateLang,
+  calculateSummary,
+  formatWorkoutDurationHMS,
+  hasCompleteEnergyBalanceData,
+  hasRecordedNutrition,
+  hasRecordedTdee,
+  hasRecordedWorkout,
+} from '../../utils/dateUtils';
 import { getTranslation } from '../../utils/i18n';
 import { MealsDetailModal } from '../meals/MealsDetailModal';
 
@@ -56,8 +64,8 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
               <th className="log-col-caloin py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-600 dark:text-sky-300 min-w-[65px] whitespace-nowrap">{t.tableCaloIn}</th>
               <th className="log-col-protein py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-sky-600 dark:text-sky-300 min-w-[55px] whitespace-nowrap">{t.tableProtein}</th>
               <th className="log-col-carbs py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-amber-600 dark:text-amber-300 min-w-[55px] whitespace-nowrap">{t.tableCarbs}</th>
-              <th className="log-col-fats py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-300 min-w-[52px] whitespace-nowrap">{t.tableFats}</th>
-              <th className="log-col-fiber py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-teal-600 dark:text-teal-300 min-w-[52px] whitespace-nowrap">{t.tableFiber}</th>
+              <th className="log-col-fats py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-orange-500 dark:text-[#FB923C] min-w-[52px] whitespace-nowrap">{t.tableFats}</th>
+              <th className="log-col-fiber py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-emerald-600 dark:text-[#34D399] min-w-[52px] whitespace-nowrap">{t.tableFiber}</th>
               <th className="log-col-workout py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-purple-600 dark:text-purple-300 min-w-[62px] whitespace-nowrap">{t.tableWorkoutMin}</th>
               <th className="log-col-burn py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-cyan-600 dark:text-cyan-300 min-w-[55px] whitespace-nowrap">{t.tableWorkoutCalo}</th>
               <th className="log-col-tdee py-2.5 sm:py-3 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-300 min-w-[65px] whitespace-nowrap">{t.tableTDEE}</th>
@@ -75,16 +83,32 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                   <span className="truncate">{t.average}</span>
                 </div>
               </td>
-              <td className="log-col-caloin py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-sky-600 dark:text-[#38BDF8]">{summary.avgCaloIn}</td>
-              <td className="log-col-protein py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-sky-700 dark:text-sky-400">{summary.avgProtein}g</td>
-              <td className="log-col-carbs py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-amber-600 dark:text-amber-400">{summary.avgCarbs}g</td>
-              <td className="log-col-fats py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-rose-500 dark:text-rose-400">{summary.avgFats}g</td>
-              <td className="log-col-fiber py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-emerald-600 dark:text-[#00E599]">{summary.avgFiber}g</td>
-              <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-purple-600 dark:text-purple-400 font-mono">{formatWorkoutDurationHMS(summary.avgWorkoutDuration)}</td>
-              <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-cyan-600 dark:text-cyan-400">{summary.avgWorkoutCalo}</td>
-              <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-rose-600 dark:text-[#FF3B5C]">{summary.avgCaloOut}</td>
+              <td className="log-col-caloin py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-sky-600 dark:text-[#38BDF8]">
+                {summary.validCaloInDays > 0 ? summary.avgCaloIn : '--'}
+              </td>
+              <td className="log-col-protein py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-sky-700 dark:text-sky-400">
+                {summary.validCaloInDays > 0 ? `${summary.avgProtein}g` : '--'}
+              </td>
+              <td className="log-col-carbs py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-amber-600 dark:text-amber-400">
+                {summary.validCaloInDays > 0 ? `${summary.avgCarbs}g` : '--'}
+              </td>
+              <td className="log-col-fats py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-orange-500 dark:text-[#FB923C]">
+                {summary.validCaloInDays > 0 ? `${summary.avgFats}g` : '--'}
+              </td>
+              <td className="log-col-fiber py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-emerald-600 dark:text-[#34D399]">
+                {summary.validCaloInDays > 0 ? `${summary.avgFiber}g` : '--'}
+              </td>
+              <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-purple-600 dark:text-purple-400 font-mono">
+                {summary.validWorkoutDays > 0 ? formatWorkoutDurationHMS(summary.avgWorkoutDuration) : '--'}
+              </td>
+              <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-cyan-600 dark:text-cyan-400">
+                {summary.validWorkoutDays > 0 ? summary.avgWorkoutCalo : '--'}
+              </td>
+              <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right text-rose-600 dark:text-[#FF3B5C]">
+                {summary.validCaloOutDays > 0 ? summary.avgCaloOut : '--'}
+              </td>
               <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-black ${summary.validBalanceDays === 0 ? 'text-slate-400' : summary.avgDeficit <= 0 ? 'text-emerald-700 dark:text-[#00E599]' : 'text-amber-600 dark:text-amber-400'}`}>
-                {summary.validBalanceDays === 0 ? '-' : summary.avgDeficit <= 0 ? `-${Math.abs(summary.avgDeficit)}` : `+${summary.avgDeficit}`}
+                {summary.validBalanceDays === 0 ? '--' : summary.avgDeficit <= 0 ? `-${Math.abs(summary.avgDeficit)}` : `+${summary.avgDeficit}`}
               </td>
               <td className="log-col-actions py-2 sm:py-2.5 px-2 sm:px-3 text-center text-slate-400 text-[10px]">-</td>
             </tr>
@@ -93,8 +117,12 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
           {/* Log Rows */}
           <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-medium text-slate-700 dark:text-slate-300">
             {logs.map((log) => {
+              const hasNutri = hasRecordedNutrition(log);
+              const hasTdee = hasRecordedTdee(log);
+              const hasWo = hasRecordedWorkout(log);
               const hasValidBalance = hasCompleteEnergyBalanceData(log);
               const deficit = log.caloIn - log.caloOut;
+              const numLoc = language === 'vi' ? 'vi-VN' : 'en-US';
               return (
                 <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition">
                   <td className="log-col-date py-2 sm:py-2.5 px-2 sm:px-3 font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
@@ -112,16 +140,32 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                       </button>
                     )}
                   </td>
-                  <td className="log-col-caloin py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-sky-600 dark:text-[#38BDF8]">{log.caloIn.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}</td>
-                  <td className="log-col-protein py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-sky-700 dark:text-sky-400">{log.protein}g</td>
-                  <td className="log-col-carbs py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-amber-600 dark:text-amber-400">{log.carbs}g</td>
-                  <td className="log-col-fats py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-rose-500 dark:text-rose-400">{log.fats}g</td>
-                  <td className="log-col-fiber py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-emerald-600 dark:text-[#00E599]">{log.fiber}g</td>
-                  <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-purple-600 dark:text-purple-400 font-mono">{formatWorkoutDurationHMS(log.workoutDuration)}</td>
-                  <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-cyan-600 dark:text-cyan-400">{log.workoutCalo}</td>
-                  <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-rose-600 dark:text-[#FF3B5C]">{log.caloOut.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}</td>
-                  <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-extrabold ${!hasValidBalance ? 'text-slate-300 dark:text-slate-600' : deficit <= 0 ? 'text-emerald-600 dark:text-[#00E599]' : 'text-amber-600 dark:text-amber-400'}`}>
-                    {!hasValidBalance ? '-' : deficit <= 0 ? `-${Math.abs(deficit)}` : `+${deficit}`}
+                  <td className="log-col-caloin py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-sky-600 dark:text-[#38BDF8]">
+                    {hasNutri ? log.caloIn.toLocaleString(numLoc) : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-protein py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-sky-700 dark:text-sky-400">
+                    {hasNutri ? `${log.protein}g` : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-carbs py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-amber-600 dark:text-amber-400">
+                    {hasNutri ? `${log.carbs}g` : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-fats py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-orange-500 dark:text-[#FB923C]">
+                    {hasNutri ? `${log.fats}g` : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-fiber py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-emerald-600 dark:text-[#34D399]">
+                    {hasNutri ? `${log.fiber}g` : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-workout py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-purple-600 dark:text-purple-400 font-mono">
+                    {hasWo ? formatWorkoutDurationHMS(log.workoutDuration) : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-burn py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-medium text-cyan-600 dark:text-cyan-400">
+                    {hasWo ? log.workoutCalo : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className="log-col-tdee py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-bold text-rose-600 dark:text-[#FF3B5C]">
+                    {hasTdee ? log.caloOut.toLocaleString(numLoc) : <span className="text-slate-400 font-normal">--</span>}
+                  </td>
+                  <td className={`log-col-deficit py-2 sm:py-2.5 px-1.5 sm:px-2 text-right font-extrabold ${!hasValidBalance ? 'text-slate-400 dark:text-slate-500' : deficit <= 0 ? 'text-emerald-600 dark:text-[#00E599]' : 'text-amber-600 dark:text-amber-400'}`}>
+                    {!hasValidBalance ? '--' : deficit <= 0 ? `-${Math.abs(deficit)}` : `+${deficit}`}
                   </td>
                   <td className="log-col-actions py-2 sm:py-2.5 px-2 sm:px-3 text-center whitespace-nowrap">
                     <div className="flex items-center justify-center gap-0.5 sm:gap-1">

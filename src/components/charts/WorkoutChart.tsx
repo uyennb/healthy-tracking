@@ -50,9 +50,11 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
       totalSeconds = totalSeconds * 60;
     }
     const minutes = Math.round(totalSeconds / 60);
+    const hasWo = d.hasWorkout !== undefined ? d.hasWorkout : (totalSeconds > 0 || (Number(d.workoutCalo) || 0) > 0);
     return {
       ...d,
-      workoutMinutes: minutes,
+      workoutMinutes: hasWo ? minutes : null,
+      workoutCaloPlot: hasWo ? d.workoutCalo : null,
       rawWorkoutSeconds: totalSeconds,
     };
   });
@@ -64,8 +66,11 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
           <p className="font-bold text-slate-300 mb-1.5 border-b border-white/10 pb-1">{label}</p>
           <div className="space-y-1 font-medium">
             {payload.map((p: any, i: number) => {
-              let displayVal = `${p.value} kcal`;
-              if (p.dataKey === 'workoutMinutes') {
+              let displayVal =
+                p.value == null
+                  ? (language === 'vi' ? 'Chưa tập / chưa ghi' : 'Not logged')
+                  : `${p.value} kcal`;
+              if (p.dataKey === 'workoutMinutes' && p.value != null) {
                 const rawSec = p.payload.rawWorkoutSeconds ?? (p.value * 60);
                 displayVal = `${p.value} ${language === 'vi' ? 'phút' : 'min'} (${formatWorkoutDurationHMS(rawSec)})`;
               }
@@ -122,7 +127,7 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
               <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
               <Bar yAxisId="left" dataKey="workoutMinutes" name={t.legendWorkoutDuration} fill="url(#barDuration)" radius={[6, 6, 0, 0]} />
-              <Bar yAxisId="right" dataKey="workoutCalo" name={t.legendWorkoutCalo} fill="url(#barBurn)" radius={[6, 6, 0, 0]} />
+              <Bar yAxisId="right" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} fill="url(#barBurn)" radius={[6, 6, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={chartData} margin={{ top: 10, right: 15, left: 0, bottom: 0 }}>
@@ -132,8 +137,8 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
               <YAxis yAxisId="right" orientation="right" unit=" kcal" tick={{ fontSize: 10, fill: '#4ADE80' }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A78BFA" strokeWidth={2.75} dot={{ r: 3.5 }} />
-              <Line yAxisId="right" type="monotone" dataKey="workoutCalo" name={t.legendWorkoutCalo} stroke="#4ADE80" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line connectNulls={false} yAxisId="left" type="monotone" dataKey="workoutMinutes" name={t.legendWorkoutDuration} stroke="#A78BFA" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line connectNulls={false} yAxisId="right" type="monotone" dataKey="workoutCaloPlot" name={t.legendWorkoutCalo} stroke="#4ADE80" strokeWidth={2.75} dot={{ r: 3.5 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

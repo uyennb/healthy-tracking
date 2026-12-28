@@ -42,8 +42,8 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
       label: 'Protein',
       value: summary.avgProtein,
       ref: Math.max(1, activeGoals.targetProtein),
-      bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
-      text: 'text-emerald-600 dark:text-[#34D399]',
+      bar: 'bg-gradient-to-r from-[#60A5FA] to-[#3B82F6]',
+      text: 'text-sky-600 dark:text-[#60A5FA]',
     },
     {
       label: 'Carbs',
@@ -63,16 +63,26 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
       label: 'Fiber',
       value: summary.avgFiber,
       ref: Math.max(1, activeGoals.targetFiber),
-      bar: 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488]',
-      text: 'text-teal-600 dark:text-[#2DD4BF]',
+      bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
+      text: 'text-emerald-600 dark:text-[#34D399]',
     },
   ];
+
+  const isVI = language === 'vi';
+  const caloInSub =
+    summary.validCaloInDays > 0 && summary.validCaloInDays < summary.totalDays
+      ? `${summary.validCaloInDays}/${summary.totalDays} ${isVI ? 'ngày có dữ liệu' : 'logged d'}`
+      : undefined;
+  const caloOutSub =
+    summary.validCaloOutDays > 0 && summary.validCaloOutDays < summary.totalDays
+      ? `${summary.validCaloOutDays}/${summary.totalDays} ${isVI ? 'ngày TDEE' : 'TDEE d'}`
+      : undefined;
 
   return (
     <div className="glass-card rounded-3xl p-4 sm:p-5 mb-5 space-y-4 transition-colors">
       <div className="flex items-center justify-between">
         <h2 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-          {t.avgPeriod} · {summary.totalDays} {language === 'vi' ? 'ngày' : 'd'}
+          {t.avgPeriod} · {summary.totalDays} {isVI ? 'ngày' : 'd'}
         </h2>
         <span
           className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
@@ -84,7 +94,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           }`}
         >
           {!hasBalance
-            ? (language === 'vi' ? 'Chưa đủ' : 'Incomplete')
+            ? (isVI ? 'Chưa đủ' : 'Incomplete')
             : isDeficit
             ? t.fatLossBadge
             : t.muscleGainBadge}
@@ -96,8 +106,9 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
         <MetricCard
           flat
           title={t.avgCaloIn}
-          value={summary.avgCaloIn.toLocaleString(numLoc)}
-          unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
+          value={summary.validCaloInDays > 0 ? summary.avgCaloIn.toLocaleString(numLoc) : '--'}
+          unit={summary.validCaloInDays > 0 ? `${t.unitKcal}/${isVI ? 'ng' : 'd'}` : ''}
+          subtitle={caloInSub}
           icon={Zap}
           tone="gold"
         />
@@ -106,8 +117,9 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           <MetricCard
             flat
             title={t.avgCaloOut}
-            value={summary.avgCaloOut.toLocaleString(numLoc)}
-            unit={`${t.unitKcal}/${language === 'vi' ? 'ng' : 'd'}`}
+            value={summary.validCaloOutDays > 0 ? summary.avgCaloOut.toLocaleString(numLoc) : '--'}
+            unit={summary.validCaloOutDays > 0 ? `${t.unitKcal}/${isVI ? 'ng' : 'd'}` : ''}
+            subtitle={caloOutSub}
             icon={Flame}
             tone="emerald"
           />

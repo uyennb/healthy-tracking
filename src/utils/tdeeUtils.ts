@@ -20,10 +20,10 @@ export function estimateRealtimeTdee(
   workoutCalo = 0,
   now: Date = new Date()
 ): RealtimeTdeeEstimate {
-  const weight = profile?.weight && profile.weight > 0 ? profile.weight : 54;
-  const height = profile?.height && profile.height > 0 ? profile.height : 162;
+  const weight = profile?.weight && profile.weight > 0 ? profile.weight : 56;
+  const height = profile?.height && profile.height > 0 ? profile.height : 165;
 
-  let age = 28;
+  let age = 30;
   if (profile?.birthDate) {
     try {
       const parsedAge = differenceInYears(now, parseISO(profile.birthDate));

@@ -1,5 +1,5 @@
 import { DailyLog, MealEntry, UserGoals, UserProfile, Language } from '../types/health';
-import { generateSampleData } from './sampleData';
+import { DEMO_DEFAULT_PROFILE, generateSampleData } from './sampleData';
 import { sanitizeLog, isExactSampleLog, generateSecureToken } from './syncEngine';
 
 export { sanitizeLog, isExactSampleLog, generateSecureToken };
@@ -14,6 +14,7 @@ const SYNC_TOKEN_STORAGE_KEY = 'nutrifit_sync_token_v1';
 const DEVICE_ID_STORAGE_KEY = 'nutrifit_device_id_v1';
 const LAST_SYNC_TIME_KEY = 'nutrifit_last_sync_time_v1';
 const GOALS_STORAGE_KEY = 'nutrifit_goals_v1';
+const STORAGE_INITIALIZED_KEY = 'nutrifit_initialized_v1';
 
 export const DEFAULT_GOALS: UserGoals = {
   targetCaloIn: 1300,
@@ -117,12 +118,18 @@ export function getAllStoredLogsWithTombstones(): DailyLog[] {
             }).filter((l): l is DailyLog => l !== null);
 
             localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(migrated));
+            localStorage.setItem(STORAGE_INITIALIZED_KEY, '1');
             return migrated;
           }
         } catch {}
       }
 
-      // If user has never had any storage key before (completely fresh install), seed initial sample data
+      // Never re-seed demo data if user previously cleared or initialized storage
+      if (localStorage.getItem(STORAGE_INITIALIZED_KEY) === '1') {
+        return [];
+      }
+
+      // If user has never had any storage key before (completely fresh install), seed synthetic demo data
       const initial = generateSampleData(10).map(l => sanitizeLog({
         ...l,
         timestampConfidence: 'sample',
@@ -132,6 +139,7 @@ export function getAllStoredLogsWithTombstones(): DailyLog[] {
       })).filter((l): l is DailyLog => l !== null);
 
       localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(initial));
+      localStorage.setItem(STORAGE_INITIALIZED_KEY, '1');
       return initial;
     }
 
@@ -164,6 +172,7 @@ export function saveLogsWithTombstones(logs: DailyLog[]): void {
     const safeLogs = Array.isArray(logs) ? logs : [];
     const valid = safeLogs.map(sanitizeLog).filter((l): l is DailyLog => l !== null);
     localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(valid));
+    localStorage.setItem(STORAGE_INITIALIZED_KEY, '1');
   } catch (err) {
     console.error('Error saving logs to LocalStorage', err);
   }
@@ -373,11 +382,11 @@ export function getStoredProfile(): UserProfile {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
         return {
-          name: parsed.name || 'Bảo Uyên',
-          gender: parsed.gender || 'female',
-          birthDate: parsed.birthDate || '1998-05-15',
-          height: Number(parsed.height) || 162,
-          weight: Number(parsed.weight) || 54,
+          name: parsed.name || DEMO_DEFAULT_PROFILE.name,
+          gender: parsed.gender || DEMO_DEFAULT_PROFILE.gender,
+          birthDate: parsed.birthDate || DEMO_DEFAULT_PROFILE.birthDate,
+          height: Number(parsed.height) || DEMO_DEFAULT_PROFILE.height,
+          weight: Number(parsed.weight) || DEMO_DEFAULT_PROFILE.weight,
           avatarUrl: parsed.avatarUrl,
           updatedAt: parsed.updatedAt || '2026-08-20T00:00:00.000Z',
           deviceId: parsed.deviceId,
@@ -385,14 +394,7 @@ export function getStoredProfile(): UserProfile {
       }
     }
   } catch {}
-  return {
-    name: 'Bảo Uyên',
-    gender: 'female',
-    birthDate: '1998-05-15',
-    height: 162,
-    weight: 54,
-    updatedAt: '2026-08-20T00:00:00.000Z',
-  };
+  return { ...DEMO_DEFAULT_PROFILE };
 }
 
 export function saveProfile(profile: UserProfile): void {

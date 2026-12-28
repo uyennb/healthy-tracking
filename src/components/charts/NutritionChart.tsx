@@ -55,7 +55,9 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
                   <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
                   {p.name}:
                 </span>
-                <span className="font-extrabold">{p.value} g</span>
+                <span className="font-extrabold">
+                  {p.value == null ? (language === 'vi' ? 'Chưa ghi nhận' : 'Not logged') : `${p.value} g`}
+                </span>
               </div>
             ))}
           </div>
@@ -92,8 +94,8 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
                   <stop offset="100%" stopColor="#CA8A04" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barFats" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FB7185" stopOpacity={1} />
-                  <stop offset="100%" stopColor="#E11D48" stopOpacity={0.85} />
+                  <stop offset="0%" stopColor="#FB923C" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#EA580C" stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="barFiber" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#4ADE80" stopOpacity={1} />
@@ -105,10 +107,10 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
               <YAxis unit="g" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Bar dataKey="protein" name="Protein" fill="url(#barProtein)" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="carbs" name="Carbs" fill="url(#barCarbs)" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="fats" name="Fats" fill="url(#barFats)" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="fiber" name="Fiber" fill="url(#barFiber)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="proteinPlot" name="Protein" fill="url(#barProtein)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="carbsPlot" name="Carbs" fill="url(#barCarbs)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="fatsPlot" name="Fats" fill="url(#barFats)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="fiberPlot" name="Fiber" fill="url(#barFiber)" radius={[6, 6, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={data} margin={{ top: 10, right: 10, left: -5, bottom: 0 }}>
@@ -117,10 +119,10 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
               <YAxis unit="g" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line type="monotone" dataKey="protein" name="Protein" stroke="#3B82F6" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="carbs" name="Carbs" stroke="#FACC15" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fats" name="Fats" stroke="#F43F5E" strokeWidth={2.5} dot={{ r: 3 }} />
-              <Line type="monotone" dataKey="fiber" name="Fiber" stroke="#22C55E" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line connectNulls={false} type="monotone" dataKey="proteinPlot" name="Protein" stroke="#3B82F6" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line connectNulls={false} type="monotone" dataKey="carbsPlot" name="Carbs" stroke="#FACC15" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line connectNulls={false} type="monotone" dataKey="fatsPlot" name="Fats" stroke="#FB923C" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line connectNulls={false} type="monotone" dataKey="fiberPlot" name="Fiber" stroke="#22C55E" strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

@@ -24,14 +24,16 @@ import {
   extractGramsFromMeal,
   mergeCustomFoods,
 } from '../src/data/foodDatabase';
-import { calculateSummary, hasCompleteEnergyBalanceData } from '../src/utils/dateUtils';
+import { calculateSummary, hasCompleteEnergyBalanceData, processChartData } from '../src/utils/dateUtils';
 import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
 import { evaluateBadges } from '../src/utils/achievementBadges';
 import {
   applyMealEditToLog,
   applyMealDeleteFromLog,
   scaleIngredientsAndTotals,
+  convertPortionBetweenModes,
 } from '../src/utils/mealLogUtils';
+import { DEMO_SAMPLE_LOGS, DEMO_DEFAULT_PROFILE } from '../src/utils/sampleData';
 
 // Helper to simulate express/vercel req & res
 export function createMockHttp() {
@@ -244,11 +246,12 @@ async function runAllTests() {
   // Scenario I: Legacy migration -> Phone legacy has edited record, Desktop legacy has default template
   {
     console.log('Testing Scenario I: Safe legacy migration without false updatedAt timestamps');
+    const tpl = DEMO_SAMPLE_LOGS[0];
     const rawDesktopLegacy = [
-      { id: 'sample-2026-08-22', date: '2026-08-22', caloIn: 1420, protein: 80, carbs: 145, fats: 62, fiber: 20, workoutDuration: 3000, workoutCalo: 210, caloOut: 1550, note: 'Nhật ký ngày 22/8' }
+      { ...tpl, id: `legacy-${tpl.date}`, timestampConfidence: undefined, updatedAt: undefined, createdAt: undefined }
     ];
     const rawPhoneLegacy = [
-      { id: 'sample-2026-08-22', date: '2026-08-22', caloIn: 1850, protein: 95, carbs: 160, fats: 70, fiber: 25, workoutDuration: 4000, workoutCalo: 300, caloOut: 1600, note: 'Phone custom edit' }
+      { ...tpl, id: `legacy-${tpl.date}`, caloIn: 1850, protein: 95, carbs: 160, fats: 70, fiber: 25, workoutDuration: 4000, workoutCalo: 300, caloOut: 1600, note: 'Phone custom edit', timestampConfidence: undefined, updatedAt: undefined, createdAt: undefined }
     ];
 
     const migratedDesktop = rawDesktopLegacy.map(l => {
@@ -273,9 +276,9 @@ async function runAllTests() {
     assert.strictEqual(migratedPhone[0].timestampConfidence, 'legacy_inferred');
 
     const merged = mergeLogsConflictSafe(migratedDesktop, migratedPhone);
-    const result22 = merged.find(l => l.date === '2026-08-22');
-    assert.strictEqual(result22?.caloIn, 1850, 'Phone custom legacy edit must beat Desktop unmodified sample');
-    assert.strictEqual(result22?.note, 'Phone custom edit');
+    const resultMerged = merged.find(l => l.date === tpl.date);
+    assert.strictEqual(resultMerged?.caloIn, 1850, 'Phone custom legacy edit must beat Desktop unmodified sample');
+    assert.strictEqual(resultMerged?.note, 'Phone custom edit');
     console.log('✅ Scenario I PASSED!\n');
   }
 
@@ -1225,7 +1228,67 @@ async function runAllTests() {
     console.log('✅ Scenario Y PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Y) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario Z: P0 Accuracy — Valid-Day Denominators, Portion Conversion, Plot Nulls & Privacy
+  {
+    console.log('Testing Scenario Z: P0 valid-day averages, portion mode conversion & privacy defaults');
+
+    // Z.1: 10 days with TDEE 1400 + 11th day with meals only (caloOut = 0) -> avgCaloOut must stay 1400 (NOT 1272!)
+    const tenComplete = Array.from({ length: 10 }, (_, idx) => ({
+      id: `z-${idx}`,
+      date: `2026-12-${String(idx + 10).padStart(2, '0')}`,
+      caloIn: 1300,
+      protein: 95,
+      carbs: 140,
+      fats: 60,
+      fiber: 20,
+      workoutDuration: 2700,
+      workoutCalo: 200,
+      caloOut: 1400,
+    }));
+    const eleventhMealOnly = {
+      id: 'z-11',
+      date: '2026-12-20',
+      caloIn: 1300,
+      protein: 95,
+      carbs: 140,
+      fats: 60,
+      fiber: 20,
+      workoutDuration: 0,
+      workoutCalo: 0,
+      caloOut: 0,
+    };
+    const p0Summary = calculateSummary([...tenComplete, eleventhMealOnly]);
+    assert.strictEqual(p0Summary.totalDays, 11);
+    assert.strictEqual(p0Summary.validCaloOutDays, 10);
+    assert.strictEqual(p0Summary.validCaloInDays, 11);
+    assert.strictEqual(p0Summary.validBalanceDays, 10);
+    assert.strictEqual(p0Summary.avgCaloOut, 1400, 'Missing TDEE on day 11 must NOT dilute avgCaloOut to 1272');
+    assert.strictEqual(p0Summary.avgCaloIn, 1300);
+
+    // Chart data marks missing TDEE as null plot instead of 0 drop
+    const chartPoints = processChartData([...tenComplete, eleventhMealOnly]);
+    const day11Chart = chartPoints.find(p => p.dateStr === '2026-12-20');
+    assert.strictEqual(day11Chart?.hasCaloOut, false);
+    assert.strictEqual(day11Chart?.caloOutPlot, null);
+    assert.strictEqual(day11Chart?.caloInPlot, 1300);
+
+    // Z.2: Lossless portion conversion (Pho bo 550g: 0.5 serving <-> 275g)
+    const toGrams = convertPortionBetweenModes('serving', 'grams', '0.5', 550);
+    assert.strictEqual(toGrams, '275');
+    const backToServing = convertPortionBetweenModes('grams', 'serving', toGrams, 550);
+    assert.strictEqual(backToServing, '0.5');
+
+    // Z.3: Privacy & negative number clamp
+    assert.ok(!DEMO_DEFAULT_PROFILE.name.includes('Uyên'), 'Public default profile must not embed personal name');
+    const clamped = sanitizeLog({ date: '2026-12-21', caloIn: -200, protein: -5, caloOut: 1500 });
+    assert.strictEqual(clamped?.caloIn, 0);
+    assert.strictEqual(clamped?.protein, 0);
+    assert.strictEqual(clamped?.tdeeSource, 'manual');
+
+    console.log('✅ Scenario Z PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

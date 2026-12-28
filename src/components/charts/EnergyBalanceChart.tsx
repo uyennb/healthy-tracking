@@ -46,10 +46,11 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
-      const caloIn = payload.find((p: any) => p.dataKey === 'caloIn')?.value || 0;
-      const caloOut = payload.find((p: any) => p.dataKey === 'caloOut')?.value || 0;
-      const hasComplete = caloIn > 0 && caloOut > 0;
-      const diff = caloIn - caloOut;
+      const row = payload[0]?.payload as AggregatedData | undefined;
+      const caloIn = row?.hasCaloIn ? row.caloIn : null;
+      const caloOut = row?.hasCaloOut ? row.caloOut : null;
+      const hasComplete = caloIn !== null && caloOut !== null;
+      const diff = hasComplete ? caloIn - caloOut : 0;
 
       const diffText = !hasComplete
         ? (language === 'vi' ? 'Chưa đủ Calo-In & TDEE' : 'Incomplete (needs both)')
@@ -63,11 +64,15 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
           <div className="space-y-1 font-medium">
             <div className="flex items-center justify-between gap-4">
               <span className="text-[#38BDF8]">{t.legendCaloIn}:</span>
-              <span className="font-extrabold">{caloIn.toLocaleString(numLoc)} kcal</span>
+              <span className="font-extrabold">
+                {caloIn !== null ? `${caloIn.toLocaleString(numLoc)} kcal` : (language === 'vi' ? 'Chưa ghi nhận' : 'Not logged')}
+              </span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-[#FF3B5C]">{t.legendCaloOut}:</span>
-              <span className="font-extrabold">{caloOut.toLocaleString(numLoc)} kcal</span>
+              <span className="font-extrabold">
+                {caloOut !== null ? `${caloOut.toLocaleString(numLoc)} kcal` : (language === 'vi' ? 'Chưa ghi nhận' : 'Not logged')}
+              </span>
             </div>
             <div className="pt-1.5 border-t border-white/10 flex items-center justify-between gap-4">
               <span>{t.netBalance}:</span>
@@ -114,8 +119,8 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
               <YAxis unit=" kcal" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Bar dataKey="caloIn" name={t.legendCaloIn} fill="url(#barCaloIn)" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="caloOut" name={t.legendCaloOut} fill="url(#barCaloOut)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="caloInPlot" name={t.legendCaloIn} fill="url(#barCaloIn)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="caloOutPlot" name={t.legendCaloOut} fill="url(#barCaloOut)" radius={[6, 6, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={data} margin={{ top: 10, right: 10, left: 15, bottom: 0 }}>
@@ -124,8 +129,8 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
               <YAxis unit=" kcal" tick={{ fontSize: 10, fill: tickColor }} axisLine={false} tickLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', fontWeight: 500, color: tickColor }} />
-              <Line type="monotone" dataKey="caloIn" name={t.legendCaloIn} stroke="#3B82F6" strokeWidth={2.75} dot={{ r: 3.5 }} />
-              <Line type="monotone" dataKey="caloOut" name={t.legendCaloOut} stroke="#F43F5E" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line connectNulls={false} type="monotone" dataKey="caloInPlot" name={t.legendCaloIn} stroke="#3B82F6" strokeWidth={2.75} dot={{ r: 3.5 }} />
+              <Line connectNulls={false} type="monotone" dataKey="caloOutPlot" name={t.legendCaloOut} stroke="#F43F5E" strokeWidth={2.75} dot={{ r: 3.5 }} />
             </LineChart>
           )}
         </ResponsiveContainer>

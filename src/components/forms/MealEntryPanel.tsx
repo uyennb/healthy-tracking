@@ -25,6 +25,7 @@ import {
   deleteCustomFood,
 } from '../../data/foodDatabase';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { convertPortionBetweenModes, normalizeDecimalDraft } from '../../utils/mealLogUtils';
 import {
   analyzeFoodPhoto,
   compressFoodImageFile,
@@ -215,6 +216,28 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setServingMultiplier('1');
     setCustomGrams(String(food.servingGrams || 100));
     setSaveOnlineToLibrary(food.id.startsWith('off-'));
+  };
+
+  const handleSwitchPortionMode = (nextMode: 'serving' | 'grams') => {
+    if (!selectedFood || nextMode === portionMode) return;
+    if (nextMode === 'grams') {
+      const convertedGrams = convertPortionBetweenModes(
+        'serving',
+        'grams',
+        servingMultiplier,
+        selectedFood.servingGrams
+      );
+      setCustomGrams(convertedGrams);
+    } else {
+      const convertedServings = convertPortionBetweenModes(
+        'grams',
+        'serving',
+        customGrams,
+        selectedFood.servingGrams
+      );
+      setServingMultiplier(convertedServings);
+    }
+    setPortionMode(nextMode);
   };
 
   const selectedGrams = useMemo(() => {
@@ -902,7 +925,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
               <div className="grid grid-cols-2 gap-1.5 glass-subcard p-1 rounded-lg">
                 <button
                   type="button"
-                  onClick={() => setPortionMode('serving')}
+                  onClick={() => handleSwitchPortionMode('serving')}
                   className={`py-1 rounded-md text-[11px] font-medium ${
                     portionMode === 'serving' ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold' : 'text-slate-500 dark:text-slate-400'
                   }`}
@@ -911,7 +934,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPortionMode('grams')}
+                  onClick={() => handleSwitchPortionMode('grams')}
                   className={`py-1 rounded-md text-[11px] font-medium ${
                     portionMode === 'grams' ? 'glass-btn text-amber-600 dark:text-[#FACC15] font-semibold' : 'text-slate-500 dark:text-slate-400'
                   }`}
@@ -940,7 +963,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                     type="text"
                     inputMode="decimal"
                     value={servingMultiplier}
-                    onChange={e => setServingMultiplier(e.target.value)}
+                    onChange={e => setServingMultiplier(normalizeDecimalDraft(e.target.value, true))}
                     className="w-16 glass-subcard rounded-lg px-2 py-1.5 text-xs font-semibold text-center text-slate-900 dark:text-white"
                   />
                 </div>
@@ -965,7 +988,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       type="text"
                       inputMode="decimal"
                       value={customGrams}
-                      onChange={e => setCustomGrams(e.target.value)}
+                      onChange={e => setCustomGrams(normalizeDecimalDraft(e.target.value, true))}
                       className="w-full glass-subcard rounded-lg px-2.5 py-1.5 text-xs font-semibold text-right pr-6 text-slate-900 dark:text-white"
                     />
                     <span className="absolute right-2 top-1.5 text-[11px] text-slate-400">g</span>

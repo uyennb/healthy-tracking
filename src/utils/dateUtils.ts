@@ -104,21 +104,87 @@ export function processChartData(logs: DailyLog[]): AggregatedData[] {
       }
     } catch {}
 
+    const caloIn = Number(log.caloIn) || 0;
+    const caloOut = Number(log.caloOut) || 0;
+    const protein = Number(log.protein) || 0;
+    const carbs = Number(log.carbs) || 0;
+    const fats = Number(log.fats) || 0;
+    const fiber = Number(log.fiber) || 0;
+    const workoutDuration = Number(log.workoutDuration) || 0;
+    const workoutCalo = Number(log.workoutCalo) || 0;
+
+    const hasCaloIn = hasRecordedNutrition(log);
+    const hasCaloOut = hasRecordedTdee(log);
+    const hasWorkout = hasRecordedWorkout(log);
+
     return {
       label,
       dateStr: log.date,
-      caloIn: Number(log.caloIn) || 0,
-      caloOut: Number(log.caloOut) || 0,
-      deficit: (Number(log.caloIn) || 0) - (Number(log.caloOut) || 0),
-      protein: Number(log.protein) || 0,
-      carbs: Number(log.carbs) || 0,
-      fats: Number(log.fats) || 0,
-      fiber: Number(log.fiber) || 0,
-      workoutDuration: Number(log.workoutDuration) || 0,
-      workoutCalo: Number(log.workoutCalo) || 0,
+      caloIn,
+      caloOut,
+      deficit: caloIn - caloOut,
+      protein,
+      carbs,
+      fats,
+      fiber,
+      workoutDuration,
+      workoutCalo,
       count: 1,
+      hasCaloIn,
+      hasCaloOut,
+      hasWorkout,
+      caloInPlot: hasCaloIn ? caloIn : null,
+      caloOutPlot: hasCaloOut ? caloOut : null,
+      proteinPlot: hasCaloIn ? protein : null,
+      carbsPlot: hasCaloIn ? carbs : null,
+      fatsPlot: hasCaloIn ? fats : null,
+      fiberPlot: hasCaloIn ? fiber : null,
+      workoutDurationPlot: hasWorkout ? workoutDuration : null,
+      workoutCaloPlot: hasWorkout ? workoutCalo : null,
     };
   });
+}
+
+/**
+ * Check whether nutrition intake was actually recorded for a log
+ * (distinguishes unrecorded day from genuine 0 intake).
+ */
+export function hasRecordedNutrition(
+  log?: Pick<DailyLog, 'caloIn' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'meals'> | null
+): boolean {
+  if (!log) return false;
+  return (
+    (Number(log.caloIn) || 0) > 0 ||
+    (Number(log.protein) || 0) > 0 ||
+    (Number(log.carbs) || 0) > 0 ||
+    (Number(log.fats) || 0) > 0 ||
+    (Number(log.fiber) || 0) > 0 ||
+    (Array.isArray(log.meals) && log.meals.length > 0)
+  );
+}
+
+/**
+ * Check whether TDEE expenditure (caloOut > 0) was recorded for a log.
+ */
+export function hasRecordedTdee(
+  log?: Pick<DailyLog, 'caloOut'> | null
+): boolean {
+  if (!log) return false;
+  return (Number(log.caloOut) || 0) > 0;
+}
+
+/**
+ * Check whether workout activity was recorded for a log.
+ */
+export function hasRecordedWorkout(
+  log?: Pick<DailyLog, 'workoutDuration' | 'workoutCalo' | 'workouts'> | null
+): boolean {
+  if (!log) return false;
+  return (
+    (Number(log.workoutDuration) || 0) > 0 ||
+    (Number(log.workoutCalo) || 0) > 0 ||
+    (Array.isArray(log.workouts) && log.workouts.length > 0)
+  );
 }
 
 /**
@@ -133,13 +199,17 @@ export function hasCompleteEnergyBalanceData(
 }
 
 /**
- * Calculate totals and averages over filtered logs
+ * Calculate totals and averages strictly over valid recorded days per metric
+ * (prevents unrecorded/incomplete days from diluting TDEE, Calo-In, macros, or workout averages as 0).
  */
 export function calculateSummary(logs: DailyLog[]) {
   if (logs.length === 0) {
     return {
       totalDays: 0,
       validBalanceDays: 0,
+      validCaloInDays: 0,
+      validCaloOutDays: 0,
+      validWorkoutDays: 0,
       totalDeficit: 0,
       avgCaloIn: 0,
       avgCaloOut: 0,
@@ -156,48 +226,61 @@ export function calculateSummary(logs: DailyLog[]) {
   }
 
   const count = logs.length;
+  const nutritionLogs = logs.filter(hasRecordedNutrition);
+  const tdeeLogs = logs.filter(hasRecordedTdee);
+  const workoutLogs = logs.filter(hasRecordedWorkout);
   const validBalanceLogs = logs.filter(hasCompleteEnergyBalanceData);
+
+  const validCaloInDays = nutritionLogs.length;
+  const validCaloOutDays = tdeeLogs.length;
+  const validWorkoutDays = workoutLogs.length;
   const validBalanceDays = validBalanceLogs.length;
+
   const totalDeficit = validBalanceLogs.reduce(
     (acc, curr) => acc + ((Number(curr.caloIn) || 0) - (Number(curr.caloOut) || 0)),
     0
   );
 
-  const sum = logs.reduce((acc, curr) => ({
-    caloIn: acc.caloIn + curr.caloIn,
-    caloOut: acc.caloOut + curr.caloOut,
-    protein: acc.protein + curr.protein,
-    carbs: acc.carbs + curr.carbs,
-    fats: acc.fats + curr.fats,
-    fiber: acc.fiber + curr.fiber,
-    workoutDuration: acc.workoutDuration + curr.workoutDuration,
-    workoutCalo: acc.workoutCalo + curr.workoutCalo,
-  }), {
-    caloIn: 0,
-    caloOut: 0,
-    protein: 0,
-    carbs: 0,
-    fats: 0,
-    fiber: 0,
-    workoutDuration: 0,
-    workoutCalo: 0,
-  });
+  const nutritionSum = nutritionLogs.reduce(
+    (acc, curr) => ({
+      caloIn: acc.caloIn + (Number(curr.caloIn) || 0),
+      protein: acc.protein + (Number(curr.protein) || 0),
+      carbs: acc.carbs + (Number(curr.carbs) || 0),
+      fats: acc.fats + (Number(curr.fats) || 0),
+      fiber: acc.fiber + (Number(curr.fiber) || 0),
+    }),
+    { caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 }
+  );
+
+  const sumCaloOut = tdeeLogs.reduce((acc, curr) => acc + (Number(curr.caloOut) || 0), 0);
+  const workoutSum = workoutLogs.reduce(
+    (acc, curr) => ({
+      workoutDuration: acc.workoutDuration + (Number(curr.workoutDuration) || 0),
+      workoutCalo: acc.workoutCalo + (Number(curr.workoutCalo) || 0),
+    }),
+    { workoutDuration: 0, workoutCalo: 0 }
+  );
+
+  const round1 = (val: number) => Math.round(val * 10) / 10;
 
   return {
     totalDays: count,
     validBalanceDays,
+    validCaloInDays,
+    validCaloOutDays,
+    validWorkoutDays,
     totalDeficit: Math.round(totalDeficit),
-    avgCaloIn: Math.round(sum.caloIn / count),
-    avgCaloOut: Math.round(sum.caloOut / count),
+    avgCaloIn: validCaloInDays > 0 ? Math.round(nutritionSum.caloIn / validCaloInDays) : 0,
+    avgCaloOut: validCaloOutDays > 0 ? Math.round(sumCaloOut / validCaloOutDays) : 0,
     avgDeficit: validBalanceDays > 0 ? Math.round(totalDeficit / validBalanceDays) : 0,
-    avgProtein: Math.round(sum.protein / count),
-    avgCarbs: Math.round(sum.carbs / count),
-    avgFats: Math.round(sum.fats / count),
-    avgFiber: Math.round(sum.fiber / count),
-    totalWorkoutDuration: sum.workoutDuration,
-    avgWorkoutDuration: Math.round(sum.workoutDuration / count),
-    totalWorkoutCalo: sum.workoutCalo,
-    avgWorkoutCalo: Math.round(sum.workoutCalo / count),
+    avgProtein: validCaloInDays > 0 ? round1(nutritionSum.protein / validCaloInDays) : 0,
+    avgCarbs: validCaloInDays > 0 ? round1(nutritionSum.carbs / validCaloInDays) : 0,
+    avgFats: validCaloInDays > 0 ? round1(nutritionSum.fats / validCaloInDays) : 0,
+    avgFiber: validCaloInDays > 0 ? round1(nutritionSum.fiber / validCaloInDays) : 0,
+    totalWorkoutDuration: workoutSum.workoutDuration,
+    avgWorkoutDuration: validWorkoutDays > 0 ? Math.round(workoutSum.workoutDuration / validWorkoutDays) : 0,
+    totalWorkoutCalo: workoutSum.workoutCalo,
+    avgWorkoutCalo: validWorkoutDays > 0 ? Math.round(workoutSum.workoutCalo / validWorkoutDays) : 0,
   };
 }
 

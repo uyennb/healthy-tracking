@@ -15,7 +15,12 @@ import {
 import { addDays, format, parseISO } from 'date-fns';
 import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
 import { DEFAULT_GOALS } from '../../utils/storageUtils';
-import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData } from '../../utils/dateUtils';
+import {
+  formatWorkoutDurationHMS,
+  hasCompleteEnergyBalanceData,
+  hasRecordedNutrition,
+  hasRecordedTdee,
+} from '../../utils/dateUtils';
 import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
@@ -113,7 +118,7 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
       label: 'Protein (g)',
       val: protein,
       set: setProtein,
-      accent: 'text-emerald-600 dark:text-[#34D399]',
+      accent: 'text-sky-600 dark:text-[#60A5FA]',
     },
     {
       label: 'Carbs (g)',
@@ -131,7 +136,7 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
       label: 'Fiber (g)',
       val: fiber,
       set: setFiber,
-      accent: 'text-teal-600 dark:text-[#2DD4BF]',
+      accent: 'text-emerald-600 dark:text-[#34D399]',
     },
   ];
 
@@ -390,9 +395,18 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     const dMeals = dLog?.meals || [];
 
     const dHasAny = Boolean(dLog);
-    const dHasValid = hasCompleteEnergyBalanceData({ caloIn: dCaloIn, caloOut: dCaloOut });
+    const dHasNutrition = hasRecordedNutrition(dLog);
+    const dHasSavedTdee = hasRecordedTdee(dLog);
+    const dHasValid = dHasNutrition && dCaloOut > 0;
     const dNet = dCaloIn - dCaloOut;
     const dIsDeficit = dNet <= 0;
+    const dTdeeSourceLabel = dIsEstTdee
+      ? isVI ? 'Tạm tính' : 'Estimated'
+      : dLog?.whoopSyncedAt || dLog?.tdeeSource === 'whoop'
+      ? 'WHOOP'
+      : dHasSavedTdee
+      ? isVI ? 'Tự nhập' : 'Logged'
+      : null;
 
     const radius = 48;
     const circumference = 2 * Math.PI * radius;
@@ -439,8 +453,8 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         label: 'Protein',
         val: dProtein,
         ref: Math.max(1, activeGoals.targetProtein),
-        bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
-        text: 'text-emerald-600 dark:text-[#34D399]',
+        bar: 'bg-gradient-to-r from-[#60A5FA] to-[#3B82F6]',
+        text: 'text-sky-600 dark:text-[#60A5FA]',
       },
       {
         label: 'Carbs',
@@ -460,8 +474,8 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
         label: 'Fiber',
         val: dFiber,
         ref: Math.max(1, activeGoals.targetFiber),
-        bar: 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488]',
-        text: 'text-teal-600 dark:text-[#2DD4BF]',
+        bar: 'bg-gradient-to-r from-[#34D399] to-[#10B981]',
+        text: 'text-emerald-600 dark:text-[#34D399]',
       },
     ];
 
@@ -620,9 +634,11 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2 tabular-nums">
-              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
                 {!dHasValid
-                  ? (dCaloIn > 0 ? (isVI ? 'Chờ TDEE' : 'No TDEE') : dCaloOut > 0 ? (isVI ? 'Chờ ăn' : 'No In') : 'Balance')
+                  ? (dHasNutrition ? (isVI ? 'Chờ TDEE' : 'No TDEE') : dCaloOut > 0 ? (isVI ? 'Chờ ăn' : 'No In') : (isVI ? 'Cân bằng' : 'Balance'))
+                  : dIsEstTdee
+                  ? (isVI ? (dIsDeficit ? 'Tạm thâm' : 'Tạm dư') : (dIsDeficit ? 'Est. Def' : 'Est. Sur'))
                   : dIsDeficit
                   ? t.deficitLabel
                   : t.surplusLabel}
@@ -641,7 +657,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                   : `${dIsDeficit ? '-' : '+'}${Math.abs(dNet).toLocaleString(numLoc)}`}
               </span>
               <span className="text-[9px] font-normal text-slate-400 dark:text-slate-400">
-                {dCaloOut > 0 && dCaloIn > 0 ? `${Math.round(rawRatio * 100)}% TDEE` : 'kcal'}
+                {dHasValid ? `${Math.round(rawRatio * 100)}% TDEE` : 'kcal'}
               </span>
             </div>
           </div>
@@ -654,8 +670,16 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                   <span>{isVI ? 'Nạp vào' : 'Calo-In'}</span>
                 </div>
                 <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
-                  {dCaloIn.toLocaleString(numLoc)}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">kcal</span>
+                  {dHasNutrition ? (
+                    <>
+                      {dCaloIn.toLocaleString(numLoc)}{' '}
+                      <span className="text-[11px] font-normal text-slate-400">kcal</span>
+                    </>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500 text-base font-medium">
+                      -- <span className="text-[11px] font-normal">{isVI ? 'chưa ghi' : 'not logged'}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -679,7 +703,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <div>
                 <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <span className="w-2 h-2 rounded-full bg-[#F43F5E] shadow-[0_0_8px_rgba(244,63,94,0.75)]" />
-                  <span>TDEE</span>
+                  <span>{dIsEstTdee ? (isVI ? 'TDEE tạm tính' : 'Est. TDEE') : 'TDEE'}</span>
                   {dIsEstTdee && (
                     <span className="text-[9px] font-normal normal-case tracking-normal text-slate-400 dark:text-slate-400">
                       ({isVI ? `đến ${dLiveTdee.timeLabel}` : `by ${dLiveTdee.timeLabel}`})
@@ -687,14 +711,33 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                   )}
                 </div>
                 <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
-                  {dIsEstTdee ? `~${dCaloOut.toLocaleString(numLoc)}` : dCaloOut.toLocaleString(numLoc)}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">kcal</span>
+                  {dCaloOut > 0 ? (
+                    <>
+                      {dIsEstTdee ? `~${dCaloOut.toLocaleString(numLoc)}` : dCaloOut.toLocaleString(numLoc)}{' '}
+                      <span className="text-[11px] font-normal text-slate-400">kcal</span>
+                    </>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500 text-base font-medium">
+                      -- <span className="text-[11px] font-normal">{isVI ? 'chưa ghi' : 'not logged'}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {dLog?.whoopSyncedAt && (
-                <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
-                  WHOOP
+              {dTdeeSourceLabel && (
+                <span
+                  title={
+                    isVI
+                      ? 'Tổng TDEE đã bao gồm cả năng lượng tập luyện (không cộng trùng)'
+                      : 'Total TDEE already includes workout burn (not double-counted)'
+                  }
+                  className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    dIsEstTdee
+                      ? 'bg-slate-500/12 text-slate-500 dark:text-slate-300 border-slate-400/25'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30'
+                  }`}
+                >
+                  {dTdeeSourceLabel}
                 </span>
               )}
             </div>

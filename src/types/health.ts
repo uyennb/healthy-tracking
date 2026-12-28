@@ -41,6 +41,26 @@ export interface FoodItem {
   isCustom?: boolean;
 }
 
+export type TdeeSource = 'whoop' | 'manual' | 'estimated';
+
+export interface WorkoutSession {
+  id: string;
+  sportName: string;
+  durationSeconds: number;
+  calories: number;
+  source?: 'whoop' | 'manual' | 'garmin' | 'import';
+  startedAt?: string;
+  note?: string;
+}
+
+export interface MealGroup {
+  id: string;
+  name: string;
+  mealType?: 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'other';
+  items: MealEntry[];
+  createdAt: string;
+}
+
 export interface DailyLog {
   id: string;
   date: string; // ISO format 'YYYY-MM-DD'
@@ -52,9 +72,13 @@ export interface DailyLog {
   workoutDuration: number; // seconds
   workoutCalo: number; // kcal
   caloOut: number; // TDEE in kcal
+  tdeeSource?: TdeeSource;
   note?: string;
   meals?: MealEntry[];
+  mealGroups?: MealGroup[];
+  workouts?: WorkoutSession[];
   whoopSyncedAt?: string;
+  schemaVersion?: number;
   createdAt?: string; // ISO 8601 format
   updatedAt?: string; // ISO 8601 format
   deletedAt?: string | null; // ISO 8601 format tombstone
@@ -88,6 +112,17 @@ export interface AggregatedData {
   workoutDuration: number;
   workoutCalo: number;
   count: number; // number of days included
+  hasCaloIn?: boolean;
+  hasCaloOut?: boolean;
+  hasWorkout?: boolean;
+  caloInPlot?: number | null;
+  caloOutPlot?: number | null;
+  proteinPlot?: number | null;
+  carbsPlot?: number | null;
+  fatsPlot?: number | null;
+  fiberPlot?: number | null;
+  workoutDurationPlot?: number | null;
+  workoutCaloPlot?: number | null;
 }
 
 export interface UserGoals {

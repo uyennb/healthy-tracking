@@ -42,6 +42,30 @@ export function parseDecimalNumber(raw: string): number {
   return Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
+/**
+ * Lossless unit conversion between 'serving' multiplier and 'grams' for a food item.
+ * Keeps actual food amount unchanged when user switches between portion tabs.
+ */
+export function convertPortionBetweenModes(
+  fromMode: 'serving' | 'grams',
+  toMode: 'serving' | 'grams',
+  rawValue: string,
+  servingGrams: number
+): string {
+  const safeBase = servingGrams > 0 ? servingGrams : 100;
+  const val = parseDecimalNumber(rawValue);
+  if (fromMode === toMode) return rawValue;
+
+  if (fromMode === 'serving' && toMode === 'grams') {
+    const grams = Math.round(val * safeBase);
+    return String(grams);
+  }
+
+  // 'grams' -> 'serving': round to 2 decimal places max (e.g. 275 / 550 -> "0.5")
+  const servings = Math.round((val / safeBase) * 100) / 100;
+  return String(servings);
+}
+
 export function scaleIngredientsAndTotals(
   ingredients: MealIngredient[],
   index: number,
