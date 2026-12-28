@@ -979,6 +979,7 @@ export function App() {
         onSave={handleSaveLog}
         onAddSingleMeal={handleAddSingleMeal}
         initialLog={editingLog}
+        logs={logs}
         language={language}
         whoopConnected={whoopConnected}
         onOpenWhoopSync={() => setIsWhoopModalOpen(true)}

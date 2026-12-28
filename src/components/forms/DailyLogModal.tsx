@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Save,
@@ -14,10 +14,13 @@ import {
   Watch,
   RefreshCw,
   BookmarkPlus,
+  Plus,
+  Clock,
 } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealInputMethod } from '../../types/health';
 import { format } from 'date-fns';
 import { getTranslation } from '../../utils/i18n';
+import { getStoredLogs } from '../../utils/storageUtils';
 import { formatWorkoutDurationHMS, toTotalSeconds, breakSeconds } from '../../utils/dateUtils';
 import { MealEntryPanel } from './MealEntryPanel';
 import { SaveToLibraryButton } from './SaveToLibraryButton';
@@ -42,6 +45,7 @@ interface DailyLogModalProps {
   onSave: (log: Omit<DailyLog, 'id'> & { id?: string }) => void;
   onAddSingleMeal?: (entry: SingleMealSubmission) => void;
   initialLog?: DailyLog | null;
+  logs?: DailyLog[];
   language?: Language;
   whoopConnected?: boolean;
   onOpenWhoopSync?: () => void;
@@ -110,6 +114,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   onSave,
   onAddSingleMeal,
   initialLog,
+  logs,
   language = 'vi',
   whoopConnected = false,
   onOpenWhoopSync,
@@ -193,7 +198,29 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     setDraft(prev => ({ ...prev, [field]: clean }));
   };
 
-  const handleAddMeal = (meal: MealEntry) => {
+  const recentMeals = useMemo(() => {
+    if (!isOpen) return [];
+    const sourceLogs = logs && logs.length > 0 ? logs : getStoredLogs();
+    const sortedLogs = [...sourceLogs]
+      .filter(l => !l.deletedAt && Array.isArray(l.meals) && l.meals.length > 0)
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const seen = new Set<string>();
+    const picked: MealEntry[] = [];
+    for (const day of sortedLogs) {
+      const dayMeals = [...(day.meals || [])].reverse();
+      for (const m of dayMeals) {
+        const key = m.name.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        picked.push(m);
+        if (picked.length >= 10) return picked;
+      }
+    }
+    return picked;
+  }, [logs, isOpen]);
+
+  const handleAddMeal = (meal: MealEntry, keepBuilderOpen = false) => {
     const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
 
     setDraft(prev => ({
@@ -207,7 +234,20 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     }));
 
     setMeals(prev => [...prev, meal]);
-    setActiveMealBuilder(null);
+    if (!keepBuilderOpen) {
+      setActiveMealBuilder(null);
+    }
+  };
+
+  const handleQuickAddRecentMeal = (template: MealEntry) => {
+    handleAddMeal(
+      {
+        ...template,
+        id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      },
+      true
+    );
   };
 
   const handleRemoveMeal = (mealId: string) => {
@@ -528,6 +568,35 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Recent Logged Meals Strip — always visible on top regardless of Photo AI / Search / Recipe */}
+            {recentMeals.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" />
+                  <span>{language === 'vi' ? 'Món đã nhập gần đây:' : 'Recently logged:'}</span>
+                </span>
+                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {recentMeals.map(rm => (
+                    <button
+                      key={`recent-${rm.id}-${rm.name}`}
+                      type="button"
+                      onClick={() => handleQuickAddRecentMeal(rm)}
+                      title={`${rm.name} • ${rm.calories} kcal (P ${rm.protein}g · C ${rm.carbs}g · F ${rm.fats}g)`}
+                      className="flex-shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass-subcard hover:border-amber-500/45 active:scale-95 transition text-[11px] max-w-[200px]"
+                    >
+                      <Plus className="w-3 h-3 text-amber-600 dark:text-[#FACC15] flex-shrink-0" strokeWidth={2.2} />
+                      <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                        {rm.name}
+                      </span>
+                      <span className="text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums flex-shrink-0">
+                        {rm.calories}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -856,7 +925,36 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
+                    {/* Recent Logged Meals Strip — always visible on top regardless of Photo AI / Search / Recipe */}
+            {recentMeals.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" />
+                  <span>{language === 'vi' ? 'Món đã nhập gần đây:' : 'Recently logged:'}</span>
+                </span>
+                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {recentMeals.map(rm => (
+                    <button
+                      key={`recent-${rm.id}-${rm.name}`}
+                      type="button"
+                      onClick={() => handleQuickAddRecentMeal(rm)}
+                      title={`${rm.name} • ${rm.calories} kcal (P ${rm.protein}g · C ${rm.carbs}g · F ${rm.fats}g)`}
+                      className="flex-shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass-subcard hover:border-amber-500/45 active:scale-95 transition text-[11px] max-w-[200px]"
+                    >
+                      <Plus className="w-3 h-3 text-amber-600 dark:text-[#FACC15] flex-shrink-0" strokeWidth={2.2} />
+                      <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                        {rm.name}
+                      </span>
+                      <span className="text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums flex-shrink-0">
+                        {rm.calories}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2">
                       <div>
                         <input
                           ref={hoursInputRef}
