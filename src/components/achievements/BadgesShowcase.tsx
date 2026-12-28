@@ -694,7 +694,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   />
                 </div>
 
-                <div className="-mt-3 text-[40px] font-bold tracking-tight leading-none text-white tabular-nums drop-shadow-md">
+                <div className="mt-3 text-[40px] font-bold tracking-tight leading-none text-white tabular-nums drop-shadow-md">
                   {selectedBadge.heroMetric}
                 </div>
 

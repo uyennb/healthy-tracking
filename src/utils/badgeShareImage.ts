@@ -525,7 +525,7 @@ export async function generateBadgeShareImage(
     {
       label: isVI ? 'NGÀY TẬP LUYỆN' : 'WORKOUT DAYS',
       value: `${summary.totalWorkoutDays} ${isVI ? 'buổi' : 'sessions'}`,
-      accent: '#A78BFA',
+      accent: '#34D399',
     },
   ];
 
