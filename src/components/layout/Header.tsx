@@ -1,8 +1,7 @@
 import React from 'react';
-import { Flame, RefreshCw, Sun, Moon } from 'lucide-react';
+import { RefreshCw, Sun, Moon } from 'lucide-react';
 import { Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
-import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 
 interface HeaderProps {
   language: Language;
@@ -26,9 +25,52 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#12161D]/80 backdrop-blur-2xl border-b border-slate-200/80 dark:border-white/[0.08] px-4 py-2.5 transition-colors">
       <div className="app-header-container max-w-4xl mx-auto flex items-center justify-between gap-2">
-        {/* Clean WHOOP-inspired Brand Lockup (Gold Scallop + Gold Flame) */}
-        <div className="flex items-center gap-2 min-w-0">
-          <WhoopBadgeIcon icon={Flame} tone="gold" size="md" iconFill={true} />
+        {/* Brand Lockup matching Home Screen Icon: 12-lobe Gold Scallop + Ombre Flame with Crisp White Outline */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="relative flex-shrink-0 w-9 h-9 flex items-center justify-center">
+            <svg viewBox="0 0 64 64" className="w-full h-full drop-shadow-[0_0_8px_rgba(245,158,11,0.35)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hdrGoldBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FEF3C7" />
+                  <stop offset="48%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+                <linearGradient id="hdrFlameOmbre" x1="15%" y1="10%" x2="85%" y2="95%">
+                  <stop offset="0%" stopColor="#FDE68A" />
+                  <stop offset="50%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#D97706" />
+                </linearGradient>
+              </defs>
+              {/* 12-lobe scalloped gold medallion */}
+              <path
+                d="M 58.0 32.0 Q 61.0 39.8 54.5 45.0 Q 53.2 53.2 45.0 54.5 Q 39.8 61.0 32.0 58.0 Q 24.2 61.0 19.0 54.5 Q 10.8 53.2 9.5 45.0 Q 3.0 39.8 6.0 32.0 Q 3.0 24.2 9.5 19.0 Q 10.8 10.8 19.0 9.5 Q 24.2 3.0 32.0 6.0 Q 39.8 3.0 45.0 9.5 Q 53.2 10.8 54.5 19.0 Q 61.0 24.2 58.0 32.0 Z"
+                fill="rgba(245, 158, 11, 0.16)"
+                stroke="url(#hdrGoldBezel)"
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r="21"
+                fill="#12161D"
+                stroke="url(#hdrGoldBezel)"
+                strokeWidth="1.35"
+                strokeOpacity="0.72"
+              />
+              {/* Ombre Gold Flame with Crisp White/Cream Outline */}
+              <g transform="translate(17, 16.5) scale(1.25)">
+                <path
+                  d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
+                  fill="url(#hdrFlameOmbre)"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            </svg>
+          </div>
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="font-semibold text-slate-900 dark:text-white text-[17px] tracking-tight leading-none">
               NutriFit

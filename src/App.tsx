@@ -113,7 +113,11 @@ export function App() {
   });
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
-  const [tabSwipeOffset, setTabSwipeOffset] = useState<number>(0);
+  const [tabDragPx, setTabDragPx] = useState<number>(0);
+  const [isTabAnimating, setIsTabAnimating] = useState<boolean>(false);
+  const [tabViewportWidth, setTabViewportWidth] = useState<number>(390);
+  const mainViewportRef = useRef<HTMLElement>(null);
+  const tabTransitionTimerRef = useRef<number | null>(null);
   const tabSwipeRef = useRef<{
     x: number;
     y: number;
@@ -121,6 +125,14 @@ export function App() {
     locked: 'x' | 'y' | null;
   } | null>(null);
   const TAB_ORDER: TabType[] = ['dashboard', 'charts', 'table', 'profile'];
+
+  useEffect(() => {
+    return () => {
+      if (tabTransitionTimerRef.current !== null) {
+        window.clearTimeout(tabTransitionTimerRef.current);
+      }
+    };
+  }, []);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('bar');
   const [chartCategory, setChartCategory] = useState<'all' | ChartCategory>('all');
 
@@ -788,6 +800,7 @@ export function App() {
   const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (
       e.touches.length !== 1 ||
+      isTabAnimating ||
       isAddModalOpen ||
       isDataModalOpen ||
       isSyncModalOpen ||
@@ -797,6 +810,8 @@ export function App() {
       tabSwipeRef.current = null;
       return;
     }
+    const w = mainViewportRef.current?.offsetWidth || window.innerWidth || 390;
+    setTabViewportWidth(w);
     tabSwipeRef.current = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,
@@ -807,46 +822,265 @@ export function App() {
 
   const handleMainTouchMove = (e: React.TouchEvent<HTMLElement>) => {
     const state = tabSwipeRef.current;
-    if (!state || e.touches.length !== 1) return;
+    if (!state || e.touches.length !== 1 || isTabAnimating) return;
     const dx = e.touches[0].clientX - state.x;
     const dy = e.touches[0].clientY - state.y;
 
     if (!state.locked) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      state.locked = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y';
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      state.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
     }
 
     if (state.locked !== 'x') return;
 
     const currentIdx = TAB_ORDER.indexOf(activeTab);
+    const w = tabViewportWidth || 390;
     if ((dx < 0 && currentIdx >= TAB_ORDER.length - 1) || (dx > 0 && currentIdx <= 0)) {
-      setTabSwipeOffset(Math.max(-16, Math.min(16, dx * 0.12)));
+      // Edge rubber-band when already on first/last tab
+      setTabDragPx(Math.max(-28, Math.min(28, dx * 0.2)));
     } else {
-      setTabSwipeOffset(Math.max(-88, Math.min(88, dx * 0.3)));
+      setTabDragPx(Math.max(-w, Math.min(w, dx)));
     }
+  };
+
+  const settleTabCancel = () => {
+    if (tabTransitionTimerRef.current !== null) {
+      window.clearTimeout(tabTransitionTimerRef.current);
+      tabTransitionTimerRef.current = null;
+    }
+    setIsTabAnimating(true);
+    setTabDragPx(0);
+    tabTransitionTimerRef.current = window.setTimeout(() => {
+      tabTransitionTimerRef.current = null;
+      setIsTabAnimating(false);
+    }, 220);
+  };
+
+  const commitTabSwipe = (nextTab: TabType, targetPx: number) => {
+    if (tabTransitionTimerRef.current !== null) {
+      window.clearTimeout(tabTransitionTimerRef.current);
+      tabTransitionTimerRef.current = null;
+    }
+    setIsTabAnimating(true);
+    setTabDragPx(targetPx);
+    tabTransitionTimerRef.current = window.setTimeout(() => {
+      tabTransitionTimerRef.current = null;
+      setIsTabAnimating(false);
+      setTabDragPx(0);
+      setActiveTab(nextTab);
+      window.scrollTo({ top: 0 });
+    }, 250);
   };
 
   const handleMainTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
     const state = tabSwipeRef.current;
     tabSwipeRef.current = null;
-    setTabSwipeOffset(0);
-    if (!state || state.locked !== 'x' || e.changedTouches.length === 0) return;
+    if (!state) return;
+
+    if (state.locked !== 'x' || e.changedTouches.length === 0) {
+      if (tabDragPx !== 0) settleTabCancel();
+      return;
+    }
 
     const dx = e.changedTouches[0].clientX - state.x;
     const elapsed = Math.max(1, Date.now() - state.time);
     const velocity = Math.abs(dx) / elapsed;
-    const triggered = Math.abs(dx) >= 60 || (velocity >= 0.38 && Math.abs(dx) >= 28);
-    if (!triggered) return;
+    const w = mainViewportRef.current?.offsetWidth || tabViewportWidth || 390;
+    const triggered = Math.abs(dx) >= Math.max(60, w * 0.22) || (velocity >= 0.32 && Math.abs(dx) >= 24);
+    if (!triggered) {
+      settleTabCancel();
+      return;
+    }
 
     const currentIdx = TAB_ORDER.indexOf(activeTab);
     if (dx < 0 && currentIdx < TAB_ORDER.length - 1) {
-      setActiveTab(TAB_ORDER[currentIdx + 1]);
-      window.scrollTo({ top: 0 });
+      commitTabSwipe(TAB_ORDER[currentIdx + 1], -w);
     } else if (dx > 0 && currentIdx > 0) {
-      setActiveTab(TAB_ORDER[currentIdx - 1]);
-      window.scrollTo({ top: 0 });
+      commitTabSwipe(TAB_ORDER[currentIdx - 1], w);
+    } else {
+      settleTabCancel();
     }
   };
+
+  const renderTabContent = (tab: TabType) => {
+    if (tab === 'profile') {
+      return (
+        <ProfileView
+          profile={profile}
+          logs={logs}
+          onSaveProfile={handleSaveProfile}
+          language={language}
+          onChangeLanguage={handleChangeLanguage}
+          onOpenDataManagement={() => setIsDataModalOpen(true)}
+          onOpenCloudSync={() => setIsSyncModalOpen(true)}
+          syncCode={syncCode}
+          gdriveConnected={gdriveConnected}
+          gdriveUser={gdriveUser}
+          onOpenWhoopSync={() => setIsWhoopModalOpen(true)}
+          whoopConnected={whoopConnected}
+          whoopUser={whoopUser}
+        />
+      );
+    }
+
+    if (tab === 'dashboard') {
+      return (
+        <>
+          <TodayOverviewCard
+            logs={logs}
+            profile={profile}
+            goals={goals}
+            language={language}
+            whoopConnected={whoopConnected}
+            isSyncingWhoop={isSyncingWhoopToday}
+            onRefreshWhoop={handleQuickRefreshWhoop}
+            onEditLog={handleEditClick}
+            onUpdateLog={handleSaveLog}
+            onSaveGoals={handleSaveGoals}
+          />
+          <PeriodFilter
+            period={period}
+            onChangePeriod={setPeriod}
+            customRange={customRange}
+            onChangeCustomRange={setCustomRange}
+            language={language}
+          />
+          <SummaryCards logs={filteredLogs} goals={goals} language={language} />
+        </>
+      );
+    }
+
+    if (tab === 'charts') {
+      return (
+        <>
+          <PeriodFilter
+            period={period}
+            onChangePeriod={setPeriod}
+            customRange={customRange}
+            onChangeCustomRange={setCustomRange}
+            language={language}
+          />
+
+          {/* Display Mode Selection: Bar vs Line */}
+          <div className="flex items-center justify-between mt-4 mb-3 px-1">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              {t.displayTitle}
+            </span>
+
+            <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl">
+              <button
+                onClick={() => setDisplayMode('bar')}
+                className={`p-1.5 rounded-lg transition ${
+                  displayMode === 'bar'
+                    ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+                title={t.modeBar}
+              >
+                <BarChart3 className="w-4 h-4" strokeWidth={1.85} />
+              </button>
+              <button
+                onClick={() => setDisplayMode('line')}
+                className={`p-1.5 rounded-lg transition ${
+                  displayMode === 'line'
+                    ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+                title={t.modeLine}
+              >
+                <LineChartIcon className="w-4 h-4" strokeWidth={1.85} />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {/* Category Filter for Charts */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                onClick={() => setChartCategory('all')}
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
+                  chartCategory === 'all'
+                    ? 'glass-btn-primary font-semibold'
+                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                }`}
+              >
+                {t.catAll}
+              </button>
+              <button
+                onClick={() => setChartCategory('nutrition')}
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
+                  chartCategory === 'nutrition'
+                    ? 'bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-[#FACC15] font-semibold'
+                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                }`}
+              >
+                {t.catNutrition}
+              </button>
+              <button
+                onClick={() => setChartCategory('energy')}
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
+                  chartCategory === 'energy'
+                    ? 'bg-rose-500/20 border border-rose-500/50 text-rose-700 dark:text-[#FB7185] font-semibold'
+                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                }`}
+              >
+                {t.catEnergy}
+              </button>
+              <button
+                onClick={() => setChartCategory('workout')}
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
+                  chartCategory === 'workout'
+                    ? 'bg-violet-500/20 border border-violet-500/50 text-violet-700 dark:text-[#A78BFA] font-semibold'
+                    : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                }`}
+              >
+                {t.catWorkout}
+              </button>
+            </div>
+
+            {/* Render Selected Charts */}
+            {(chartCategory === 'all' || chartCategory === 'nutrition') && (
+              <NutritionChart data={chartData} mode={displayMode} language={language} theme={theme} />
+            )}
+            {(chartCategory === 'all' || chartCategory === 'energy') && (
+              <EnergyBalanceChart data={chartData} mode={displayMode} language={language} theme={theme} />
+            )}
+            {(chartCategory === 'all' || chartCategory === 'workout') && (
+              <WorkoutChart data={chartData} mode={displayMode} language={language} theme={theme} />
+            )}
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <PeriodFilter
+          period={period}
+          onChangePeriod={setPeriod}
+          customRange={customRange}
+          onChangeCustomRange={setCustomRange}
+          language={language}
+        />
+        <LogDataTable
+          logs={filteredLogs}
+          onEdit={handleEditClick}
+          onUpdateLog={handleSaveLog}
+          onDelete={handleDeleteLog}
+          language={language}
+        />
+      </>
+    );
+  };
+
+  const currentTabIdx = TAB_ORDER.indexOf(activeTab);
+  const prevNeighborTab = currentTabIdx > 0 ? TAB_ORDER[currentTabIdx - 1] : null;
+  const nextNeighborTab = currentTabIdx < TAB_ORDER.length - 1 ? TAB_ORDER[currentTabIdx + 1] : null;
+  const showPrevNeighbor = tabDragPx > 0 && prevNeighborTab !== null;
+  const showNextNeighbor = tabDragPx < 0 && nextNeighborTab !== null;
+  const tabSlideTransition = isTabAnimating
+    ? 'transform 250ms cubic-bezier(0.22, 1, 0.36, 1)'
+    : 'none';
 
   return (
     <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors overflow-x-clip">
@@ -887,186 +1121,53 @@ export function App() {
         </div>
       )}
 
-      {/* Main Container */}
+      {/* Main Container: 1:1 Horizontal Carousel across Overview -> Charts -> Data Table -> Profile */}
       <main
+        ref={mainViewportRef}
         onTouchStart={handleMainTouchStart}
         onTouchMove={handleMainTouchMove}
         onTouchEnd={handleMainTouchEnd}
         onTouchCancel={() => {
           tabSwipeRef.current = null;
-          setTabSwipeOffset(0);
+          if (tabDragPx !== 0) settleTabCancel();
         }}
-        style={{
-          transform: tabSwipeOffset !== 0 ? `translate3d(${tabSwipeOffset}px, 0, 0)` : undefined,
-          transition: tabSwipeOffset === 0 ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-        }}
-        className="app-main-container max-w-xl mx-auto px-3.5 pt-4 min-h-[calc(100vh-8rem)] touch-pan-y"
+        className="app-main-container relative max-w-xl mx-auto pt-4 min-h-[calc(100vh-8rem)] touch-pan-y overflow-x-clip"
       >
-        {activeTab === 'profile' && (
-          /* Profile Tab */
-          <ProfileView
-            profile={profile}
-            logs={logs}
-            onSaveProfile={handleSaveProfile}
-            language={language}
-            onChangeLanguage={handleChangeLanguage}
-            onOpenDataManagement={() => setIsDataModalOpen(true)}
-            onOpenCloudSync={() => setIsSyncModalOpen(true)}
-            syncCode={syncCode}
-            gdriveConnected={gdriveConnected}
-            gdriveUser={gdriveUser}
-            onOpenWhoopSync={() => setIsWhoopModalOpen(true)}
-            whoopConnected={whoopConnected}
-            whoopUser={whoopUser}
-          />
+        {/* Previous Tab Pane (slides in from left) */}
+        {showPrevNeighbor && prevNeighborTab && (
+          <div
+            className="absolute inset-x-0 top-4 w-full px-3.5 pointer-events-none will-change-transform"
+            style={{
+              transform: `translate3d(${tabDragPx - tabViewportWidth}px, 0, 0)`,
+              transition: tabSlideTransition,
+            }}
+          >
+            {renderTabContent(prevNeighborTab)}
+          </div>
         )}
 
-        {activeTab === 'dashboard' && (
-          /* Overview / Dashboard Tab: Today's Live Card on top, Period Statistics below */
-          <>
-            <TodayOverviewCard
-              logs={logs}
-              profile={profile}
-              goals={goals}
-              language={language}
-              whoopConnected={whoopConnected}
-              isSyncingWhoop={isSyncingWhoopToday}
-              onRefreshWhoop={handleQuickRefreshWhoop}
-              onEditLog={handleEditClick}
-              onUpdateLog={handleSaveLog}
-              onSaveGoals={handleSaveGoals}
-            />
-            <PeriodFilter
-              period={period}
-              onChangePeriod={setPeriod}
-              customRange={customRange}
-              onChangeCustomRange={setCustomRange}
-              language={language}
-            />
-            <SummaryCards logs={filteredLogs} goals={goals} language={language} />
-          </>
-        )}
+        {/* Active Tab Pane (1:1 tracks user's horizontal drag) */}
+        <div
+          className="relative w-full px-3.5 will-change-transform"
+          style={{
+            transform: tabDragPx !== 0 || isTabAnimating ? `translate3d(${tabDragPx}px, 0, 0)` : undefined,
+            transition: tabSlideTransition,
+          }}
+        >
+          {renderTabContent(activeTab)}
+        </div>
 
-        {activeTab === 'charts' && (
-          /* Charts Tab */
-          <>
-            <PeriodFilter
-              period={period}
-              onChangePeriod={setPeriod}
-              customRange={customRange}
-              onChangeCustomRange={setCustomRange}
-              language={language}
-            />
-
-            {/* Display Mode Selection: Bar vs Line */}
-            <div className="flex items-center justify-between mt-4 mb-3 px-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                {t.displayTitle}
-              </span>
-
-              <div className="flex items-center gap-1 glass-subcard p-1 rounded-xl">
-                <button
-                  onClick={() => setDisplayMode('bar')}
-                  className={`p-1.5 rounded-lg transition ${
-                    displayMode === 'bar'
-                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
-                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
-                  title={t.modeBar}
-                >
-                  <BarChart3 className="w-4 h-4" strokeWidth={1.85} />
-                </button>
-                <button
-                  onClick={() => setDisplayMode('line')}
-                  className={`p-1.5 rounded-lg transition ${
-                    displayMode === 'line'
-                      ? 'glass-btn text-amber-600 dark:text-[#FACC15]'
-                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
-                  title={t.modeLine}
-                >
-                  <LineChartIcon className="w-4 h-4" strokeWidth={1.85} />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {/* Category Filter for Charts */}
-              <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                <button
-                  onClick={() => setChartCategory('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                    chartCategory === 'all'
-                      ? 'glass-btn-primary font-semibold'
-                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                  }`}
-                >
-                  {t.catAll}
-                </button>
-                <button
-                  onClick={() => setChartCategory('nutrition')}
-                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                    chartCategory === 'nutrition'
-                      ? 'bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-[#FACC15] font-semibold'
-                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                  }`}
-                >
-                  {t.catNutrition}
-                </button>
-                <button
-                  onClick={() => setChartCategory('energy')}
-                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                    chartCategory === 'energy'
-                      ? 'bg-rose-500/20 border border-rose-500/50 text-rose-700 dark:text-[#FB7185] font-semibold'
-                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                  }`}
-                >
-                  {t.catEnergy}
-                </button>
-                <button
-                  onClick={() => setChartCategory('workout')}
-                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition ${
-                    chartCategory === 'workout'
-                      ? 'bg-violet-500/20 border border-violet-500/50 text-violet-700 dark:text-[#A78BFA] font-semibold'
-                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
-                  }`}
-                >
-                  {t.catWorkout}
-                </button>
-              </div>
-
-              {/* Render Selected Charts */}
-              {(chartCategory === 'all' || chartCategory === 'nutrition') && (
-                <NutritionChart data={chartData} mode={displayMode} language={language} theme={theme} />
-              )}
-              {(chartCategory === 'all' || chartCategory === 'energy') && (
-                <EnergyBalanceChart data={chartData} mode={displayMode} language={language} theme={theme} />
-              )}
-              {(chartCategory === 'all' || chartCategory === 'workout') && (
-                <WorkoutChart data={chartData} mode={displayMode} language={language} theme={theme} />
-              )}
-            </div>
-          </>
-        )}
-
-        {activeTab === 'table' && (
-          /* Detailed Data Table Tab */
-          <>
-            <PeriodFilter
-              period={period}
-              onChangePeriod={setPeriod}
-              customRange={customRange}
-              onChangeCustomRange={setCustomRange}
-              language={language}
-            />
-            <LogDataTable
-              logs={filteredLogs}
-              onEdit={handleEditClick}
-              onUpdateLog={handleSaveLog}
-              onDelete={handleDeleteLog}
-              language={language}
-            />
-          </>
+        {/* Next Tab Pane (slides in from right) */}
+        {showNextNeighbor && nextNeighborTab && (
+          <div
+            className="absolute inset-x-0 top-4 w-full px-3.5 pointer-events-none will-change-transform"
+            style={{
+              transform: `translate3d(${tabDragPx + tabViewportWidth}px, 0, 0)`,
+              transition: tabSlideTransition,
+            }}
+          >
+            {renderTabContent(nextNeighborTab)}
+          </div>
         )}
       </main>
 
