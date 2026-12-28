@@ -1,4 +1,4 @@
-import { DailyLog, MealEntry, UserGoals, UserProfile, Language } from '../types/health';
+import { DailyLog, MealEntry, TdeeSource, UserGoals, UserProfile, Language, WorkoutSession } from '../types/health';
 import { DEMO_DEFAULT_PROFILE, generateSampleData } from './sampleData';
 import { sanitizeLog, isExactSampleLog, generateSecureToken } from './syncEngine';
 
@@ -246,6 +246,7 @@ export function appendNutritionEntryToDate(entry: {
   fiber: number;
   note?: string;
   meal?: MealEntry;
+  mealsList?: MealEntry[];
 }): DailyLog[] {
   const allLogs = getAllStoredLogsWithTombstones();
   const now = new Date().toISOString();
@@ -259,17 +260,23 @@ export function appendNutritionEntryToDate(entry: {
     !existing!.deletedAt &&
     existing!.timestampConfidence !== 'sample';
 
-  const mealRecord: MealEntry = entry.meal || {
-    id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    name: entry.note?.trim() || 'Bữa ăn nhập tay',
-    method: 'database',
-    calories: Math.round(Math.max(0, entry.caloIn)),
-    protein: round1(entry.protein),
-    carbs: round1(entry.carbs),
-    fats: round1(entry.fats),
-    fiber: round1(entry.fiber),
-    createdAt: now,
-  };
+  const newMeals: MealEntry[] =
+    Array.isArray(entry.mealsList) && entry.mealsList.length > 0
+      ? entry.mealsList
+      : [
+          entry.meal || {
+            id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            name: entry.note?.trim() || 'Bữa ăn nhập tay',
+            method: 'manual',
+            source: 'manual',
+            calories: Math.round(Math.max(0, entry.caloIn)),
+            protein: round1(entry.protein),
+            carbs: round1(entry.carbs),
+            fats: round1(entry.fats),
+            fiber: round1(entry.fiber),
+            createdAt: now,
+          },
+        ];
 
   const nextLog: DailyLog = shouldAccumulate
     ? {
@@ -283,7 +290,7 @@ export function appendNutritionEntryToDate(entry: {
           entry.note?.trim() && existing!.note && !existing!.note.includes(entry.note.trim())
             ? `${existing!.note} • ${entry.note.trim()}`
             : existing!.note || entry.note?.trim() || '',
-        meals: [...(existing!.meals || []), mealRecord],
+        meals: [...(existing!.meals || []), ...newMeals],
         updatedAt: now,
         deletedAt: null,
         deviceId: devId,
@@ -301,7 +308,7 @@ export function appendNutritionEntryToDate(entry: {
         workoutCalo: 0,
         caloOut: 0,
         note: entry.note?.trim() || '',
-        meals: [mealRecord],
+        meals: newMeals,
         createdAt: existing?.createdAt || now,
         updatedAt: now,
         deletedAt: null,
@@ -321,6 +328,187 @@ export function appendNutritionEntryToDate(entry: {
 
   saveLogsWithTombstones(updatedAll);
   return getStoredLogs();
+}
+
+/**
+ * Save workout sessions array onto a specific date's DailyLog,
+ * automatically recalculating daily workoutDuration & workoutCalo
+ * while preserving nutrition, meals, and TDEE untouched.
+ */
+export function saveWorkoutsForDate(date: string, workouts: WorkoutSession[]): DailyLog[] {
+  const allLogs = getAllStoredLogsWithTombstones();
+  const now = new Date().toISOString();
+  const devId = getDeviceId();
+
+  const totalDuration = workouts.reduce((s, w) => s + Math.max(0, Math.round(w.durationSeconds || 0)), 0);
+  const totalCalo = workouts.reduce((s, w) => s + Math.max(0, Math.round(w.calories || 0)), 0);
+  const sportSummary = workouts.map(w => w.sportName).filter(Boolean).join(', ');
+
+  const existingIndex = allLogs.findIndex(l => l.date === date);
+  const existing = existingIndex >= 0 ? allLogs[existingIndex] : null;
+  const keepNutrition =
+    Boolean(existing) && !existing!.deletedAt && existing!.timestampConfidence !== 'sample';
+
+  const nextLog: DailyLog = keepNutrition
+    ? {
+        ...existing!,
+        workouts,
+        workoutDuration: totalDuration,
+        workoutCalo: totalCalo,
+        note: existing!.note || sportSummary,
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      }
+    : {
+        id: existing?.id || `log-${date}-${Date.now().toString(36)}`,
+        date,
+        caloIn: 0,
+        protein: 0,
+        carbs: 0,
+        fats: 0,
+        fiber: 0,
+        caloOut: 0,
+        workoutDuration: totalDuration,
+        workoutCalo: totalCalo,
+        workouts,
+        note: sportSummary,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      };
+
+  const sanitized = sanitizeLog(nextLog);
+  if (!sanitized) return getStoredLogs();
+
+  const updatedAll = [...allLogs];
+  if (existingIndex >= 0) {
+    updatedAll[existingIndex] = sanitized;
+  } else {
+    updatedAll.unshift(sanitized);
+  }
+  saveLogsWithTombstones(updatedAll);
+  return getStoredLogs();
+}
+
+/**
+ * Update daily TDEE expenditure & source without mutating meals or workouts.
+ */
+export function saveTdeeForDate(
+  date: string,
+  caloOut: number,
+  tdeeSource: TdeeSource = 'manual'
+): DailyLog[] {
+  const allLogs = getAllStoredLogsWithTombstones();
+  const now = new Date().toISOString();
+  const devId = getDeviceId();
+  const safeTdee = Math.max(0, Math.round(caloOut));
+
+  const existingIndex = allLogs.findIndex(l => l.date === date);
+  const existing = existingIndex >= 0 ? allLogs[existingIndex] : null;
+  const keepExisting =
+    Boolean(existing) && !existing!.deletedAt && existing!.timestampConfidence !== 'sample';
+
+  const nextLog: DailyLog = keepExisting
+    ? {
+        ...existing!,
+        caloOut: safeTdee,
+        tdeeSource,
+        ...(tdeeSource === 'whoop' ? { whoopSyncedAt: now } : {}),
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      }
+    : {
+        id: existing?.id || `log-${date}-${Date.now().toString(36)}`,
+        date,
+        caloIn: 0,
+        protein: 0,
+        carbs: 0,
+        fats: 0,
+        fiber: 0,
+        workoutDuration: 0,
+        workoutCalo: 0,
+        caloOut: safeTdee,
+        tdeeSource,
+        ...(tdeeSource === 'whoop' ? { whoopSyncedAt: now } : {}),
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+        deletedAt: null,
+        deviceId: devId,
+        timestampConfidence: 'authoritative',
+      };
+
+  const sanitized = sanitizeLog(nextLog);
+  if (!sanitized) return getStoredLogs();
+
+  const updatedAll = [...allLogs];
+  if (existingIndex >= 0) {
+    updatedAll[existingIndex] = sanitized;
+  } else {
+    updatedAll.unshift(sanitized);
+  }
+  saveLogsWithTombstones(updatedAll);
+  return getStoredLogs();
+}
+
+/**
+ * Copy or move an individual MealEntry from one date to another, updating both logs accurately.
+ */
+export function moveOrCopyMealToDate(
+  sourceDate: string,
+  mealId: string,
+  targetDate: string,
+  mode: 'copy' | 'move'
+): DailyLog[] {
+  const allLogs = getAllStoredLogsWithTombstones();
+  const source = allLogs.find(l => l.date === sourceDate && !l.deletedAt);
+  const meal = source?.meals?.find(m => m.id === mealId);
+  if (!source || !meal) return getStoredLogs();
+
+  const clonedMeal: MealEntry = {
+    ...meal,
+    id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (mode === 'move' && sourceDate !== targetDate) {
+    const now = new Date().toISOString();
+    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+    const nextSource: DailyLog = {
+      ...source,
+      meals: (source.meals || []).filter(m => m.id !== mealId),
+      caloIn: Math.max(0, Math.round((source.caloIn || 0) - meal.calories)),
+      protein: Math.max(0, round1((source.protein || 0) - meal.protein)),
+      carbs: Math.max(0, round1((source.carbs || 0) - meal.carbs)),
+      fats: Math.max(0, round1((source.fats || 0) - meal.fats)),
+      fiber: Math.max(0, round1((source.fiber || 0) - meal.fiber)),
+      updatedAt: now,
+      deviceId: getDeviceId(),
+      timestampConfidence: 'authoritative',
+    };
+    const idx = allLogs.findIndex(l => l.date === sourceDate);
+    if (idx >= 0) {
+      const sanitized = sanitizeLog(nextSource);
+      if (sanitized) allLogs[idx] = sanitized;
+      saveLogsWithTombstones(allLogs);
+    }
+  }
+
+  return appendNutritionEntryToDate({
+    date: targetDate,
+    caloIn: clonedMeal.calories,
+    protein: clonedMeal.protein,
+    carbs: clonedMeal.carbs,
+    fats: clonedMeal.fats,
+    fiber: clonedMeal.fiber,
+    note: clonedMeal.name,
+    meal: clonedMeal,
+  });
 }
 
 /**

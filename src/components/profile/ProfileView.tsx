@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch } from 'lucide-react';
+import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Download, Watch, Edit2, Bookmark, X } from 'lucide-react';
 import { UserProfile, DailyLog, Language } from '../../types/health';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { BadgesShowcase } from '../achievements/BadgesShowcase';
+import { FoodLibraryManagerModal } from '../meals/FoodLibraryManagerModal';
+import { getCustomFoods } from '../../data/foodDatabase';
 import { GoogleUser } from '../../services/googleDriveService';
 import { WhoopUser } from '../../services/whoopService';
 import { getTranslation } from '../../utils/i18n';
@@ -89,6 +91,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [formData, setFormData] = useState<UserProfile>(profile);
   const [weightStr, setWeightStr] = useState<string>(String(profile.weight ?? 54));
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [showFoodLibraryModal, setShowFoodLibraryModal] = useState(false);
+  const [customFoodsCount, setCustomFoodsCount] = useState(() => getCustomFoods().length);
 
   useEffect(() => {
     setFormData(profile);
@@ -156,6 +161,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     };
     onSaveProfile(updatedProfile);
     setSaveSuccess(true);
+    setIsEditingProfile(false);
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
@@ -249,6 +255,36 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
 
       {/* Edit Profile Form */}
+      {/* Compact Summary Action Bar + Collapsible Edit Profile Form */}
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          {age > 0 ? (language === 'vi' ? `${age} tuổi` : `${age} yrs`) : ''}
+          {age > 0 ? ' · ' : ''}
+          {formData.gender === 'male' ? t.male : formData.gender === 'female' ? t.female : t.otherGender}
+          {' · '}
+          {bmiInfo.category}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsEditingProfile(prev => !prev)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-btn text-xs font-semibold text-amber-600 dark:text-[#FACC15] active:scale-95"
+        >
+          {isEditingProfile ? <X className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
+          <span>
+            {isEditingProfile
+              ? (language === 'vi' ? 'Đóng' : 'Close')
+              : (language === 'vi' ? 'Chỉnh sửa hồ sơ' : 'Edit Profile')}
+          </span>
+        </button>
+      </div>
+
+      {saveSuccess && !isEditingProfile && (
+        <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-[#34D399] text-xs font-semibold">
+          ✅ {t.profileSaved}
+        </div>
+      )}
+
+      {isEditingProfile && (
       <form onSubmit={handleSubmit} className="glass-card rounded-3xl p-5 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/[0.07]">
           <h3 className="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
@@ -368,6 +404,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </button>
         </div>
       </form>
+      )}
 
       {/* Achievement Badges & Shareable PNG Cards */}
       <BadgesShowcase logs={logs} profile={formData} language={language} />
@@ -426,6 +463,31 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       )}
 
+      {/* Personal Food & Recipe Library Manager */}
+      <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <WhoopBadgeIcon icon={Bookmark} tone="gold" size="md" />
+          <div>
+            <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
+              {language === 'vi' ? 'Kho Món & Công Thức Cá Nhân' : 'Personal Food Library'}
+            </h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+              {language === 'vi'
+                ? `${customFoodsCount} món & công thức đã lưu`
+                : `${customFoodsCount} saved foods & recipes`}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowFoodLibraryModal(true)}
+          className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl glass-btn text-slate-700 dark:text-slate-200 active:scale-95"
+        >
+          <span>{language === 'vi' ? 'Quản lý' : 'Manage'}</span>
+        </button>
+      </div>
+
       {/* Data Management Section */}
       <div className="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -445,6 +507,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <span>{t.navData}</span>
         </button>
       </div>
+
+      <FoodLibraryManagerModal
+        isOpen={showFoodLibraryModal}
+        onClose={() => {
+          setShowFoodLibraryModal(false);
+          setCustomFoodsCount(getCustomFoods().length);
+        }}
+        language={language}
+        onLibraryChanged={() => setCustomFoodsCount(getCustomFoods().length)}
+      />
     </div>
   );
 };

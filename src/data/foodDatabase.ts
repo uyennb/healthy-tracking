@@ -1917,6 +1917,81 @@ export function mergeCustomFoods(local: FoodItem[] = [], remote: FoodItem[] = []
   return Array.from(map.values());
 }
 
+const FAVORITE_FOODS_KEY = 'nutrifit_favorite_foods_v1';
+const FOOD_USAGE_KEY = 'nutrifit_food_usage_v1';
+
+export function getFavoriteFoodIds(): string[] {
+  try {
+    const raw = localStorage.getItem(FAVORITE_FOODS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isFoodFavorite(id: string): boolean {
+  return getFavoriteFoodIds().includes(id);
+}
+
+export function toggleFavoriteFood(id: string): string[] {
+  const current = getFavoriteFoodIds();
+  const next = current.includes(id)
+    ? current.filter(x => x !== id)
+    : [id, ...current];
+  try {
+    localStorage.setItem(FAVORITE_FOODS_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+export function getFoodFrequencyMap(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(FOOD_USAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordFoodUsage(foodId?: string): void {
+  if (!foodId) return;
+  try {
+    const map = getFoodFrequencyMap();
+    map[foodId] = (Number(map[foodId]) || 0) + 1;
+    localStorage.setItem(FOOD_USAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+export function updateCustomFood(updated: FoodItem): FoodItem[] {
+  const existing = getCustomFoods();
+  const exists = existing.some(item => item.id === updated.id);
+  const normalized: FoodItem = { ...updated, isCustom: true };
+  const next = exists
+    ? existing.map(item => (item.id === updated.id ? normalized : item))
+    : [normalized, ...existing];
+  setCustomFoods(next);
+  return next;
+}
+
+export function getFoodDataSourceLabel(
+  food: Pick<FoodItem, 'id' | 'isCustom' | 'source' | 'isRecipe'>,
+  language: 'vi' | 'en' = 'vi'
+): string {
+  const isVI = language === 'vi';
+  if (food.source === 'label') return isVI ? 'Nhãn SP' : 'Label';
+  if (food.source === 'ai') return 'AI';
+  if (food.source === 'online' || food.id.startsWith('off-')) return 'Online';
+  if (food.source === 'manual' || food.isCustom) {
+    if (food.isRecipe) return isVI ? 'Công thức' : 'Recipe';
+    return isVI ? 'Cá nhân' : 'Custom';
+  }
+  return isVI ? 'Kho chuẩn' : 'Library';
+}
+
 export function deleteCustomFood(id: string): FoodItem[] {
   const existing = getCustomFoods().filter(item => item.id !== id);
   setCustomFoods(existing);
@@ -1925,6 +2000,8 @@ export function deleteCustomFood(id: string): FoodItem[] {
 
 export type FoodCategoryFilter =
   | 'all'
+  | 'favorite'
+  | 'frequent'
   | 'custom'
   | 'dish'
   | 'drink'
@@ -1939,12 +2016,20 @@ export function searchFoods(
 ): FoodItem[] {
   const custom = getCustomFoods();
   const all = categoryFilter === 'custom' ? custom : [...custom, ...BUILTIN_FOOD_DATABASE];
+  const favSet = new Set(getFavoriteFoodIds());
+  const usageMap = getFoodFrequencyMap();
 
   const filteredByCategory = (() => {
     switch (categoryFilter) {
       case 'all':
       case 'custom':
         return all;
+      case 'favorite':
+        return all.filter(item => favSet.has(item.id));
+      case 'frequent':
+        return all
+          .filter(item => (Number(usageMap[item.id]) || 0) > 0)
+          .sort((a, b) => (Number(usageMap[b.id]) || 0) - (Number(usageMap[a.id]) || 0));
       case 'dish':
       case 'ingredient':
         return all.filter(item => item.category === categoryFilter);
@@ -1962,10 +2047,39 @@ export function searchFoods(
   if (!normQuery) return filteredByCategory;
 
   const tokens = normQuery.split(/\s+/).filter(Boolean);
-  return filteredByCategory.filter(item => {
-    const searchable = normalizeVietnameseText(`${item.name} ${item.keywords || ''}`);
-    return tokens.every(tok => searchable.includes(tok));
-  });
+  const scored: { item: FoodItem; score: number }[] = [];
+
+  for (const item of filteredByCategory) {
+    const normName = normalizeVietnameseText(item.name);
+    const normKeywords = normalizeVietnameseText(item.keywords || '');
+    const searchable = `${normName} ${normKeywords}`;
+
+    if (!tokens.every(tok => searchable.includes(tok))) continue;
+
+    let score = 100;
+    if (normName === normQuery) {
+      score = 1000;
+    } else if (normName.startsWith(normQuery)) {
+      score = 800;
+    } else if (normName.includes(normQuery)) {
+      score = 650;
+    } else if (tokens.every(tok => normName.includes(tok))) {
+      score = 500;
+    } else {
+      // Partial name + keyword or keyword-only match
+      const nameTokenHits = tokens.filter(tok => normName.includes(tok)).length;
+      score = 150 + nameTokenHits * 60;
+    }
+
+    if (favSet.has(item.id)) score += 30;
+    if (item.isCustom) score += 20;
+    score += Math.min(25, (Number(usageMap[item.id]) || 0) * 2);
+
+    scored.push({ item, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map(entry => entry.item);
 }
 
 function mapOpenFoodFactsProduct(p: any): FoodItem | null {
@@ -2004,6 +2118,7 @@ function mapOpenFoodFactsProduct(p: any): FoodItem | null {
     name: brand ? `${name} (${brand})` : name,
     category: 'dish',
     subCategory: 'packaged',
+    source: 'label',
     servingLabel: p.serving_size ? String(p.serving_size) : `${servingGrams}g`,
     servingGrams,
     caloriesPer100g: Math.round(kcal100),

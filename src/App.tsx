@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Header } from './components/layout/Header';
 import { BottomNav, TabType } from './components/layout/BottomNav';
 import { PeriodFilter } from './components/common/PeriodFilter';
@@ -9,18 +10,22 @@ import { EnergyBalanceChart } from './components/charts/EnergyBalanceChart';
 import { WorkoutChart } from './components/charts/WorkoutChart';
 import { LogDataTable } from './components/table/LogDataTable';
 import { DailyLogModal, SingleMealSubmission } from './components/forms/DailyLogModal';
+import { WorkoutLogModal } from './components/forms/WorkoutLogModal';
+import { TdeeLogModal } from './components/forms/TdeeLogModal';
 import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
-import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus } from './types/health';
+import { DailyLog, PeriodType, DisplayMode, ChartCategory, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
 import {
   getStoredLogs,
   getAllStoredLogsWithTombstones,
   saveLogsWithTombstones,
   upsertLog,
   appendNutritionEntryToDate,
+  saveWorkoutsForDate,
+  saveTdeeForDate,
   deleteLog,
   resetToSampleData,
   clearAllLogs,
@@ -43,7 +48,7 @@ import { checkForAppUpdate, forceReloadApp } from './utils/appUpdate';
 import { ThemeMode, getStoredTheme, saveTheme, applyThemeToDocument } from './utils/themeUtils';
 import { getTranslation } from './utils/i18n';
 import { format, subDays } from 'date-fns';
-import { BarChart3, LineChart as LineChartIcon, Table as TableIcon, Database, Download } from 'lucide-react';
+import { BarChart3, LineChart as LineChartIcon, Table as TableIcon, Database, Download, Utensils, Dumbbell, Flame, X } from 'lucide-react';
 import {
   pushDataToCloud,
   subscribeToCloudSync,
@@ -137,6 +142,13 @@ export function App() {
   const [chartCategory, setChartCategory] = useState<'all' | ChartCategory>('all');
 
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState<boolean>(false);
+  const [isWorkoutModalOpen, setIsWorkoutModalOpen] = useState<boolean>(false);
+  const [isTdeeModalOpen, setIsTdeeModalOpen] = useState<boolean>(false);
+  const [activeOverviewDate, setActiveOverviewDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [editingLog, setEditingLog] = useState<DailyLog | null>(null);
   const [isDataModalOpen, setIsDataModalOpen] = useState<boolean>(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState<boolean>(false);
@@ -153,6 +165,15 @@ export function App() {
   };
 
   const t = getTranslation(language);
+
+  useEffect(() => {
+    const onLogsUpdated = () => {
+      setLogs(getStoredLogs());
+      pushActiveCloudSync();
+    };
+    window.addEventListener('nutrifit:logs-updated', onLogsUpdated);
+    return () => window.removeEventListener('nutrifit:logs-updated', onLogsUpdated);
+  }, []);
 
   // 1. Initial Startup Flow: Read local storage first, handle Google Drive callback or sync
   useEffect(() => {
@@ -523,6 +544,28 @@ export function App() {
     }
   };
 
+  const handleSaveWorkouts = (date: string, workouts: WorkoutSession[]) => {
+    const updated = saveWorkoutsForDate(date, workouts);
+    setLogs(updated);
+    pushActiveCloudSync();
+    showToast(
+      language === 'vi'
+        ? `🏋️ Đã lưu ${workouts.length} buổi tập (${date})`
+        : `🏋️ Saved ${workouts.length} workout(s) (${date})`
+    );
+  };
+
+  const handleSaveTdee = (date: string, caloOut: number, source: TdeeSource) => {
+    const updated = saveTdeeForDate(date, caloOut, source);
+    setLogs(updated);
+    pushActiveCloudSync();
+    showToast(
+      language === 'vi'
+        ? `🔥 Đã cập nhật TDEE ${caloOut.toLocaleString('en-US')} kcal (${date})`
+        : `🔥 Updated TDEE ${caloOut.toLocaleString('en-US')} kcal (${date})`
+    );
+  };
+
   // Handle Delete Log: immediate local tombstone with deletedAt, then cloud sync
   const handleDeleteLog = (id: string) => {
     const updated = deleteLog(id);
@@ -802,6 +845,9 @@ export function App() {
       e.touches.length !== 1 ||
       isTabAnimating ||
       isAddModalOpen ||
+      isQuickAddMenuOpen ||
+      isWorkoutModalOpen ||
+      isTdeeModalOpen ||
       isDataModalOpen ||
       isSyncModalOpen ||
       isWhoopModalOpen ||
@@ -931,10 +977,25 @@ export function App() {
             profile={profile}
             goals={goals}
             language={language}
+            selectedDate={activeOverviewDate}
+            onChangeSelectedDate={setActiveOverviewDate}
             whoopConnected={whoopConnected}
             isSyncingWhoop={isSyncingWhoopToday}
             onRefreshWhoop={handleQuickRefreshWhoop}
             onEditLog={handleEditClick}
+            onQuickAddMeal={date => {
+              setActiveOverviewDate(date);
+              setEditingLog(null);
+              setIsAddModalOpen(true);
+            }}
+            onQuickAddWorkout={date => {
+              setActiveOverviewDate(date);
+              setIsWorkoutModalOpen(true);
+            }}
+            onQuickEditTdee={date => {
+              setActiveOverviewDate(date);
+              setIsTdeeModalOpen(true);
+            }}
             onUpdateLog={handleSaveLog}
             onSaveGoals={handleSaveGoals}
           />
@@ -1064,9 +1125,11 @@ export function App() {
         />
         <LogDataTable
           logs={filteredLogs}
+          totalLogsCount={logs.length}
           onEdit={handleEditClick}
           onUpdateLog={handleSaveLog}
           onDelete={handleDeleteLog}
+          onResetPeriod={() => setPeriod('all')}
           language={language}
         />
       </>
@@ -1131,7 +1194,9 @@ export function App() {
           tabSwipeRef.current = null;
           if (tabDragPx !== 0) settleTabCancel();
         }}
-        className="app-main-container relative max-w-xl mx-auto pt-4 min-h-[calc(100vh-8rem)] touch-pan-y overflow-x-clip"
+        className={`app-main-container relative mx-auto pt-4 min-h-[calc(100vh-8rem)] touch-pan-y overflow-x-clip transition-[max-width] duration-200 ${
+          activeTab === 'table' || activeTab === 'charts' ? 'max-w-5xl' : 'max-w-xl'
+        }`}
       >
         {/* Previous Tab Pane (slides in from left) */}
         {showPrevNeighbor && prevNeighborTab && (
@@ -1175,11 +1240,130 @@ export function App() {
       <BottomNav
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        onOpenAddModal={() => {
-          setEditingLog(null);
-          setIsAddModalOpen(true);
-        }}
+        onOpenAddModal={() => setIsQuickAddMenuOpen(prev => !prev)}
         language={language}
+      />
+
+      {/* Quick-Add (+) Action Menu Portal */}
+      {isQuickAddMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center pb-24 px-4 bg-slate-950/55 backdrop-blur-sm animate-fadeIn"
+            onClick={e => {
+              if (e.target === e.currentTarget) setIsQuickAddMenuOpen(false);
+            }}
+          >
+            <div className="glass-card rounded-3xl p-3 w-full max-w-xs space-y-2 shadow-2xl border border-amber-500/25 animate-sheetUp">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {language === 'vi' ? `Thêm nhanh · ${activeOverviewDate}` : `Quick Add · ${activeOverviewDate}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAddMenuOpen(false)}
+                  className="p-1 rounded-full glass-btn text-slate-500 dark:text-slate-300"
+                  aria-label="Close quick add menu"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuickAddMenuOpen(false);
+                  setEditingLog(null);
+                  setIsAddModalOpen(true);
+                }}
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-[#FACC15] border border-amber-500/30 flex items-center justify-center flex-shrink-0">
+                  <Utensils className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {language === 'vi' ? 'Bữa ăn' : 'Meal'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {language === 'vi' ? 'Ảnh AI, tìm kho, tự nấu, quét mã' : 'AI photo, food search, recipe, barcode'}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuickAddMenuOpen(false);
+                  setIsWorkoutModalOpen(true);
+                }}
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#34D399] border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+                  <Dumbbell className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {language === 'vi' ? 'Buổi tập' : 'Workout'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {language === 'vi' ? 'Thêm / sửa nhiều buổi tập & giờ tập' : 'Log or edit daily exercise sessions'}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuickAddMenuOpen(false);
+                  setIsTdeeModalOpen(true);
+                }}
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-[#FB7185] border border-rose-500/30 flex items-center justify-center flex-shrink-0">
+                  <Flame className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    {language === 'vi' ? 'Năng lượng tiêu thụ (TDEE)' : 'Daily Expenditure (TDEE)'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {language === 'vi' ? 'Cập nhật TDEE tổng kết cả ngày' : 'Set end-of-day total expenditure'}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <WorkoutLogModal
+        isOpen={isWorkoutModalOpen}
+        initialDate={activeOverviewDate}
+        logs={logs}
+        language={language}
+        whoopConnected={whoopConnected}
+        onSaveWorkouts={handleSaveWorkouts}
+        onOpenWhoopSync={() => {
+          setIsWorkoutModalOpen(false);
+          setIsWhoopModalOpen(true);
+        }}
+        onClose={() => setIsWorkoutModalOpen(false)}
+      />
+
+      <TdeeLogModal
+        isOpen={isTdeeModalOpen}
+        initialDate={activeOverviewDate}
+        logs={logs}
+        profile={profile}
+        language={language}
+        whoopConnected={whoopConnected}
+        onSaveTdee={handleSaveTdee}
+        onOpenWhoopSync={() => {
+          setIsTdeeModalOpen(false);
+          setIsWhoopModalOpen(true);
+        }}
+        onClose={() => setIsTdeeModalOpen(false)}
       />
 
       {/* Add / Edit Daily Log Modal */}
@@ -1189,6 +1373,7 @@ export function App() {
         onSave={handleSaveLog}
         onAddSingleMeal={handleAddSingleMeal}
         initialLog={editingLog}
+        defaultDate={activeOverviewDate}
         logs={logs}
         language={language}
         whoopConnected={whoopConnected}

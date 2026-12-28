@@ -13,6 +13,7 @@ import {
   BookmarkPlus,
   X,
   ScanBarcode,
+  Star,
 } from 'lucide-react';
 import { FoodItem, Language, MealEntry, MealIngredient, MealInputMethod } from '../../types/health';
 import {
@@ -23,6 +24,10 @@ import {
   saveCustomFood,
   saveMealAsCustomFood,
   deleteCustomFood,
+  getFavoriteFoodIds,
+  toggleFavoriteFood,
+  recordFoodUsage,
+  getFoodDataSourceLabel,
 } from '../../data/foodDatabase';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { convertPortionBetweenModes, normalizeDecimalDraft } from '../../utils/mealLogUtils';
@@ -149,6 +154,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       id: `meal-${Date.now().toString(36)}`,
       name: aiDishName.trim() || (isVI ? 'Món từ ảnh' : 'Photo meal'),
       method: 'photo',
+      source: 'ai',
       amountLabel:
         totalGrams > 0
           ? `~${totalGrams}g (${aiItems.length} ${isVI ? 'thành phần' : 'items'})`
@@ -199,11 +205,13 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [customFoodF, setCustomFoodF] = useState('');
   const [customFoodFib, setCustomFoodFib] = useState('');
   const [customFoodVersion, setCustomFoodVersion] = useState(0);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteFoodIds());
 
   const localMatches = useMemo(() => {
     void customFoodVersion;
+    void favoriteIds;
     return searchFoods(searchQuery, searchFilter);
-  }, [searchQuery, searchFilter, customFoodVersion]);
+  }, [searchQuery, searchFilter, customFoodVersion, favoriteIds]);
 
   const combinedMatches = useMemo(() => {
     if (onlineFoods.length === 0) return localMatches;
@@ -275,10 +283,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       portionMode === 'serving'
         ? `${servingMultiplier} × ${selectedFood.servingLabel}`
         : `${selectedGrams}g`;
+    recordFoodUsage(selectedFood.id);
     onAddMeal({
       id: `meal-${Date.now().toString(36)}`,
       name: selectedFood.name,
       method: 'database',
+      source: selectedFood.source || (selectedFood.id.startsWith('off-') ? 'online' : selectedFood.isCustom ? 'manual' : 'library'),
       amountLabel: label,
       calories: selectedMacros.calories,
       protein: selectedMacros.protein,
@@ -328,7 +338,12 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   // ================= MODE 3: SELF-COOKED RECIPE BUILDER =================
   const [recipeName, setRecipeName] = useState('');
   const [ingQuery, setIngQuery] = useState('');
-  const [recipeItems, setRecipeItems] = useState<{ food: FoodItem; grams: string }[]>([]);
+  const [recipeItems, setRecipeItems] = useState<
+    { food: FoodItem; grams: string; prepState: 'raw' | 'cooked' }[]
+  >([]);
+  const [recipeServings, setRecipeServings] = useState('1');
+  const [recipeYieldGrams, setRecipeYieldGrams] = useState('');
+  const [recipeServingsEaten, setRecipeServingsEaten] = useState('1');
   const [saveAsCustomDish, setSaveAsCustomDish] = useState(false);
 
   const ingredientSuggestions = useMemo(() => {
@@ -351,7 +366,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             : item
         );
       }
-      return [...prev, { food, grams: String(food.servingGrams || 100) }];
+      return [...prev, { food, grams: String(food.servingGrams || 100), prepState: 'raw' }];
     });
   };
 
@@ -377,62 +392,130 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       computedIngredients.push({
         name: row.food.name,
         grams: Math.round(g),
+        prepState: row.prepState,
+        foodId: row.food.id,
         ...m,
       });
     }
 
+    const totalServings = Math.max(0.25, Number(String(recipeServings).replace(',', '.')) || 1);
+    const yieldGramsVal = Math.max(0, Number(String(recipeYieldGrams).replace(',', '.')) || 0);
+    const effectiveBatchGrams = yieldGramsVal > 0 ? yieldGramsVal : totalGrams;
+    const eatenServings = Math.max(0.1, Number(String(recipeServingsEaten).replace(',', '.')) || 1);
+    const eatenRatio = Math.min(20, eatenServings / totalServings);
+
     return {
       totalGrams: Math.round(totalGrams),
+      effectiveBatchGrams: Math.round(effectiveBatchGrams),
+      totalServings,
+      eatenServings,
       calories: Math.round(calories),
       protein: round1(protein),
       carbs: round1(carbs),
       fats: round1(fats),
       fiber: round1(fiber),
+      perServing: {
+        grams: Math.max(1, Math.round(effectiveBatchGrams / totalServings)),
+        calories: Math.round(calories / totalServings),
+        protein: round1(protein / totalServings),
+        carbs: round1(carbs / totalServings),
+        fats: round1(fats / totalServings),
+        fiber: round1(fiber / totalServings),
+      },
+      eaten: {
+        grams: Math.round(effectiveBatchGrams * eatenRatio),
+        calories: Math.round(calories * eatenRatio),
+        protein: round1(protein * eatenRatio),
+        carbs: round1(carbs * eatenRatio),
+        fats: round1(fats * eatenRatio),
+        fiber: round1(fiber * eatenRatio),
+      },
       ingredients: computedIngredients,
     };
-  }, [recipeItems]);
+  }, [recipeItems, recipeServings, recipeYieldGrams, recipeServingsEaten]);
 
   const handleConfirmRecipeMeal = () => {
     if (recipeItems.length === 0) return;
     const finalName = recipeName.trim() || (isVI ? 'Món tự nấu' : 'Home-cooked meal');
 
-    if (saveAsCustomDish && recipeTotals.totalGrams > 0) {
-      const factor = 100 / recipeTotals.totalGrams;
+    if (saveAsCustomDish && recipeTotals.perServing.grams > 0) {
+      const refGrams = recipeTotals.perServing.grams;
+      const factor = 100 / refGrams;
       saveCustomFood({
         name: finalName,
         category: 'dish',
-        servingLabel: `${isVI ? '1 phần' : '1 serving'} (${recipeTotals.totalGrams}g)`,
-        servingGrams: recipeTotals.totalGrams,
-        caloriesPer100g: Math.round(recipeTotals.calories * factor),
-        proteinPer100g: round1(recipeTotals.protein * factor),
-        carbsPer100g: round1(recipeTotals.carbs * factor),
-        fatsPer100g: round1(recipeTotals.fats * factor),
-        fiberPer100g: round1(recipeTotals.fiber * factor),
+        source: 'manual',
+        isRecipe: true,
+        recipeServings: recipeTotals.totalServings,
+        recipeYieldGrams: recipeTotals.effectiveBatchGrams,
+        recipeIngredients: recipeItems.map(row => ({
+          foodId: row.food.id,
+          name: row.food.name,
+          grams: Math.max(0, Number(String(row.grams).replace(',', '.')) || 0),
+          prepState: row.prepState,
+          caloriesPer100g: row.food.caloriesPer100g,
+          proteinPer100g: row.food.proteinPer100g,
+          carbsPer100g: row.food.carbsPer100g,
+          fatsPer100g: row.food.fatsPer100g,
+          fiberPer100g: row.food.fiberPer100g,
+        })),
+        servingLabel:
+          recipeTotals.totalServings > 1
+            ? `1 ${isVI ? 'phần' : 'serving'} (${refGrams}g)`
+            : `${isVI ? '1 phần' : '1 serving'} (${refGrams}g)`,
+        servingGrams: refGrams,
+        caloriesPer100g: Math.round(recipeTotals.perServing.calories * factor),
+        proteinPer100g: round1(recipeTotals.perServing.protein * factor),
+        carbsPer100g: round1(recipeTotals.perServing.carbs * factor),
+        fatsPer100g: round1(recipeTotals.perServing.fats * factor),
+        fiberPer100g: round1(recipeTotals.perServing.fiber * factor),
       });
       setCustomFoodVersion(v => v + 1);
     }
+
+    const ratio = recipeTotals.eatenServings / recipeTotals.totalServings;
+    const scaledIngredients = recipeTotals.ingredients.map(ing => ({
+      ...ing,
+      grams: Math.round(ing.grams * ratio),
+      calories: Math.round(ing.calories * ratio),
+      protein: round1(ing.protein * ratio),
+      carbs: round1(ing.carbs * ratio),
+      fats: round1(ing.fats * ratio),
+      fiber: round1(ing.fiber * ratio),
+    }));
+
+    const amountLabel =
+      recipeTotals.totalServings > 1
+        ? `${recipeTotals.eatenServings}/${recipeTotals.totalServings} ${isVI ? 'phần' : 'srv'} (${recipeTotals.eaten.grams}g)`
+        : `${recipeTotals.ingredients.length} ${isVI ? 'nguyên liệu' : 'ingredients'} (${recipeTotals.eaten.grams}g)`;
 
     onAddMeal({
       id: `meal-${Date.now().toString(36)}`,
       name: finalName,
       method: 'recipe',
-      amountLabel: `${recipeTotals.ingredients.length} ${isVI ? 'nguyên liệu' : 'ingredients'} (${recipeTotals.totalGrams}g)`,
-      calories: recipeTotals.calories,
-      protein: recipeTotals.protein,
-      carbs: recipeTotals.carbs,
-      fats: recipeTotals.fats,
-      fiber: recipeTotals.fiber,
-      ingredients: recipeTotals.ingredients,
+      source: 'manual',
+      amountLabel,
+      calories: recipeTotals.eaten.calories,
+      protein: recipeTotals.eaten.protein,
+      carbs: recipeTotals.eaten.carbs,
+      fats: recipeTotals.eaten.fats,
+      fiber: recipeTotals.eaten.fiber,
+      ingredients: scaledIngredients,
       createdAt: new Date().toISOString(),
     });
 
     setRecipeName('');
     setRecipeItems([]);
+    setRecipeServings('1');
+    setRecipeYieldGrams('');
+    setRecipeServingsEaten('1');
     setSaveAsCustomDish(false);
   };
 
   const filterChips: { id: FoodCategoryFilter; label: string }[] = [
     { id: 'all', label: isVI ? 'Tất cả' : 'All' },
+    { id: 'favorite', label: isVI ? '⭐ Yêu thích' : '⭐ Favorites' },
+    { id: 'frequent', label: isVI ? '🔥 Thường dùng' : '🔥 Frequent' },
     { id: 'custom', label: isVI ? 'Của tôi' : 'Saved' },
     { id: 'drink', label: isVI ? 'Đồ uống' : 'Drinks' },
     { id: 'snack', label: isVI ? 'Ăn vặt' : 'Snacks' },
@@ -734,7 +817,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
+                <span>{isVI ? 'Thêm vào bữa ăn' : 'Add to meal'}</span>
               </button>
             </div>
           )}
@@ -1024,7 +1107,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
+                <span>{isVI ? 'Thêm vào bữa ăn' : 'Add to meal'}</span>
               </button>
             </div>
           ) : (
@@ -1038,6 +1121,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
               ) : (
                 combinedMatches.slice(0, 35).map(food => {
                   const perServing = computeMacrosForGrams(food, food.servingGrams);
+                  const isFav = favoriteIds.includes(food.id);
+                  const srcLabel = getFoodDataSourceLabel(food, language);
                   return (
                     <div
                       key={food.id}
@@ -1045,22 +1130,37 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                     >
                       <button
                         type="button"
+                        onClick={() => {
+                          setFavoriteIds(toggleFavoriteFood(food.id));
+                        }}
+                        className={`p-1 flex-shrink-0 transition ${
+                          isFav
+                            ? 'text-amber-500 dark:text-[#FACC15]'
+                            : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
+                        }`}
+                        title={isVI ? 'Yêu thích' : 'Favorite'}
+                      >
+                        <Star className="w-3.5 h-3.5" fill={isFav ? 'currentColor' : 'none'} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleSelectFood(food)}
                         className="min-w-0 flex-1 text-left flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{food.name}</p>
-                            {food.isCustom && (
-                              <span className="text-[9px] font-semibold text-emerald-700 dark:text-[#4ADE80] bg-emerald-500/12 px-1.5 py-0.5 rounded border border-emerald-500/25 flex-shrink-0">
-                                {isVI ? 'Đã lưu' : 'Saved'}
-                              </span>
-                            )}
-                            {food.id.startsWith('off-') && (
-                              <span className="text-[9px] font-semibold text-amber-700 dark:text-[#FACC15] bg-amber-500/12 px-1.5 py-0.5 rounded border border-amber-500/30 flex-shrink-0">
-                                Online
-                              </span>
-                            )}
+                            <span
+                              className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border flex-shrink-0 ${
+                                food.isCustom
+                                  ? 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25'
+                                  : food.id.startsWith('off-') || food.source === 'label'
+                                  ? 'text-amber-700 dark:text-[#FACC15] bg-amber-500/12 border-amber-500/30'
+                                  : 'text-slate-500 dark:text-slate-400 bg-slate-500/10 border-slate-400/20'
+                              }`}
+                            >
+                              {srcLabel}
+                            </span>
                           </div>
                           <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
                             {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F {perServing.fats}g
@@ -1165,6 +1265,26 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                         </p>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRecipeItems(prev =>
+                              prev.map((it, i) =>
+                                i === idx
+                                  ? { ...it, prepState: it.prepState === 'raw' ? 'cooked' : 'raw' }
+                                  : it
+                              )
+                            )
+                          }
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border transition ${
+                            row.prepState === 'cooked'
+                              ? 'bg-orange-500/15 text-orange-600 dark:text-[#FB923C] border-orange-500/30'
+                              : 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25'
+                          }`}
+                          title={isVI ? 'Chuyển trạng thái Sống / Chín' : 'Toggle Raw / Cooked'}
+                        >
+                          {row.prepState === 'cooked' ? (isVI ? 'Chín' : 'Cooked') : (isVI ? 'Sống' : 'Raw')}
+                        </button>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -1174,7 +1294,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                               prev.map((it, i) => (i === idx ? { ...it, grams: e.target.value } : it))
                             )
                           }
-                          className="w-14 glass-card rounded-md px-1.5 py-1 text-right font-semibold text-slate-900 dark:text-white"
+                          className="w-12 glass-card rounded-md px-1.5 py-1 text-right font-semibold text-slate-900 dark:text-white"
                         />
                         <span className="text-[10px] text-slate-400">g</span>
                         <button
@@ -1190,6 +1310,50 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 })}
               </div>
 
+              {/* Multi-Portion Yield & Servings Split */}
+              <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
+                <div>
+                  <label className="block text-[9px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                    {isVI ? 'Số phần nấu' : 'Servings made'}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={recipeServings}
+                    onFocus={e => e.target.select()}
+                    onChange={e => setRecipeServings(normalizeDecimalDraft(e.target.value, true))}
+                    className="w-full glass-subcard rounded-lg px-2 py-1 text-xs font-semibold text-center text-slate-900 dark:text-white tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                    {isVI ? 'Thành phẩm (g)' : 'Yield (g)'}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={recipeYieldGrams}
+                    placeholder={String(recipeTotals.totalGrams)}
+                    onFocus={e => e.target.select()}
+                    onChange={e => setRecipeYieldGrams(normalizeDecimalDraft(e.target.value, false))}
+                    className="w-full glass-subcard rounded-lg px-2 py-1 text-xs font-semibold text-center text-slate-900 dark:text-white tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-medium text-amber-600 dark:text-[#FACC15] mb-0.5">
+                    {isVI ? 'Ăn bữa này' : 'Eat (srv)'}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={recipeServingsEaten}
+                    onFocus={e => e.target.select()}
+                    onChange={e => setRecipeServingsEaten(normalizeDecimalDraft(e.target.value, true))}
+                    className="w-full glass-subcard rounded-lg px-2 py-1 text-xs font-semibold text-center text-amber-600 dark:text-[#FACC15] tabular-nums"
+                  />
+                </div>
+              </div>
+
               <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1198,16 +1362,28 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   className="rounded border-slate-300 text-amber-500"
                 />
                 <BookmarkPlus className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Lưu món vào kho' : 'Save dish to library'}</span>
+                <span>{isVI ? 'Lưu công thức vào kho cá nhân' : 'Save recipe to library'}</span>
               </label>
 
-              <div className="flex items-center justify-between bg-amber-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-amber-700 dark:text-[#FACC15] tabular-nums">
-                <span>
-                  {isVI ? 'Tổng' : 'Total'} ({recipeTotals.totalGrams}g): {recipeTotals.calories} kcal
-                </span>
-                <span>
-                  P {recipeTotals.protein}g · C {recipeTotals.carbs}g · F {recipeTotals.fats}g · {isVI ? 'Xơ' : 'Fib'} {recipeTotals.fiber}g
-                </span>
+              <div className="space-y-1 bg-amber-500/12 rounded-lg px-2.5 py-2 text-[11px] tabular-nums">
+                {recipeTotals.totalServings > 1 && (
+                  <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300">
+                    <span>
+                      {isVI ? 'Cả nồi' : 'Whole batch'} ({recipeTotals.effectiveBatchGrams}g): {recipeTotals.calories} kcal
+                    </span>
+                    <span>
+                      1 {isVI ? 'phần' : 'srv'} ({recipeTotals.perServing.grams}g): {recipeTotals.perServing.calories} kcal
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between font-semibold text-amber-700 dark:text-[#FACC15]">
+                  <span>
+                    {isVI ? 'Bữa này' : 'Adding'} ({recipeTotals.eaten.grams}g): {recipeTotals.eaten.calories} kcal
+                  </span>
+                  <span>
+                    P {recipeTotals.eaten.protein}g · C {recipeTotals.eaten.carbs}g · F {recipeTotals.eaten.fats}g · {isVI ? 'Xơ' : 'Fib'} {recipeTotals.eaten.fiber}g
+                  </span>
+                </div>
               </div>
 
               <button
@@ -1216,7 +1392,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>{isVI ? 'Cộng vào hôm nay' : 'Add to today'}</span>
+                <span>{isVI ? 'Thêm vào bữa ăn' : 'Add to meal'}</span>
               </button>
             </div>
           )}

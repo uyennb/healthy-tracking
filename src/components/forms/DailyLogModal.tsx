@@ -16,8 +16,11 @@ import {
   BookmarkPlus,
   Plus,
   Clock,
+  Copy,
+  RotateCcw,
 } from 'lucide-react';
-import { DailyLog, Language, MealEntry, MealInputMethod } from '../../types/health';
+import { DailyLog, Language, MealEntry, MealInputMethod, MealType } from '../../types/health';
+import { roundMacro } from '../../utils/mealLogUtils';
 import { format } from 'date-fns';
 import { getTranslation } from '../../utils/i18n';
 import { getStoredLogs } from '../../utils/storageUtils';
@@ -37,6 +40,7 @@ export interface SingleMealSubmission {
   fiber: number;
   note?: string;
   meal?: MealEntry;
+  mealsList?: MealEntry[];
 }
 
 interface DailyLogModalProps {
@@ -45,10 +49,43 @@ interface DailyLogModalProps {
   onSave: (log: Omit<DailyLog, 'id'> & { id?: string }) => void;
   onAddSingleMeal?: (entry: SingleMealSubmission) => void;
   initialLog?: DailyLog | null;
+  defaultDate?: string;
   logs?: DailyLog[];
   language?: Language;
   whoopConnected?: boolean;
   onOpenWhoopSync?: () => void;
+}
+
+const MEAL_DRAFT_STORAGE_KEY = 'nutrifit_meal_draft_v1';
+
+interface SavedMealDraft {
+  date: string;
+  mealType: MealType;
+  draft: FormDraft;
+  meals: MealEntry[];
+  updatedAt: string;
+}
+
+function getDefaultMealTypeByTime(): MealType {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 10) return 'breakfast';
+  if (hour >= 10 && hour < 14) return 'lunch';
+  if (hour >= 14 && hour < 17) return 'snack';
+  if (hour >= 17 && hour < 22) return 'dinner';
+  return 'other';
+}
+
+function computeComposedTotals(items: MealEntry[]) {
+  return items.reduce(
+    (acc, it) => ({
+      caloIn: Math.round(acc.caloIn + (it.calories || 0)),
+      protein: roundMacro(acc.protein + (it.protein || 0)),
+      carbs: roundMacro(acc.carbs + (it.carbs || 0)),
+      fats: roundMacro(acc.fats + (it.fats || 0)),
+      fiber: roundMacro(acc.fiber + (it.fiber || 0)),
+    }),
+    { caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 }
+  );
 }
 
 interface FormDraft {
@@ -114,6 +151,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   onSave,
   onAddSingleMeal,
   initialLog,
+  defaultDate,
   logs,
   language = 'vi',
   whoopConnected = false,
@@ -143,8 +181,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   const [draft, setDraft] = useState<FormDraft>(emptySingleEntryDraft);
   const [meals, setMeals] = useState<MealEntry[]>([]);
+  const [mealType, setMealType] = useState<MealType>(() => getDefaultMealTypeByTime());
   const [activeMealBuilder, setActiveMealBuilder] = useState<MealInputMethod | null>(null);
-  const [showMealDetails, setShowMealDetails] = useState<boolean>(false);
+  const [expandedMealIds, setExpandedMealIds] = useState<Record<string, boolean>>({});
+  const [isManualMacroOverride, setIsManualMacroOverride] = useState<boolean>(false);
+  const [pendingDraftRestore, setPendingDraftRestore] = useState<SavedMealDraft | null>(null);
+  const [showCopyFromPast, setShowCopyFromPast] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const submittingLockRef = useRef<boolean>(false);
   const [showAdvancedEnergyWorkout, setShowAdvancedEnergyWorkout] = useState<boolean>(false);
   const [isFetchingWhoop, setIsFetchingWhoop] = useState<boolean>(false);
   const [whoopMsg, setWhoopMsg] = useState<string>('');
@@ -156,13 +200,18 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   useEffect(() => {
     setActiveMealBuilder(null);
-    setShowMealDetails(false);
+    setExpandedMealIds({});
+    setIsManualMacroOverride(false);
+    setShowCopyFromPast(false);
+    setIsSubmitting(false);
+    submittingLockRef.current = false;
     setShowAdvancedEnergyWorkout(false);
     setWhoopMsg('');
     setSaveToLibrary(false);
     setSaveServingGrams('100');
 
     if (initialLog) {
+      setPendingDraftRestore(null);
       const dur = initialLog.workoutDuration || 0;
       const b = breakSeconds(dur);
       setDraft({
@@ -181,13 +230,60 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       });
       setMeals(Array.isArray(initialLog.meals) ? initialLog.meals : []);
     } else {
+      const targetDate = defaultDate || format(new Date(), 'yyyy-MM-dd');
       setDraft({
         ...emptySingleEntryDraft,
-        date: format(new Date(), 'yyyy-MM-dd'),
+        date: targetDate,
       });
+      setMealType(getDefaultMealTypeByTime());
       setMeals([]);
+
+      if (isOpen && typeof localStorage !== 'undefined') {
+        try {
+          const raw = localStorage.getItem(MEAL_DRAFT_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as SavedMealDraft;
+            const hasContent =
+              parsed &&
+              ((Array.isArray(parsed.meals) && parsed.meals.length > 0) ||
+                parseNumericValue(parsed.draft?.caloIn || '0') > 0 ||
+                Boolean(parsed.draft?.note?.trim()));
+            setPendingDraftRestore(hasContent ? parsed : null);
+          } else {
+            setPendingDraftRestore(null);
+          }
+        } catch {
+          setPendingDraftRestore(null);
+        }
+      }
     }
-  }, [initialLog, isOpen]);
+  }, [initialLog, defaultDate, isOpen]);
+
+  // Auto-save unfinished meal draft cleanly
+  useEffect(() => {
+    if (!isOpen || isEditMode || pendingDraftRestore) return;
+    const hasContent =
+      meals.length > 0 ||
+      parseNumericValue(draft.caloIn) > 0 ||
+      parseNumericValue(draft.protein) > 0 ||
+      parseNumericValue(draft.carbs) > 0 ||
+      parseNumericValue(draft.fats) > 0 ||
+      draft.note.trim().length > 0;
+    try {
+      if (hasContent) {
+        const payload: SavedMealDraft = {
+          date: draft.date,
+          mealType,
+          draft,
+          meals,
+          updatedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(MEAL_DRAFT_STORAGE_KEY, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(MEAL_DRAFT_STORAGE_KEY);
+      }
+    } catch {}
+  }, [isOpen, isEditMode, pendingDraftRestore, draft, meals, mealType]);
 
   const handleFieldChange = (
     field: 'caloIn' | 'caloOut' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'workoutCalo',
@@ -195,6 +291,9 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     isDecimal = false
   ) => {
     const clean = normalizeNumericInput(rawVal, isDecimal);
+    if (meals.length > 0 && ['caloIn', 'protein', 'carbs', 'fats', 'fiber'].includes(field)) {
+      setIsManualMacroOverride(true);
+    }
     setDraft(prev => ({ ...prev, [field]: clean }));
   };
 
@@ -220,20 +319,64 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     return picked;
   }, [logs, isOpen]);
 
-  const handleAddMeal = (meal: MealEntry, keepBuilderOpen = false) => {
-    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+  const copyablePastDays = useMemo(() => {
+    if (!isOpen || isEditMode) return [];
+    const sourceLogs = logs && logs.length > 0 ? logs : getStoredLogs();
+    return [...sourceLogs]
+      .filter(l => !l.deletedAt && l.date !== draft.date && Array.isArray(l.meals) && l.meals.length > 0)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 7);
+  }, [logs, isOpen, isEditMode, draft.date]);
 
+  const syncTotalsFromMeals = (nextMeals: MealEntry[], forceSync = false) => {
+    if (isManualMacroOverride && !forceSync) return;
+    const totals = computeComposedTotals(nextMeals);
     setDraft(prev => ({
       ...prev,
-      caloIn: String(Math.round(parseNumericValue(prev.caloIn) + meal.calories)),
-      protein: String(round1(parseNumericValue(prev.protein) + meal.protein)),
-      carbs: String(round1(parseNumericValue(prev.carbs) + meal.carbs)),
-      fats: String(round1(parseNumericValue(prev.fats) + meal.fats)),
-      fiber: String(round1(parseNumericValue(prev.fiber) + meal.fiber)),
-      note: prev.note ? `${prev.note}, ${meal.name}` : meal.name,
+      caloIn: String(totals.caloIn),
+      protein: String(totals.protein),
+      carbs: String(totals.carbs),
+      fats: String(totals.fats),
+      fiber: String(totals.fiber),
     }));
+  };
 
-    setMeals(prev => [...prev, meal]);
+  const handleAddMeal = (meal: MealEntry, keepBuilderOpen = false) => {
+    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+    const stampedMeal: MealEntry = {
+      ...meal,
+      mealType: meal.mealType || mealType,
+    };
+
+    setMeals(prevMeals => {
+      const nextMeals = [...prevMeals, stampedMeal];
+      if (!isManualMacroOverride) {
+        if (prevMeals.length === 0 && parseNumericValue(draft.caloIn) > 0 && !isEditMode) {
+          setDraft(prev => ({
+            ...prev,
+            caloIn: String(Math.round(parseNumericValue(prev.caloIn) + stampedMeal.calories)),
+            protein: String(round1(parseNumericValue(prev.protein) + stampedMeal.protein)),
+            carbs: String(round1(parseNumericValue(prev.carbs) + stampedMeal.carbs)),
+            fats: String(round1(parseNumericValue(prev.fats) + stampedMeal.fats)),
+            fiber: String(round1(parseNumericValue(prev.fiber) + stampedMeal.fiber)),
+            note: prev.note ? `${prev.note}, ${stampedMeal.name}` : stampedMeal.name,
+          }));
+        } else {
+          const totals = computeComposedTotals(nextMeals);
+          setDraft(prev => ({
+            ...prev,
+            caloIn: String(totals.caloIn),
+            protein: String(totals.protein),
+            carbs: String(totals.carbs),
+            fats: String(totals.fats),
+            fiber: String(totals.fiber),
+            note: prev.note ? `${prev.note}, ${stampedMeal.name}` : stampedMeal.name,
+          }));
+        }
+      }
+      return nextMeals;
+    });
+
     if (!keepBuilderOpen) {
       setActiveMealBuilder(null);
     }
@@ -250,20 +393,53 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     );
   };
 
+  const handleCopyDayMeals = (templates: MealEntry[]) => {
+    templates.forEach(item => {
+      handleQuickAddRecentMeal(item);
+    });
+    setShowCopyFromPast(false);
+  };
+
+  const handleUpdateComposerItemScale = (mealId: string, factor: number) => {
+    if (factor <= 0) return;
+    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+    const nextMeals = meals.map(m => {
+      if (m.id !== mealId) return m;
+      return {
+        ...m,
+        calories: Math.round((m.calories || 0) * factor),
+        protein: round1((m.protein || 0) * factor),
+        carbs: round1((m.carbs || 0) * factor),
+        fats: round1((m.fats || 0) * factor),
+        fiber: round1((m.fiber || 0) * factor),
+        amountLabel: m.amountLabel ? `${m.amountLabel} (×${round1(factor)})` : `×${round1(factor)}`,
+      };
+    });
+    setMeals(nextMeals);
+    syncTotalsFromMeals(nextMeals);
+  };
+
   const handleRemoveMeal = (mealId: string) => {
     const target = meals.find(m => m.id === mealId);
     if (!target) return;
     const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+    const nextMeals = meals.filter(m => m.id !== mealId);
+    setMeals(nextMeals);
 
-    setDraft(prev => ({
-      ...prev,
-      caloIn: String(Math.max(0, Math.round(parseNumericValue(prev.caloIn) - target.calories))),
-      protein: String(round1(parseNumericValue(prev.protein) - target.protein)),
-      carbs: String(round1(parseNumericValue(prev.carbs) - target.carbs)),
-      fats: String(round1(parseNumericValue(prev.fats) - target.fats)),
-      fiber: String(round1(parseNumericValue(prev.fiber) - target.fiber)),
-    }));
-    setMeals(prev => prev.filter(m => m.id !== mealId));
+    if (!isManualMacroOverride) {
+      if (nextMeals.length > 0) {
+        syncTotalsFromMeals(nextMeals, true);
+      } else {
+        setDraft(prev => ({
+          ...prev,
+          caloIn: String(Math.max(0, Math.round(parseNumericValue(prev.caloIn) - target.calories))),
+          protein: String(round1(parseNumericValue(prev.protein) - target.protein)),
+          carbs: String(round1(parseNumericValue(prev.carbs) - target.carbs)),
+          fats: String(round1(parseNumericValue(prev.fats) - target.fats)),
+          fiber: String(round1(parseNumericValue(prev.fiber) - target.fiber)),
+        }));
+      }
+    }
   };
 
   const handleFetchWhoopForDate = async () => {
@@ -398,37 +574,77 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const caloIn = parseNumericValue(draft.caloIn);
-    const protein = parseNumericValue(draft.protein);
-    const carbs = parseNumericValue(draft.carbs);
-    const fats = parseNumericValue(draft.fats);
-    const fiber = parseNumericValue(draft.fiber);
+    if (submittingLockRef.current || isSubmitting) return;
+    submittingLockRef.current = true;
+    setIsSubmitting(true);
+
+    const caloIn = Math.max(0, parseNumericValue(draft.caloIn));
+    const protein = Math.max(0, parseNumericValue(draft.protein));
+    const carbs = Math.max(0, parseNumericValue(draft.carbs));
+    const fats = Math.max(0, parseNumericValue(draft.fats));
+    const fiber = Math.max(0, parseNumericValue(draft.fiber));
     const note = draft.note.trim();
 
     if (!isEditMode && onAddSingleMeal) {
+      const mealTypeLabelMap: Record<MealType, string> = {
+        breakfast: language === 'vi' ? 'Bữa sáng' : 'Breakfast',
+        lunch: language === 'vi' ? 'Bữa trưa' : 'Lunch',
+        dinner: language === 'vi' ? 'Bữa tối' : 'Dinner',
+        snack: language === 'vi' ? 'Ăn vặt' : 'Snack',
+        other: language === 'vi' ? 'Bữa khác' : 'Other',
+      };
+
+      const stampedMeals: MealEntry[] = meals.map(m => ({
+        ...m,
+        mealType,
+        mealLabel: note || mealTypeLabelMap[mealType],
+      }));
+
       let singleMeal: MealEntry | undefined;
-      if (meals.length === 1) {
+      let mealsList: MealEntry[] | undefined;
+
+      if (stampedMeals.length === 1) {
         singleMeal = {
-          ...meals[0],
+          ...stampedMeals[0],
           calories: Math.round(caloIn),
           protein,
           carbs,
           fats,
           fiber,
-          name: note || meals[0].name,
+          name: note || stampedMeals[0].name,
         };
-      } else if (meals.length > 1) {
+      } else if (stampedMeals.length > 1) {
+        if (isManualMacroOverride) {
+          singleMeal = {
+            id: `meal-${Date.now().toString(36)}`,
+            name: note || stampedMeals.map(m => m.name).join(' + '),
+            method: stampedMeals[0].method,
+            mealType,
+            mealLabel: note || mealTypeLabelMap[mealType],
+            amountLabel: `${stampedMeals.length} món`,
+            calories: Math.round(caloIn),
+            protein,
+            carbs,
+            fats,
+            fiber,
+            ingredients: stampedMeals.flatMap(m => m.ingredients || []),
+            createdAt: new Date().toISOString(),
+          };
+        } else {
+          mealsList = stampedMeals;
+        }
+      } else if (caloIn > 0) {
         singleMeal = {
           id: `meal-${Date.now().toString(36)}`,
-          name: note || meals.map(m => m.name).join(' + '),
-          method: meals[0].method,
-          amountLabel: `${meals.length} món`,
+          name: note || mealTypeLabelMap[mealType],
+          method: 'manual',
+          mealType,
+          mealLabel: mealTypeLabelMap[mealType],
           calories: Math.round(caloIn),
           protein,
           carbs,
           fats,
           fiber,
-          ingredients: meals.flatMap(m => m.ingredients || []),
           createdAt: new Date().toISOString(),
         };
       }
@@ -436,7 +652,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       if (saveToLibrary && caloIn > 0) {
         const grams = Math.max(1, parseNumericValue(saveServingGrams) || 100);
         const mealForSave = singleMeal || {
-          name: note || 'Món ăn của tôi',
+          name: note || stampedMeals.map(m => m.name).join(' + ') || 'Món ăn của tôi',
           calories: Math.round(caloIn),
           protein,
           carbs,
@@ -452,6 +668,10 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         );
       }
 
+      try {
+        localStorage.removeItem(MEAL_DRAFT_STORAGE_KEY);
+      } catch {}
+
       onAddSingleMeal({
         date: draft.date,
         caloIn,
@@ -461,6 +681,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         fiber,
         note,
         meal: singleMeal,
+        mealsList,
       });
       onClose();
       return;
@@ -536,38 +757,142 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 w-full max-w-full overflow-x-hidden">
-          {/* Log Date */}
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" /> {t.dateLabel}
-            </label>
-            <input
-              type="date"
-              required
-              value={draft.date}
-              onChange={e => setDraft(prev => ({ ...prev, date: e.target.value }))}
-              className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-            />
+          {/* Unsaved Draft Recovery Banner */}
+          {!isEditMode && pendingDraftRestore && (
+            <div className="glass-subcard rounded-2xl p-3 border border-amber-500/40 bg-amber-500/10 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-amber-700 dark:text-[#FACC15]">
+                  {language === 'vi' ? 'Có bản nháp bữa ăn chưa lưu' : 'Unsaved meal draft found'}
+                </p>
+                <p className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
+                  {pendingDraftRestore.meals.length > 0
+                    ? `${pendingDraftRestore.meals.length} ${language === 'vi' ? 'món' : 'items'} · ${pendingDraftRestore.draft.caloIn} kcal`
+                    : `${pendingDraftRestore.draft.caloIn} kcal`}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(pendingDraftRestore.draft);
+                    setMealType(pendingDraftRestore.mealType || getDefaultMealTypeByTime());
+                    setMeals(pendingDraftRestore.meals || []);
+                    setPendingDraftRestore(null);
+                  }}
+                  className="px-2.5 py-1 rounded-lg glass-btn-primary text-[11px] font-semibold"
+                >
+                  {language === 'vi' ? 'Khôi phục' : 'Restore'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem(MEAL_DRAFT_STORAGE_KEY);
+                    } catch {}
+                    setPendingDraftRestore(null);
+                  }}
+                  className="px-2 py-1 rounded-lg glass-btn text-[11px] text-slate-500 dark:text-slate-300"
+                >
+                  {language === 'vi' ? 'Bỏ' : 'Discard'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Log Date & Meal Type Selector */}
+          <div className="space-y-2">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" /> {t.dateLabel}
+              </label>
+              <input
+                type="date"
+                required
+                value={draft.date}
+                onChange={e => setDraft(prev => ({ ...prev, date: e.target.value }))}
+                className="w-full glass-subcard rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+              />
+            </div>
+
+            {!isEditMode && (
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {(
+                  [
+                    { id: 'breakfast', label: language === 'vi' ? 'Sáng' : 'Breakfast' },
+                    { id: 'lunch', label: language === 'vi' ? 'Trưa' : 'Lunch' },
+                    { id: 'dinner', label: language === 'vi' ? 'Tối' : 'Dinner' },
+                    { id: 'snack', label: language === 'vi' ? 'Ăn vặt' : 'Snack' },
+                    { id: 'other', label: language === 'vi' ? 'Khác' : 'Other' },
+                  ] as const
+                ).map(mt => (
+                  <button
+                    key={mt.id}
+                    type="button"
+                    onClick={() => setMealType(mt.id)}
+                    className={`px-3 py-1 rounded-xl text-[11px] whitespace-nowrap flex-shrink-0 transition ${
+                      mealType === mt.id
+                        ? 'glass-btn-primary font-semibold'
+                        : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                    }`}
+                  >
+                    {mt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Quick Food / Meal Nutrition Input Options */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] uppercase tracking-wider flex items-center gap-1">
                 <Utensils className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>{language === 'vi' ? 'Tính nhanh dinh dưỡng' : 'Quick Meal Lookup'}</span>
+                <span>{language === 'vi' ? 'Soạn món vào bữa ăn' : 'Compose Meal'}</span>
               </span>
-              {meals.length > 0 && (
+              {!isEditMode && copyablePastDays.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowMealDetails(!showMealDetails)}
-                  className="text-[11px] font-medium text-amber-600 dark:text-[#FACC15] glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1"
+                  onClick={() => setShowCopyFromPast(prev => !prev)}
+                  className="text-[11px] font-medium text-sky-600 dark:text-[#38BDF8] glass-btn px-2.5 py-1 rounded-lg flex items-center gap-1"
                 >
-                  <span>{language === 'vi' ? `Chi tiết (${meals.length})` : `Details (${meals.length})`}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMealDetails ? 'rotate-180' : ''}`} />
+                  <Copy className="w-3 h-3" />
+                  <span>{language === 'vi' ? 'Chép từ ngày trước' : 'Copy past meal'}</span>
                 </button>
               )}
             </div>
+
+            {!isEditMode && showCopyFromPast && copyablePastDays.length > 0 && (
+              <div className="glass-subcard rounded-2xl p-2.5 space-y-2 max-h-48 overflow-y-auto animate-fadeIn">
+                {copyablePastDays.map(dayLog => (
+                  <div key={dayLog.id} className="space-y-1 pb-1.5 border-b last:border-b-0 border-slate-200/60 dark:border-white/[0.06]">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {dayLog.date} ({dayLog.caloIn} kcal)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyDayMeals(dayLog.meals || [])}
+                        className="text-amber-600 dark:text-[#FACC15] font-semibold hover:underline"
+                      >
+                        {language === 'vi' ? 'Chép tất cả' : 'Copy all'}
+                      </button>
+                    </div>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {(dayLog.meals || []).map(pm => (
+                        <button
+                          key={pm.id}
+                          type="button"
+                          onClick={() => handleQuickAddRecentMeal(pm)}
+                          className="text-[10px] px-2 py-1 rounded-lg glass-card text-slate-700 dark:text-slate-200 hover:border-amber-500/40"
+                        >
+                          + {pm.name} ({pm.calories})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Recent Logged Meals Strip — always visible on top regardless of Photo AI / Search / Recipe */}
             {recentMeals.length > 0 && (
@@ -648,43 +973,107 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               />
             )}
 
-            {/* Collapsible Hidden Meal Breakdown */}
-            {showMealDetails && meals.length > 0 && (
+            {/* Visible Composed Items List (Always shown cleanly whenever items exist) */}
+            {meals.length > 0 && (
               <div className="glass-subcard rounded-2xl p-3 space-y-2 animate-fadeIn">
-                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  {isEditMode
-                    ? language === 'vi'
-                      ? 'Bữa ăn trong ngày:'
-                      : 'Meals today:'
-                    : language === 'vi'
-                    ? 'Món đã chọn:'
-                    : 'Added items:'}
-                </p>
-                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                  {meals.map(m => (
-                    <div
-                      key={m.id}
-                      className="glass-card rounded-xl px-2.5 py-2 flex items-start justify-between gap-2 text-[11px]"
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {isEditMode
+                      ? language === 'vi'
+                        ? `Bữa ăn trong ngày (${meals.length}):`
+                        : `Meals today (${meals.length}):`
+                      : language === 'vi'
+                      ? `Món đã chọn (${meals.length}):`
+                      : `Selected items (${meals.length}):`}
+                  </p>
+                  {isManualMacroOverride && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualMacroOverride(false);
+                        syncTotalsFromMeals(meals, true);
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] hover:underline"
                     >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <p className="font-semibold text-slate-900 dark:text-white truncate">
-                          {m.name} {m.amountLabel ? <span className="font-normal text-slate-400">({m.amountLabel})</span> : null}
-                        </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {m.calories} kcal · P {m.protein}g · C {m.carbs}g · F {m.fats}g · {language === 'vi' ? 'Xơ' : 'Fiber'} {m.fiber}g
-                        </p>
-                        <SaveToLibraryButton meal={m} language={language} />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMeal(m.id)}
-                        className="p-1 text-slate-400 hover:text-rose-500 flex-shrink-0"
-                        title={language === 'vi' ? 'Xóa món' : 'Remove item'}
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span>{language === 'vi' ? 'Tính lại theo món' : 'Resync from items'}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  {meals.map(m => {
+                    const isExpanded = Boolean(expandedMealIds[m.id]);
+                    return (
+                      <div
+                        key={m.id}
+                        className="glass-card rounded-xl px-2.5 py-2 space-y-1.5 text-[11px]"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-slate-900 dark:text-white truncate">
+                              {m.name}{' '}
+                              {m.amountLabel ? (
+                                <span className="font-normal text-slate-400">({m.amountLabel})</span>
+                              ) : null}
+                            </p>
+                            <p className="text-[10px] text-amber-600 dark:text-[#FACC15] font-semibold tabular-nums">
+                              {m.calories} kcal
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedMealIds(prev => ({ ...prev, [m.id]: !prev[m.id] }))
+                              }
+                              className="px-1.5 py-0.5 rounded glass-btn text-[10px] text-slate-500 dark:text-slate-300"
+                              title={language === 'vi' ? 'Xem & chỉnh định lượng' : 'Expand macros'}
+                            >
+                              <ChevronDown
+                                className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMeal(m.id)}
+                              className="p-1 text-slate-400 hover:text-rose-500"
+                              title={language === 'vi' ? 'Xóa món' : 'Remove item'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="pt-1 border-t border-slate-200/60 dark:border-white/[0.06] space-y-1.5">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              <span className="text-sky-600 dark:text-[#38BDF8]">P {m.protein}g</span> ·{' '}
+                              <span className="text-amber-600 dark:text-[#FACC15]">C {m.carbs}g</span> ·{' '}
+                              <span className="text-orange-600 dark:text-[#FB923C]">F {m.fats}g</span> ·{' '}
+                              <span className="text-emerald-600 dark:text-[#34D399]">
+                                {language === 'vi' ? 'Xơ' : 'Fiber'} {m.fiber}g
+                              </span>
+                            </p>
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-1">
+                                {[0.5, 1.5, 2].map(mult => (
+                                  <button
+                                    key={mult}
+                                    type="button"
+                                    onClick={() => handleUpdateComposerItemScale(m.id, mult)}
+                                    className="px-1.5 py-0.5 rounded glass-btn text-[10px] font-medium text-slate-600 dark:text-slate-300"
+                                  >
+                                    ×{mult}
+                                  </button>
+                                ))}
+                              </div>
+                              <SaveToLibraryButton meal={m} language={language} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -692,16 +1081,23 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
           {/* Section: Nutrition Only (Calo In + 4 Macros) */}
           <div className="glass-subcard p-3.5 rounded-2xl space-y-3">
-            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
-              <span>
-                {isEditMode
-                  ? t.macroSection
-                  : language === 'vi'
-                  ? 'Dinh dưỡng bữa này'
-                  : 'Meal Nutrition'}
-              </span>
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
+                <span>
+                  {isEditMode
+                    ? t.macroSection
+                    : language === 'vi'
+                    ? 'Tổng dinh dưỡng bữa này'
+                    : 'Meal Nutrition Totals'}
+                </span>
+              </h3>
+              {isManualMacroOverride && meals.length > 0 && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
+                  {language === 'vi' ? 'Đã chỉnh tay' : 'Manual lock'}
+                </span>
+              )}
+            </div>
 
             <div>
               <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -760,7 +1156,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-rose-600 dark:text-[#FB7185] mb-1">
+                <label className="block text-[11px] font-medium text-orange-600 dark:text-[#FB923C] mb-1">
                   {t.fatsLabel}
                 </label>
                 <div className="relative">
@@ -771,14 +1167,14 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('fats', e.target.value, true)}
                     placeholder="0"
-                    className="w-full glass-card rounded-xl px-3 py-2 text-sm font-semibold text-rose-600 dark:text-[#FB7185] tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500/35"
+                    className="w-full glass-card rounded-xl px-3 py-2 text-sm font-semibold text-orange-600 dark:text-[#FB923C] tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500/35"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-normal text-slate-400">g</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-emerald-600 dark:text-[#4ADE80] mb-1">
+                <label className="block text-[11px] font-medium text-emerald-600 dark:text-[#34D399] mb-1">
                   {t.fiberLabel}
                 </label>
                 <div className="relative">
@@ -789,7 +1185,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     onFocus={e => e.target.select()}
                     onChange={e => handleFieldChange('fiber', e.target.value, true)}
                     placeholder="0"
-                    className="w-full glass-card rounded-xl px-3 py-2 text-sm font-semibold text-emerald-600 dark:text-[#4ADE80] tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/35"
+                    className="w-full glass-card rounded-xl px-3 py-2 text-sm font-semibold text-emerald-600 dark:text-[#34D399] tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/35"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-normal text-slate-400">g</span>
                 </div>
@@ -876,27 +1272,27 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
               {showAdvancedEnergyWorkout && (
                 <div className="mt-3 space-y-3 animate-fadeIn">
-                  <div className="bg-rose-50/50 p-3.5 rounded-2xl border border-rose-100 space-y-2.5">
+                  <div className="glass-subcard p-3.5 rounded-2xl border border-rose-500/25 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-rose-900">
+                      <label className="text-xs font-bold text-rose-700 dark:text-[#FB7185]">
                         {t.caloOutLabel}
                       </label>
                       <button
                         type="button"
                         disabled={isFetchingWhoop}
                         onClick={handleFetchWhoopForDate}
-                        className="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 flex items-center gap-1 shadow-xs disabled:opacity-50"
+                        className="text-[10px] font-bold px-2.5 py-1 rounded-lg glass-btn text-emerald-600 dark:text-[#34D399] flex items-center gap-1 shadow-xs disabled:opacity-50"
                       >
                         {isFetchingWhoop ? (
                           <RefreshCw className="w-3 h-3 animate-spin" />
                         ) : (
                           <Watch className="w-3 h-3" />
                         )}
-                        <span>{whoopConnected ? 'Lấy từ WHOOP' : 'Kết nối WHOOP'}</span>
+                        <span>{whoopConnected ? (language === 'vi' ? 'Lấy từ WHOOP' : 'Fetch WHOOP') : (language === 'vi' ? 'Kết nối WHOOP' : 'Connect WHOOP')}</span>
                       </button>
                     </div>
                     {whoopMsg && (
-                      <p className="text-[11px] font-semibold text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-rose-100">
+                      <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 glass-card px-2.5 py-1.5 rounded-lg">
                         {whoopMsg}
                       </p>
                     )}
@@ -909,52 +1305,23 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                         onFocus={e => e.target.select()}
                         onChange={e => handleFieldChange('caloOut', e.target.value, false)}
                         placeholder="0"
-                        className="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-sm font-bold text-rose-700"
+                        className="w-full glass-card rounded-xl px-3 py-2 text-sm font-bold text-rose-600 dark:text-[#FB7185] tabular-nums"
                       />
                       <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
                     </div>
                   </div>
 
-                  <div className="bg-purple-50/50 p-3.5 rounded-2xl border border-purple-100 space-y-3">
+                  <div className="glass-subcard p-3.5 rounded-2xl border border-emerald-500/25 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold text-purple-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Dumbbell className="w-3.5 h-3.5 text-purple-600" /> {t.workoutSection}
+                      <h3 className="text-xs font-bold text-emerald-700 dark:text-[#34D399] uppercase tracking-wider flex items-center gap-1.5">
+                        <Dumbbell className="w-3.5 h-3.5" /> {t.workoutSection}
                       </h3>
-                      <span className="text-xs font-black text-purple-800 bg-purple-100/90 px-2.5 py-0.5 rounded-lg border border-purple-200 font-mono shadow-sm">
+                      <span className="text-xs font-bold text-amber-600 dark:text-[#FACC15] glass-card px-2.5 py-0.5 rounded-lg font-mono">
                         ⏱️ {formatWorkoutDurationHMS(currentDurationSec)}
                       </span>
                     </div>
 
-                    {/* Recent Logged Meals Strip — always visible on top regardless of Photo AI / Search / Recipe */}
-            {recentMeals.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" />
-                  <span>{language === 'vi' ? 'Món đã nhập gần đây:' : 'Recently logged:'}</span>
-                </span>
-                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                  {recentMeals.map(rm => (
-                    <button
-                      key={`recent-${rm.id}-${rm.name}`}
-                      type="button"
-                      onClick={() => handleQuickAddRecentMeal(rm)}
-                      title={`${rm.name} • ${rm.calories} kcal (P ${rm.protein}g · C ${rm.carbs}g · F ${rm.fats}g)`}
-                      className="flex-shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass-subcard hover:border-amber-500/45 active:scale-95 transition text-[11px] max-w-[200px]"
-                    >
-                      <Plus className="w-3 h-3 text-amber-600 dark:text-[#FACC15] flex-shrink-0" strokeWidth={2.2} />
-                      <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
-                        {rm.name}
-                      </span>
-                      <span className="text-[10px] font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums flex-shrink-0">
-                        {rm.calories}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       <div>
                         <input
                           ref={hoursInputRef}
@@ -968,7 +1335,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           onKeyDown={e => handleTimeKeyDown(e, 'hours')}
                           onPaste={handleTimePaste}
                           placeholder="00"
-                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                          className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
                           {language === 'vi' ? 'Giờ (h)' : 'Hours (h)'}
@@ -987,7 +1354,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           onKeyDown={e => handleTimeKeyDown(e, 'minutes')}
                           onPaste={handleTimePaste}
                           placeholder="00"
-                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                          className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
                           {language === 'vi' ? 'Phút (m)' : 'Mins (m)'}
@@ -1006,7 +1373,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           onKeyDown={e => handleTimeKeyDown(e, 'seconds')}
                           onPaste={handleTimePaste}
                           placeholder="00"
-                          className="w-full bg-white border border-purple-200 rounded-xl px-2 py-2 text-sm font-extrabold text-purple-700 text-center"
+                          className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
                           {language === 'vi' ? 'Giây (s)' : 'Secs (s)'}
@@ -1015,7 +1382,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                         {t.workoutCaloLabel} (kcal)
                       </label>
                       <div className="relative">
@@ -1027,7 +1394,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           onFocus={e => e.target.select()}
                           onChange={e => handleFieldChange('workoutCalo', e.target.value, false)}
                           placeholder="0"
-                          className="w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-sm font-bold text-purple-600"
+                          className="w-full glass-card rounded-xl px-3 py-2 text-sm font-bold text-emerald-600 dark:text-[#34D399] tabular-nums"
                         />
                         <span className="absolute right-3 top-2.5 text-xs font-medium text-slate-400">kcal</span>
                       </div>
@@ -1038,8 +1405,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             </div>
           )}
 
-          {/* Buttons */}
-          <div className="pt-2 flex gap-2">
+          {/* Sticky Footer Buttons with double-submit guard */}
+          <div className="sticky bottom-0 z-10 -mx-1 px-1 pt-2.5 pb-1 bg-white/90 dark:bg-[#12161D]/92 backdrop-blur-xl border-t border-slate-200/70 dark:border-white/[0.08] flex gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -1049,7 +1416,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex-1 py-3 text-xs font-semibold glass-btn-primary rounded-xl flex items-center justify-center gap-1.5"
+              disabled={isSubmitting}
+              className="flex-1 py-3 text-xs font-semibold glass-btn-primary rounded-xl flex items-center justify-center gap-1.5 disabled:opacity-60"
             >
               <Save className="w-4 h-4" strokeWidth={1.85} />
               <span>

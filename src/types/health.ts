@@ -1,4 +1,8 @@
-export type MealInputMethod = 'photo' | 'database' | 'recipe';
+export type MealInputMethod = 'photo' | 'database' | 'recipe' | 'manual';
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'other';
+
+export type FoodDataSource = 'library' | 'label' | 'ai' | 'manual' | 'online';
 
 export interface MealIngredient {
   name: string;
@@ -8,12 +12,17 @@ export interface MealIngredient {
   carbs: number;
   fats: number;
   fiber: number;
+  prepState?: 'raw' | 'cooked';
+  foodId?: string;
 }
 
 export interface MealEntry {
   id: string;
   name: string;
   method: MealInputMethod;
+  mealType?: MealType;
+  mealLabel?: string;
+  source?: FoodDataSource;
   amountLabel?: string; // e.g., "1 tô (500g)" or "200g" or "4 nguyên liệu"
   calories: number;
   protein: number;
@@ -24,11 +33,24 @@ export interface MealEntry {
   createdAt: string;
 }
 
+export interface RecipeIngredientTemplate {
+  foodId?: string;
+  name: string;
+  grams: number;
+  prepState?: 'raw' | 'cooked';
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatsPer100g: number;
+  fiberPer100g: number;
+}
+
 export interface FoodItem {
   id: string;
   name: string;
   category: 'dish' | 'ingredient';
   subCategory?: 'meal' | 'drink' | 'snack' | 'restaurant' | 'packaged';
+  source?: FoodDataSource;
   keywords?: string;
   servingLabel: string; // e.g., "1 tô", "1 đĩa", "1 quả", "100g"
   servingGrams: number;
@@ -39,6 +61,10 @@ export interface FoodItem {
   fatsPer100g: number;
   fiberPer100g: number;
   isCustom?: boolean;
+  isRecipe?: boolean;
+  recipeServings?: number;
+  recipeYieldGrams?: number;
+  recipeIngredients?: RecipeIngredientTemplate[];
 }
 
 export type TdeeSource = 'whoop' | 'manual' | 'estimated';

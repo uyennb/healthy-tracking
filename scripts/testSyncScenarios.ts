@@ -23,7 +23,20 @@ import {
   computeMacrosForGrams,
   extractGramsFromMeal,
   mergeCustomFoods,
+  saveCustomFood,
+  updateCustomFood,
+  getFavoriteFoodIds,
+  toggleFavoriteFood,
+  recordFoodUsage,
+  getFoodFrequencyMap,
 } from '../src/data/foodDatabase';
+import {
+  saveWorkoutsForDate,
+  saveTdeeForDate,
+  moveOrCopyMealToDate,
+  appendNutritionEntryToDate,
+  saveLogsWithTombstones,
+} from '../src/utils/storageUtils';
 import { calculateSummary, hasCompleteEnergyBalanceData, processChartData } from '../src/utils/dateUtils';
 import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
 import { evaluateBadges } from '../src/utils/achievementBadges';
@@ -1288,7 +1301,180 @@ async function runAllTests() {
     console.log('✅ Scenario Z PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario P1: Multi-Session Workouts, Separated TDEE, Meal Copy/Move & Food Library Ranking
+  {
+    console.log('Testing Scenario P1: Workouts, TDEE, Copy/Move Meal & Food Library Ranking');
+
+    if (typeof (globalThis as any).localStorage === 'undefined') {
+      const store = new Map<string, string>();
+      (globalThis as any).localStorage = {
+        getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+        setItem: (k: string, v: string) => store.set(k, String(v)),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+      };
+    }
+
+    // Clear initial seed cleanly
+    saveLogsWithTombstones([
+      {
+        id: 'p1-d1',
+        date: '2026-12-27',
+        caloIn: 600,
+        protein: 40,
+        carbs: 60,
+        fats: 15,
+        fiber: 8,
+        workoutDuration: 0,
+        workoutCalo: 0,
+        caloOut: 1800,
+        meals: [
+          {
+            id: 'p1-meal-1',
+            name: 'Phở bò tái chín',
+            method: 'database',
+            mealType: 'breakfast',
+            calories: 600,
+            protein: 40,
+            carbs: 60,
+            fats: 15,
+            fiber: 8,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+    ]);
+
+    // 1. Multi-session workouts saveWorkoutsForDate preserves nutrition & TDEE
+    const afterWorkouts = saveWorkoutsForDate('2026-12-27', [
+      { id: 'w1', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' },
+      { id: 'w2', sportName: 'Strength', durationSeconds: 2700, calories: 200, source: 'manual' },
+    ]);
+    const day27AfterWo = afterWorkouts.find(l => l.date === '2026-12-27')!;
+    assert.strictEqual(day27AfterWo.workoutDuration, 4500);
+    assert.strictEqual(day27AfterWo.workoutCalo, 450);
+    assert.strictEqual(day27AfterWo.caloIn, 600, 'Nutrition must not be altered by workout save');
+    assert.strictEqual(day27AfterWo.caloOut, 1800, 'TDEE must not be double-counted on workout save');
+    assert.strictEqual(day27AfterWo.workouts?.length, 2);
+
+    // 2. Separated TDEE saveTdeeForDate preserves nutrition & workouts
+    const afterTdee = saveTdeeForDate('2026-12-27', 2150, 'manual');
+    const day27AfterTdee = afterTdee.find(l => l.date === '2026-12-27')!;
+    assert.strictEqual(day27AfterTdee.caloOut, 2150);
+    assert.strictEqual(day27AfterTdee.tdeeSource, 'manual');
+    assert.strictEqual(day27AfterTdee.workoutDuration, 4500);
+
+    // 3. Batch append mealsList in Meal Composer
+    const afterBatch = appendNutritionEntryToDate({
+      date: '2026-12-26',
+      caloIn: 500,
+      protein: 35,
+      carbs: 45,
+      fats: 12,
+      fiber: 6,
+      mealsList: [
+        {
+          id: 'b1',
+          name: 'Cơm gạo lứt',
+          method: 'database',
+          mealType: 'lunch',
+          calories: 200,
+          protein: 5,
+          carbs: 40,
+          fats: 2,
+          fiber: 4,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: 'b2',
+          name: 'Ức gà nướng',
+          method: 'database',
+          mealType: 'lunch',
+          calories: 300,
+          protein: 30,
+          carbs: 5,
+          fats: 10,
+          fiber: 2,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    const day26 = afterBatch.find(l => l.date === '2026-12-26')!;
+    assert.strictEqual(day26.caloIn, 500);
+    assert.strictEqual(day26.meals?.length, 2);
+
+    // 4. Copy meal from 2026-12-27 -> 2026-12-26
+    const afterCopy = moveOrCopyMealToDate('2026-12-27', 'p1-meal-1', '2026-12-26', 'copy');
+    const srcCopy = afterCopy.find(l => l.date === '2026-12-27')!;
+    const dstCopy = afterCopy.find(l => l.date === '2026-12-26')!;
+    assert.strictEqual(srcCopy.meals?.length, 1);
+    assert.strictEqual(dstCopy.meals?.length, 3);
+    assert.strictEqual(dstCopy.caloIn, 1100);
+
+    // 5. Move meal from 2026-12-27 -> 2026-12-25
+    const afterMove = moveOrCopyMealToDate('2026-12-27', 'p1-meal-1', '2026-12-25', 'move');
+    const srcMove = afterMove.find(l => l.date === '2026-12-27')!;
+    const dstMove = afterMove.find(l => l.date === '2026-12-25')!;
+    assert.strictEqual(srcMove.meals?.length || 0, 0);
+    assert.strictEqual(srcMove.caloIn, 0);
+    assert.strictEqual(dstMove.meals?.length, 1);
+    assert.strictEqual(dstMove.caloIn, 600);
+
+    // 6. Food Library exact-match priority, Favorites, Frequency & Editable Recipes
+    const recipe = saveCustomFood({
+      name: 'Bò',
+      category: 'dish',
+      source: 'manual',
+      isRecipe: true,
+      recipeServings: 4,
+      recipeYieldGrams: 800,
+      servingLabel: '1 phần (200g)',
+      servingGrams: 200,
+      caloriesPer100g: 150,
+      proteinPer100g: 18,
+      carbsPer100g: 5,
+      fatsPer100g: 6,
+      fiberPer100g: 1,
+    });
+    const ranked = searchFoods('bo', 'all');
+    assert.strictEqual(ranked[0].name, 'Bò', 'Exact match "Bò" must rank above partial/keyword matches');
+
+    toggleFavoriteFood(recipe.id);
+    assert.ok(getFavoriteFoodIds().includes(recipe.id));
+    recordFoodUsage(recipe.id);
+    assert.strictEqual(getFoodFrequencyMap()[recipe.id], 1);
+    updateCustomFood({ ...recipe, caloriesPer100g: 160 });
+    assert.strictEqual(searchFoods('bo', 'favorite')[0].caloriesPer100g, 160);
+
+    // 7. sanitizeLog preserves workouts[] & meal metadata
+    const sanP1 = sanitizeLog({
+      date: '2026-12-28',
+      caloIn: 500,
+      caloOut: 2000,
+      workouts: [{ id: 'sw1', sportName: 'Cycling', durationSeconds: 2400, calories: 320, source: 'manual' }],
+      meals: [
+        {
+          id: 'sm1',
+          name: 'Latte',
+          method: 'manual',
+          mealType: 'snack',
+          source: 'manual',
+          calories: 150,
+          protein: 6,
+          carbs: 15,
+          fats: 7,
+          fiber: 0,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    assert.strictEqual(sanP1?.workouts?.length, 1);
+    assert.strictEqual(sanP1?.meals?.[0].mealType, 'snack');
+
+    console.log('✅ Scenario P1 PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

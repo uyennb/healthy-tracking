@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Edit2, Trash2, Utensils, X } from 'lucide-react';
+import { Check, Edit2, Trash2, Utensils, X, Copy, ArrowRightLeft } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealIngredient } from '../../types/health';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { moveOrCopyMealToDate } from '../../utils/storageUtils';
 import {
   applyMealDeleteFromLog,
   applyMealEditToLog,
@@ -44,6 +45,13 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
 
   const [editingMealId, setEditingMealId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [transferMealId, setTransferMealId] = useState<string | null>(null);
+  const [transferDate, setTransferDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [transferMode, setTransferMode] = useState<'copy' | 'move'>('copy');
+  const [transferFeedback, setTransferFeedback] = useState<string>('');
   const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
     onClose,
   });
@@ -125,6 +133,28 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
     }
   };
 
+  const handleConfirmTransfer = (mealId: string) => {
+    if (!transferDate) return;
+    if (transferMode === 'move' && transferDate === log.date) {
+      setTransferMealId(null);
+      return;
+    }
+    moveOrCopyMealToDate(log.date, mealId, transferDate, transferMode);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('nutrifit:logs-updated'));
+    }
+    setTransferMealId(null);
+    setTransferFeedback(
+      isVI
+        ? `${transferMode === 'copy' ? 'Đã chép' : 'Đã chuyển'} sang ${transferDate}`
+        : `${transferMode === 'copy' ? 'Copied' : 'Moved'} to ${transferDate}`
+    );
+    setTimeout(() => setTransferFeedback(''), 2500);
+    if (transferMode === 'move' && meals.length <= 1) {
+      onClose();
+    }
+  };
+
   const modalContent = (
     <div
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
@@ -163,6 +193,11 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
         </div>
 
         <div className="space-y-2.5">
+          {transferFeedback && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-[#34D399] text-xs font-semibold">
+              ✅ {transferFeedback}
+            </div>
+          )}
           {meals.map(meal => {
             const isEditing = editingMealId === meal.id && draft !== null;
             const isConfirmingDelete = confirmDeleteId === meal.id;
@@ -282,7 +317,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[9px] font-medium text-rose-600 dark:text-[#FB7185] mb-0.5">
+                      <label className="block text-[9px] font-medium text-orange-600 dark:text-[#FB923C] mb-0.5">
                         F (g)
                       </label>
                       <input
@@ -297,7 +332,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[9px] font-medium text-emerald-600 dark:text-[#4ADE80] mb-0.5">
+                      <label className="block text-[9px] font-medium text-emerald-600 dark:text-[#34D399] mb-0.5">
                         {isVI ? 'Xơ (g)' : 'Fib (g)'}
                       </label>
                       <input
@@ -373,8 +408,22 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                 <div className="pt-1.5 border-t border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between gap-2 flex-wrap">
                   <SaveToLibraryButton meal={meal} language={language} />
 
+                  <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        setTransferMealId(prev => (prev === meal.id ? null : meal.id));
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 dark:text-[#38BDF8] glass-btn px-2 py-1 rounded-lg active:scale-95"
+                      title={isVI ? 'Sao chép / Chuyển sang ngày khác' : 'Copy or move to another date'}
+                    >
+                      <ArrowRightLeft className="w-3 h-3" />
+                      <span>{isVI ? 'Chép/Chuyển' : 'Copy/Move'}</span>
+                    </button>
+
                   {onUpdateLog && (
-                    <div className="flex items-center gap-1.5 ml-auto">
+                    <>
                       {isConfirmingDelete ? (
                         <>
                           <button
@@ -413,9 +462,56 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                           </button>
                         </>
                       )}
-                    </div>
+                    </>
                   )}
+                  </div>
                 </div>
+
+                {transferMealId === meal.id && (
+                  <div className="pt-2 border-t border-slate-200/60 dark:border-white/[0.06] flex items-center gap-1.5 flex-wrap">
+                    <div className="flex rounded-lg glass-card p-0.5 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setTransferMode('copy')}
+                        className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 ${
+                          transferMode === 'copy'
+                            ? 'glass-btn-primary'
+                            : 'text-slate-500 dark:text-slate-300'
+                        }`}
+                      >
+                        <Copy className="w-2.5 h-2.5" />
+                        <span>{isVI ? 'Chép' : 'Copy'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTransferMode('move')}
+                        className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 ${
+                          transferMode === 'move'
+                            ? 'glass-btn-primary'
+                            : 'text-slate-500 dark:text-slate-300'
+                        }`}
+                      >
+                        <ArrowRightLeft className="w-2.5 h-2.5" />
+                        <span>{isVI ? 'Chuyển' : 'Move'}</span>
+                      </button>
+                    </div>
+
+                    <input
+                      type="date"
+                      value={transferDate}
+                      onChange={e => setTransferDate(e.target.value)}
+                      className="flex-1 min-w-[125px] glass-card rounded-lg px-2 py-1 text-[11px] font-medium text-slate-900 dark:text-white"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmTransfer(meal.id)}
+                      className="px-2.5 py-1 rounded-lg glass-btn-primary text-[11px] font-semibold"
+                    >
+                      {isVI ? 'Áp dụng' : 'Apply'}
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}

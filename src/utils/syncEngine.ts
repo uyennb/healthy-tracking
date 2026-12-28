@@ -67,6 +67,8 @@ function sanitizeMealIngredient(ing: any): MealIngredient | null {
     carbs: Math.max(0, Number(ing.carbs) || 0),
     fats: Math.max(0, Number(ing.fats) || 0),
     fiber: Math.max(0, Number(ing.fiber) || 0),
+    ...(ing.prepState === 'raw' || ing.prepState === 'cooked' ? { prepState: ing.prepState } : {}),
+    ...(typeof ing.foodId === 'string' && ing.foodId ? { foodId: ing.foodId } : {}),
   };
 }
 
@@ -77,7 +79,10 @@ function sanitizeMeals(meals: any): MealEntry[] | undefined {
     if (!m || typeof m !== 'object') continue;
     const name = String(m.name || '').trim();
     if (!name) continue;
-    const method = m.method === 'photo' || m.method === 'recipe' ? m.method : 'database';
+    const method =
+      m.method === 'photo' || m.method === 'recipe' || m.method === 'manual'
+        ? m.method
+        : 'database';
     const ingredients = Array.isArray(m.ingredients)
       ? m.ingredients.map(sanitizeMealIngredient).filter((i: MealIngredient | null): i is MealIngredient => i !== null)
       : undefined;
@@ -85,6 +90,21 @@ function sanitizeMeals(meals: any): MealEntry[] | undefined {
       id: String(m.id || `meal-${Math.random().toString(36).slice(2, 8)}`),
       name,
       method,
+      ...(m.mealType === 'breakfast' ||
+      m.mealType === 'lunch' ||
+      m.mealType === 'dinner' ||
+      m.mealType === 'snack' ||
+      m.mealType === 'other'
+        ? { mealType: m.mealType }
+        : {}),
+      ...(typeof m.mealLabel === 'string' && m.mealLabel ? { mealLabel: m.mealLabel } : {}),
+      ...(m.source === 'library' ||
+      m.source === 'label' ||
+      m.source === 'ai' ||
+      m.source === 'manual' ||
+      m.source === 'online'
+        ? { source: m.source }
+        : {}),
       amountLabel: m.amountLabel ? String(m.amountLabel) : undefined,
       calories: Math.max(0, Number(m.calories) || 0),
       protein: Math.max(0, Number(m.protein) || 0),
