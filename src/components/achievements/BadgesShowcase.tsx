@@ -428,7 +428,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
           onClick={() => setShowAllModal(true)}
           className="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] flex items-center gap-0.5 active:scale-95 flex-shrink-0"
         >
-          <span>{isVI ? 'View all' : 'View all'}</span>
+          <span>{isVI ? 'Xem tất cả' : 'View all'}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -544,20 +544,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
           );
         })}
       </div>
-
-      {/* View All Badges CTA */}
-      <button
-        type="button"
-        onClick={() => setShowAllModal(true)}
-        className="w-full pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06] text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] hover:opacity-80 flex items-center justify-center gap-1 transition"
-      >
-        <span>
-          {isVI
-            ? `Xem tất cả ${summary.totalCount}+ huy hiệu & cột mốc`
-            : `View all ${summary.totalCount}+ achievements`}
-        </span>
-        <ChevronRight className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-      </button>
 
       {/* Full-Screen ALL ACHIEVEMENTS Portal */}
       {showAllModal &&
