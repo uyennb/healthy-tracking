@@ -54,6 +54,8 @@ import {
   applyMealDeleteFromLog,
   scaleIngredientsAndTotals,
   convertPortionBetweenModes,
+  inferMealGrams,
+  scaleMealByGrams,
 } from '../src/utils/mealLogUtils';
 import { DEMO_SAMPLE_LOGS, DEMO_DEFAULT_PROFILE } from '../src/utils/sampleData';
 
@@ -1553,6 +1555,28 @@ async function runAllTests() {
     const mergedSessions = mergeExternalSessions([garminSession], [{ ...garminSession, calories: 250 }]);
     assert.strictEqual(mergedSessions.length, 1);
     assert.strictEqual(mergedSessions[0].calories, 250);
+
+    // 6. Recent meal gram inference & drift-free gram scaling
+    const basePho = {
+      id: 'rm-pho',
+      name: 'Phở bò tái chín',
+      method: 'database' as const,
+      amountLabel: '1 tô (550g)',
+      calories: 550,
+      protein: 35,
+      carbs: 65,
+      fats: 14,
+      fiber: 3,
+      createdAt: new Date().toISOString(),
+    };
+    const inferredGrams = inferMealGrams(basePho);
+    assert.strictEqual(inferredGrams, 550);
+    const scaled275 = scaleMealByGrams(basePho, inferredGrams, 275);
+    assert.strictEqual(scaled275.calories, 275);
+    assert.strictEqual(scaled275.protein, 17.5);
+    assert.strictEqual(scaled275.amountLabel, '275g');
+    const backTo550 = scaleMealByGrams(basePho, inferredGrams, 550);
+    assert.strictEqual(backTo550.calories, 550);
 
     console.log('✅ Scenario P2 PASSED!\n');
   }

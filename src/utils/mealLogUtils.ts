@@ -158,3 +158,58 @@ export function applyMealDeleteFromLog(log: DailyLog, mealId: string): DailyLog 
     fiber: Math.max(0, roundMacro((log.fiber || 0) - oldMeal.fiber)),
   };
 }
+
+/**
+ * Infers total weight in grams/ml for a MealEntry from its ingredients or amountLabel.
+ */
+export function inferMealGrams(meal: Pick<MealEntry, 'ingredients' | 'amountLabel'>, fallbackGrams = 100): number {
+  if (Array.isArray(meal.ingredients) && meal.ingredients.length > 0) {
+    const sum = meal.ingredients.reduce((acc, it) => acc + (Number(it.grams) || 0), 0);
+    if (sum > 0) return Math.round(sum);
+  }
+  if (meal.amountLabel) {
+    const gramMatch = meal.amountLabel.match(/~?\s*(\d+(?:[.,]\d+)?)\s*(?:g|gr|gram|ml)\b/i);
+    if (gramMatch) {
+      const parsed = Number(gramMatch[1].replace(',', '.'));
+      if (parsed > 0) return Math.round(parsed);
+    }
+  }
+  return fallbackGrams > 0 ? Math.round(fallbackGrams) : 100;
+}
+
+/**
+ * Scales a baseline MealEntry proportionally from baselineGrams -> targetGrams
+ * without cumulative rounding drift.
+ */
+export function scaleMealByGrams(
+  baselineMeal: MealEntry,
+  baselineGrams: number,
+  targetGrams: number
+): MealEntry {
+  const safeBase = baselineGrams > 0 ? baselineGrams : 100;
+  const safeTarget = Math.max(0, targetGrams);
+  const ratio = safeTarget / safeBase;
+
+  const scaledIngredients = Array.isArray(baselineMeal.ingredients)
+    ? baselineMeal.ingredients.map(ing => ({
+        ...ing,
+        grams: Math.round((ing.grams || 0) * ratio),
+        calories: Math.round((ing.calories || 0) * ratio),
+        protein: roundMacro((ing.protein || 0) * ratio),
+        carbs: roundMacro((ing.carbs || 0) * ratio),
+        fats: roundMacro((ing.fats || 0) * ratio),
+        fiber: roundMacro((ing.fiber || 0) * ratio),
+      }))
+    : undefined;
+
+  return {
+    ...baselineMeal,
+    calories: Math.round((baselineMeal.calories || 0) * ratio),
+    protein: roundMacro((baselineMeal.protein || 0) * ratio),
+    carbs: roundMacro((baselineMeal.carbs || 0) * ratio),
+    fats: roundMacro((baselineMeal.fats || 0) * ratio),
+    fiber: roundMacro((baselineMeal.fiber || 0) * ratio),
+    amountLabel: `${Math.round(safeTarget)}g`,
+    ingredients: scaledIngredients,
+  };
+}

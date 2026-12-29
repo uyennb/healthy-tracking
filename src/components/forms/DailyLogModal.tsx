@@ -20,14 +20,20 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealInputMethod, MealType } from '../../types/health';
-import { roundMacro } from '../../utils/mealLogUtils';
+import {
+  inferMealGrams,
+  normalizeDecimalDraft,
+  parseDecimalNumber,
+  roundMacro,
+  scaleMealByGrams,
+} from '../../utils/mealLogUtils';
 import { format } from 'date-fns';
 import { getTranslation } from '../../utils/i18n';
 import { getStoredLogs } from '../../utils/storageUtils';
 import { formatWorkoutDurationHMS, toTotalSeconds, breakSeconds } from '../../utils/dateUtils';
 import { MealEntryPanel } from './MealEntryPanel';
 import { SaveToLibraryButton } from './SaveToLibraryButton';
-import { saveMealAsCustomFood } from '../../data/foodDatabase';
+import { saveMealAsCustomFood, searchFoods, normalizeVietnameseText } from '../../data/foodDatabase';
 import { fetchWhoopDays } from '../../services/whoopService';
 import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
 
@@ -184,6 +190,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   const [mealType, setMealType] = useState<MealType>(() => getDefaultMealTypeByTime());
   const [activeMealBuilder, setActiveMealBuilder] = useState<MealInputMethod | null>(null);
   const [expandedMealIds, setExpandedMealIds] = useState<Record<string, boolean>>({});
+  const [mealGramsDrafts, setMealGramsDrafts] = useState<Record<string, string>>({});
+  const mealBaselinesRef = useRef<Record<string, { meal: MealEntry; grams: number }>>({});
   const [isManualMacroOverride, setIsManualMacroOverride] = useState<boolean>(false);
   const [pendingDraftRestore, setPendingDraftRestore] = useState<SavedMealDraft | null>(null);
   const [showCopyFromPast, setShowCopyFromPast] = useState<boolean>(false);
@@ -201,6 +209,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   useEffect(() => {
     setActiveMealBuilder(null);
     setExpandedMealIds({});
+    setMealGramsDrafts({});
+    mealBaselinesRef.current = {};
     setIsManualMacroOverride(false);
     setShowCopyFromPast(false);
     setIsSubmitting(false);
@@ -341,12 +351,34 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     }));
   };
 
-  const handleAddMeal = (meal: MealEntry, keepBuilderOpen = false) => {
+  const resolveBaseGramsForMeal = (meal: MealEntry): number => {
+    const inferred = inferMealGrams(meal, 0);
+    if (inferred > 0) return inferred;
+    const normTarget = normalizeVietnameseText(meal.name);
+    if (normTarget) {
+      const matches = searchFoods(meal.name, 'all');
+      const exact = matches.find(f => normalizeVietnameseText(f.name) === normTarget) || matches[0];
+      if (exact && exact.servingGrams > 0) {
+        const multMatch = meal.amountLabel?.match(/^\s*(\d+(?:[.,]\d+)?)\s*[×x]/i);
+        const mult = multMatch ? Math.max(0.1, Number(multMatch[1].replace(',', '.')) || 1) : 1;
+        return Math.max(1, Math.round(exact.servingGrams * mult));
+      }
+    }
+    return 100;
+  };
+
+  const handleAddMeal = (meal: MealEntry, keepBuilderOpen = false, autoExpand = false) => {
     const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
     const stampedMeal: MealEntry = {
       ...meal,
       mealType: meal.mealType || mealType,
     };
+    const baseGrams = resolveBaseGramsForMeal(stampedMeal);
+    mealBaselinesRef.current[stampedMeal.id] = { meal: stampedMeal, grams: baseGrams };
+    setMealGramsDrafts(prev => ({ ...prev, [stampedMeal.id]: String(baseGrams) }));
+    if (autoExpand) {
+      setExpandedMealIds(prev => ({ ...prev, [stampedMeal.id]: true }));
+    }
 
     setMeals(prevMeals => {
       const nextMeals = [...prevMeals, stampedMeal];
@@ -389,6 +421,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         id: `meal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString(),
       },
+      true,
       true
     );
   };
@@ -400,21 +433,27 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     setShowCopyFromPast(false);
   };
 
-  const handleUpdateComposerItemScale = (mealId: string, factor: number) => {
-    if (factor <= 0) return;
-    const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
-    const nextMeals = meals.map(m => {
-      if (m.id !== mealId) return m;
-      return {
-        ...m,
-        calories: Math.round((m.calories || 0) * factor),
-        protein: round1((m.protein || 0) * factor),
-        carbs: round1((m.carbs || 0) * factor),
-        fats: round1((m.fats || 0) * factor),
-        fiber: round1((m.fiber || 0) * factor),
-        amountLabel: m.amountLabel ? `${m.amountLabel} (×${round1(factor)})` : `×${round1(factor)}`,
+  const handleComposerItemGramsChange = (mealId: string, rawVal: string) => {
+    const clean = normalizeDecimalDraft(rawVal, true);
+    setMealGramsDrafts(prev => ({ ...prev, [mealId]: clean }));
+
+    if (clean === '') return;
+    const nextGrams = parseDecimalNumber(clean);
+    if (nextGrams <= 0) return;
+
+    const currentItem = meals.find(m => m.id === mealId);
+    if (!currentItem) return;
+
+    if (!mealBaselinesRef.current[mealId]) {
+      mealBaselinesRef.current[mealId] = {
+        meal: currentItem,
+        grams: resolveBaseGramsForMeal(currentItem),
       };
-    });
+    }
+    const baseline = mealBaselinesRef.current[mealId];
+    const scaled = scaleMealByGrams(baseline.meal, baseline.grams, nextGrams);
+
+    const nextMeals = meals.map(m => (m.id === mealId ? scaled : m));
     setMeals(nextMeals);
     syncTotalsFromMeals(nextMeals);
   };
@@ -424,6 +463,12 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     if (!target) return;
     const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
     const nextMeals = meals.filter(m => m.id !== mealId);
+    delete mealBaselinesRef.current[mealId];
+    setMealGramsDrafts(prev => {
+      const next = { ...prev };
+      delete next[mealId];
+      return next;
+    });
     setMeals(nextMeals);
 
     if (!isManualMacroOverride) {
@@ -1045,28 +1090,67 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                         </div>
 
                         {isExpanded && (
-                          <div className="pt-1 border-t border-slate-200/60 dark:border-white/[0.06] space-y-1.5">
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                              <span className="text-sky-600 dark:text-[#38BDF8]">P {m.protein}g</span> ·{' '}
-                              <span className="text-amber-600 dark:text-[#FACC15]">C {m.carbs}g</span> ·{' '}
-                              <span className="text-orange-600 dark:text-[#FB923C]">F {m.fats}g</span> ·{' '}
-                              <span className="text-emerald-600 dark:text-[#34D399]">
-                                {language === 'vi' ? 'Xơ' : 'Fiber'} {m.fiber}g
-                              </span>
-                            </p>
+                          <div className="pt-1.5 border-t border-slate-200/60 dark:border-white/[0.06] space-y-2">
+                            {/* Weight / Volume Editor in grams */}
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <div className="flex items-center gap-1">
-                                {[0.5, 1.5, 2].map(mult => (
-                                  <button
-                                    key={mult}
-                                    type="button"
-                                    onClick={() => handleUpdateComposerItemScale(m.id, mult)}
-                                    className="px-1.5 py-0.5 rounded glass-btn text-[10px] font-medium text-slate-600 dark:text-slate-300"
-                                  >
-                                    ×{mult}
-                                  </button>
-                                ))}
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                                  {language === 'vi' ? 'Khối lượng:' : 'Weight:'}
+                                </span>
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={
+                                      mealGramsDrafts[m.id] !== undefined
+                                        ? mealGramsDrafts[m.id]
+                                        : String(resolveBaseGramsForMeal(m))
+                                    }
+                                    onFocus={e => e.target.select()}
+                                    onChange={e => handleComposerItemGramsChange(m.id, e.target.value)}
+                                    onBlur={() => {
+                                      if ((mealGramsDrafts[m.id] ?? '') === '') {
+                                        const fallback = mealBaselinesRef.current[m.id]?.grams || resolveBaseGramsForMeal(m);
+                                        setMealGramsDrafts(prev => ({ ...prev, [m.id]: String(fallback) }));
+                                      }
+                                    }}
+                                    aria-label={language === 'vi' ? 'Khối lượng (g)' : 'Weight (g)'}
+                                    className="w-16 glass-subcard rounded-lg pl-2 pr-5 py-1 text-right text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                                  />
+                                  <span className="absolute right-1.5 top-1 text-[10px] text-slate-400">g</span>
+                                </div>
                               </div>
+
+                              <div className="flex items-center gap-1">
+                                {[50, 100, 150, 200].map(g => {
+                                  const currentVal = Number((mealGramsDrafts[m.id] || '').replace(',', '.'));
+                                  return (
+                                    <button
+                                      key={g}
+                                      type="button"
+                                      onClick={() => handleComposerItemGramsChange(m.id, String(g))}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] transition tabular-nums ${
+                                        currentVal === g
+                                          ? 'glass-btn-primary font-semibold'
+                                          : 'glass-btn font-medium text-slate-600 dark:text-slate-300'
+                                      }`}
+                                    >
+                                      {g}g
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                <span className="text-sky-600 dark:text-[#38BDF8]">P {m.protein}g</span> ·{' '}
+                                <span className="text-amber-600 dark:text-[#FACC15]">C {m.carbs}g</span> ·{' '}
+                                <span className="text-orange-600 dark:text-[#FB923C]">F {m.fats}g</span> ·{' '}
+                                <span className="text-emerald-600 dark:text-[#34D399]">
+                                  {language === 'vi' ? 'Xơ' : 'Fiber'} {m.fiber}g
+                                </span>
+                              </p>
                               <SaveToLibraryButton meal={m} language={language} />
                             </div>
                           </div>
