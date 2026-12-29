@@ -1490,11 +1490,11 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           )}
 
           {/* Sticky Footer Buttons with double-submit guard */}
-          <div className="sticky bottom-0 z-10 -mx-1 px-1 pt-2.5 pb-1 bg-white/90 dark:bg-[#12161D]/92 backdrop-blur-xl border-t border-slate-200/70 dark:border-white/[0.08] flex gap-2">
+          <div className="sticky bottom-0 z-10 -mx-1 px-1 pt-2.5 pb-1 bg-white/95 dark:bg-[#12161D]/95 backdrop-blur-xl border-t border-slate-200/70 dark:border-white/[0.08] flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 text-xs font-medium text-slate-600 dark:text-slate-200 glass-btn rounded-xl"
+              className="flex-1 py-3 text-xs font-semibold text-slate-700 dark:text-slate-100 glass-btn rounded-xl"
             >
               {language === 'vi' ? 'Hủy' : 'Cancel'}
             </button>

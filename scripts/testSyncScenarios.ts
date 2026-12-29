@@ -848,6 +848,64 @@ async function runAllTests() {
     assert.strictEqual(aiData.dishName, 'Cơm ức gà bông cải');
     assert.strictEqual(aiData.totals.calories, 443);
     assert.strictEqual(aiData.totals.protein, 50.6);
+
+    // Multi-image support (up to 5 photos + note) and >5 rejection
+    let capturedPartsCount = 0;
+    let capturedPromptText = '';
+    const multiMockHandler = createAnalyzeFoodHandler({
+      apiKey: 'mock_gemini_key',
+      fetchImpl: async (_url: string, opts: any) => {
+        const body = JSON.parse(opts.body);
+        const parts = body?.contents?.[0]?.parts || [];
+        capturedPartsCount = parts.length;
+        capturedPromptText = parts[0]?.text || '';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        dishName: 'Bữa trưa nhiều món',
+                        items: [{ name: 'Cơm & ức gà', grams: 300, calories: 450, protein: 40, carbs: 45, fats: 8, fiber: 3 }],
+                        notes: 'Tổng hợp 3 ảnh',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      },
+    });
+
+    const multiHttp = createMockHttp();
+    multiHttp.req.method = 'POST';
+    multiHttp.req.body = {
+      images: [
+        { base64: 'A'.repeat(64), mimeType: 'image/jpeg' },
+        { base64: 'B'.repeat(64), mimeType: 'image/jpeg' },
+        { base64: 'C'.repeat(64), mimeType: 'image/jpeg' },
+      ],
+      note: '2 góc tô bún + 1 ly trà sữa ít đường',
+    };
+    await multiMockHandler(multiHttp.req, multiHttp.res);
+    assert.strictEqual(multiHttp.res.getStatusCode(), 200);
+    assert.strictEqual(capturedPartsCount, 4, '1 text prompt + 3 inline_data images');
+    assert.ok(capturedPromptText.includes('trà sữa ít đường'), 'User note must be included before AI analysis');
+
+    const overLimitHttp = createMockHttp();
+    overLimitHttp.req.method = 'POST';
+    overLimitHttp.req.body = {
+      images: Array.from({ length: 6 }, () => ({ base64: 'A'.repeat(64), mimeType: 'image/jpeg' })),
+    };
+    await multiMockHandler(overLimitHttp.req, overLimitHttp.res);
+    assert.strictEqual(overLimitHttp.res.getStatusCode(), 400, 'Reject > 5 photos');
+
     console.log('✅ Scenario U PASSED!\n');
   }
 
@@ -1143,37 +1201,88 @@ async function runAllTests() {
       },
     ];
 
-    const summary = evaluateBadges(badgeLogs as any, sampleProf, 'en');
-    assert.ok(summary.totalCount >= 68, 'Endless badge library should start with 68+ progressive milestones');
+    const badgeLogsWithMeals = [
+      {
+        ...badgeLogs[0],
+        caloIn: 1300,
+        protein: 95,
+        carbs: 140,
+        fats: 55,
+        fiber: 20,
+        meals: [
+          {
+            id: 'r1',
+            name: 'Canh chua cá lóc tự nấu',
+            method: 'recipe',
+            calories: 420,
+            protein: 32,
+            carbs: 38,
+            fats: 12,
+            fiber: 6,
+            createdAt: '2026-12-20T11:00:00.000Z',
+          },
+        ],
+      },
+      { ...badgeLogs[1], workoutCalo: 310, workoutDuration: 2700 },
+      { ...badgeLogs[2], workoutCalo: 420, workoutDuration: 3600 },
+    ];
+    const customGoals = {
+      targetCaloIn: 1300,
+      targetCaloOut: 1400,
+      targetProtein: 95,
+      targetCarbs: 140,
+      targetFats: 60,
+      targetFiber: 20,
+      targetWorkoutMinutes: 45,
+    };
+
+    const summary = evaluateBadges(badgeLogsWithMeals as any, sampleProf, 'en', 50, customGoals);
     assert.strictEqual(
       new Set(summary.badges.map(b => b.iconKey)).size,
       summary.badges.length,
-      'Every badge in the 68-badge catalog must have a unique iconKey'
+      'Every badge in the catalog must have a unique iconKey'
     );
+    assert.ok(!summary.badges.some(b => b.trackId === 'fat-loss'), 'Must remove competitive cumulative deficit race');
     assert.strictEqual(summary.bestDeficitStreak, 3);
     assert.strictEqual(summary.bestWorkoutStreak, 3);
-    assert.strictEqual(summary.cumulativeDeficitKcal, 3600);
-    assert.strictEqual(summary.cumulativeWorkoutCalo, 1190);
+    assert.strictEqual(summary.burn300Count, 3, '3 days >= 300 kcal (520, 310, 420)');
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-300-burn-1')?.unlocked, true, 'Repeatable 300+ burn Lv.1');
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-300-burn-3')?.unlocked, true, 'Repeatable 300+ burn Lv.2 unlocked at 3x');
+    assert.strictEqual(summary.badges.find(b => b.id === 'workout-300-burn-5')?.unlocked, false, 'Repeatable 300+ burn Lv.3 requires 5x');
+    assert.strictEqual(summary.badges.find(b => b.id === 'home-chef-1')?.unlocked, true, 'Home-cooked raw recipe badge Lv.1 unlocked');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-nutrition-days-1')?.unlocked, true, 'Personal nutrition goal Lv.1 unlocked');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-macro-balance-1')?.unlocked, true, 'Personal 4-macro goal Lv.1 unlocked');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-workout-days-1')?.unlocked, true, 'Personal workout goal Lv.1 unlocked');
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-3')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'fat-loss-3500')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'workout-streak-3')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'workout-burn-1000')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'nutrition-habit-3')?.unlocked, true);
-    assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-7')?.unlocked, false);
-    assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-30')?.unlocked, false);
-    assert.strictEqual(summary.badges.find(b => b.id === 'complete-days-365')?.progressLabel, '3/365 days');
+    assert.strictEqual(summary.badges.find(b => b.id === 'nutrition-habit-10')?.unlocked, false, 'Logging habit Lv.1 upgraded to 10 days');
     assert.strictEqual(summary.notableStats.length, 4);
-    assert.strictEqual(summary.notableStats.find(s => s.id === 'best-deficit-day')?.valueLabel, '-1,600 kcal');
 
-    // Verify perpetual dynamic tier generation when surpassing top baseline (e.g. 260,000 workout kcal)
-    const extremeSummary = evaluateBadges(
-      [{ ...badgeLogs[0], workoutCalo: 260000 }] as any,
-      sampleProf,
-      'en'
+    // Verify caps: deficit-streak <= 30 days & library-builder <= 50 items even when surpassed
+    const cleanForty = Array.from({ length: 40 }, (_, i) => {
+      const dt = new Date(Date.UTC(2026, 10, 1 + i));
+      const iso = dt.toISOString().slice(0, 10);
+      return {
+        ...badgeLogs[0],
+        id: `d-${i}`,
+        date: iso,
+        workoutCalo: i === 0 ? 260000 : 350,
+      };
+    });
+    const extremeSummary = evaluateBadges(cleanForty as any, sampleProf, 'en', 65, customGoals);
+    assert.strictEqual(extremeSummary.bestDeficitStreak, 30, 'Deficit streak must be capped at 30 days');
+    assert.strictEqual(
+      Math.max(...extremeSummary.badges.filter(b => b.trackId === 'deficit-streak').map(b => Number(b.id.split('-').pop()))),
+      30,
+      'deficit-streak targets stop at 30'
+    );
+    assert.strictEqual(
+      Math.max(...extremeSummary.badges.filter(b => b.trackId === 'library-builder').map(b => Number(b.id.split('-').pop()))),
+      50,
+      'library-builder targets must cap strictly at 50'
     );
     assert.ok(
       extremeSummary.badges.some(b => b.id === 'workout-burn-350000' && !b.unlocked),
-      'Perpetual track must dynamically spawn higher upcoming levels'
+      'Workout burn track keeps growing cleanly'
     );
 
     console.log('✅ Scenario X PASSED!\n');
@@ -1530,13 +1639,14 @@ async function runAllTests() {
     const monthlyCharts = processChartData(p2Logs, 'month', newGoals, goalHistory);
     assert.strictEqual(monthlyCharts.length, 1);
 
-    // 4. Habit-first badges replace single-day peak burn escalation with habit & library tracks
+    // 4. Habit-first & capped badges
     const habitLogs = [
       ...p2Logs,
       { id: 'p2-5', date: '2026-12-14', caloIn: 1450, protein: 95, carbs: 130, fats: 45, fiber: 19, workoutDuration: 0, workoutCalo: 0, caloOut: 1850 },
     ];
-    const badgeEval = evaluateBadges(habitLogs, { weight: 54 }, 'vi', 3);
-    assert.ok(badgeEval.badges.some(b => b.trackId === 'nutrition-habit' && b.unlocked), '3 consecutive nutrition days should unlock nutrition-habit');
+    const badgeEval = evaluateBadges(habitLogs, { weight: 54 }, 'vi', 3, newGoals);
+    const habitLv1 = badgeEval.badges.find(b => b.id === 'nutrition-habit-10');
+    assert.ok(habitLv1 && !habitLv1.unlocked, '3 consecutive days should progress toward Lv.1 (10 days)');
     assert.ok(badgeEval.badges.some(b => b.trackId === 'library-builder' && b.unlocked), '3 custom foods should unlock library-builder lv1-2');
     assert.ok(!badgeEval.badges.some(b => b.trackId === 'workout-peak'), 'Extreme peak single-day burn milestone must not be a badge target');
     assert.strictEqual(badgeEval.notableStats.length, 4, 'Neutral notableStats preserved');

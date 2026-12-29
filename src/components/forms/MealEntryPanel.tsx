@@ -32,7 +32,8 @@ import {
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { convertPortionBetweenModes, normalizeDecimalDraft } from '../../utils/mealLogUtils';
 import {
-  analyzeFoodPhoto,
+  MAX_AI_FOOD_PHOTOS,
+  analyzeFoodPhotos,
   compressFoodImageFile,
   getSavedGeminiKey,
   saveGeminiKey,
@@ -63,9 +64,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   // ================= MODE 1: PHOTO AI ANALYSIS =================
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
-  const [photoPreview, setPhotoPreview] = useState<string>('');
-  const [photoBase64, setPhotoBase64] = useState<string>('');
-  const [photoMime, setPhotoMime] = useState<string>('image/jpeg');
+  const [stagedPhotos, setStagedPhotos] = useState<
+    { id: string; previewUrl: string; base64: string; mimeType: string }[]
+  >([]);
+  const [photoLimitNotice, setPhotoLimitNotice] = useState<string>('');
   const [photoNote, setPhotoNote] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [photoError, setPhotoError] = useState('');
@@ -76,16 +78,54 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [aiNotes, setAiNotes] = useState('');
   const [saveAiDishToLibrary, setSaveAiDishToLibrary] = useState(false);
 
-  const handlePhotoFileSelected = async (file?: File | null) => {
-    if (!file) return;
+  const handlePhotoFilesSelected = async (fileList?: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
     setPhotoError('');
+    setPhotoLimitNotice('');
     setNeedsGeminiKey(false);
+
+    const remaining = MAX_AI_FOOD_PHOTOS - stagedPhotos.length;
+    if (remaining <= 0) {
+      setPhotoLimitNotice(
+        isVI
+          ? `Tối đa ${MAX_AI_FOOD_PHOTOS} ảnh mỗi lần phân tích. Hãy xóa bớt ảnh cũ nếu muốn chọn thêm.`
+          : `Maximum ${MAX_AI_FOOD_PHOTOS} photos per analysis. Remove a photo first to add more.`
+      );
+      return;
+    }
+
+    const incoming = Array.from(fileList);
+    if (incoming.length > remaining) {
+      setPhotoLimitNotice(
+        isVI
+          ? `Chỉ nhận tối đa ${MAX_AI_FOOD_PHOTOS} ảnh (đã tự giữ ${remaining} ảnh đầu tiên).`
+          : `Maximum ${MAX_AI_FOOD_PHOTOS} photos allowed (kept first ${remaining}).`
+      );
+    }
+
+    const chosen = incoming.slice(0, remaining);
+    const useCompactScale = stagedPhotos.length + chosen.length > 1;
     try {
-      const compressed = await compressFoodImageFile(file);
-      setPhotoPreview(compressed.previewUrl);
-      setPhotoBase64(compressed.base64);
-      setPhotoMime(compressed.mimeType);
-      await runPhotoAnalysis(compressed.base64, compressed.mimeType);
+      const compressedList = await Promise.all(
+        chosen.map(file =>
+          compressFoodImageFile(
+            file,
+            useCompactScale ? 840 : 1024,
+            useCompactScale ? 0.72 : 0.8
+          )
+        )
+      );
+      const nextEntries = compressedList.map((compressed, idx) => ({
+        id: `photo-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        previewUrl: compressed.previewUrl,
+        base64: compressed.base64,
+        mimeType: compressed.mimeType,
+      }));
+      setStagedPhotos(prev => [...prev, ...nextEntries].slice(0, MAX_AI_FOOD_PHOTOS));
+      // Do NOT auto-analyze: let user review photos and enter context notes first
+      setAiDishName('');
+      setAiItems([]);
+      setAiNotes('');
     } catch (err: any) {
       setPhotoError(
         err?.message || (isVI ? 'Không thể đọc ảnh đã chọn.' : 'Could not read selected image.')
@@ -93,12 +133,18 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     }
   };
 
-  const runPhotoAnalysis = async (b64 = photoBase64, mime = photoMime) => {
-    if (!b64) return;
+  const handleRemoveStagedPhoto = (photoId: string) => {
+    setStagedPhotos(prev => prev.filter(p => p.id !== photoId));
+    setPhotoLimitNotice('');
+    setPhotoError('');
+  };
+
+  const runPhotoAnalysis = async (photos = stagedPhotos) => {
+    if (!photos || photos.length === 0) return;
     setIsAnalyzing(true);
     setPhotoError('');
     setNeedsGeminiKey(false);
-    const res = await analyzeFoodPhoto(b64, mime, photoNote);
+    const res = await analyzeFoodPhotos(photos, photoNote);
     setIsAnalyzing(false);
 
     if (!res.success || !res.items) {
@@ -174,8 +220,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     }
 
     onAddMeal(mealObj);
-    setPhotoPreview('');
-    setPhotoBase64('');
+    setStagedPhotos([]);
+    setPhotoLimitNotice('');
     setPhotoNote('');
     setAiDishName('');
     setAiItems([]);
@@ -639,7 +685,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             capture="environment"
             className="hidden"
             onChange={e => {
-              handlePhotoFileSelected(e.target.files?.[0]);
+              handlePhotoFilesSelected(e.target.files);
               e.target.value = '';
             }}
           />
@@ -647,29 +693,18 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             ref={galleryInputRef}
             type="file"
             accept="image/*"
+            multiple
             className="hidden"
             onChange={e => {
-              handlePhotoFileSelected(e.target.files?.[0]);
+              handlePhotoFilesSelected(e.target.files);
               e.target.value = '';
             }}
-          />
-
-          <input
-            type="text"
-            value={photoNote}
-            onChange={e => setPhotoNote(e.target.value)}
-            placeholder={
-              isVI
-                ? 'Gợi ý cho AI (VD: 1 ly latte, ít đường...)'
-                : 'AI hint (e.g. 1 medium bowl, light oil...)'
-            }
-            className="w-full glass-card rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
           />
 
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
               onClick={() => cameraInputRef.current?.click()}
               className="py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
@@ -678,40 +713,139 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             </button>
             <button
               type="button"
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
               onClick={() => galleryInputRef.current?.click()}
               className="py-2.5 px-3 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Plus className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
-              <span>{isVI ? 'Chọn ảnh' : 'Gallery'}</span>
+              <span>
+                {isVI
+                  ? `Chọn ảnh (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`
+                  : `Gallery (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`}
+              </span>
             </button>
           </div>
 
-          {photoPreview && (
-            <div className="flex items-center gap-2.5 glass-card p-2 rounded-xl">
-              <img src={photoPreview} alt="Food preview" className="w-14 h-14 rounded-lg object-cover flex-shrink-0" />
-              <div className="flex-1 min-w-0">
-                {isAnalyzing ? (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-[#FACC15]">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{isVI ? 'AI đang phân tích...' : 'Analyzing photo...'}</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-800 dark:text-white truncate">
-                      {aiDishName || (isVI ? 'Ảnh sẵn sàng' : 'Photo ready')}
+          {photoLimitNotice && (
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 glass-card px-2.5 py-1.5 rounded-lg">
+              {photoLimitNotice}
+            </p>
+          )}
+
+          {stagedPhotos.length > 0 && (
+            <div className="glass-card rounded-xl p-2.5 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>
+                  {isVI
+                    ? `Đã chọn ${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS} ảnh`
+                    : `${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS} photo(s) ready`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStagedPhotos([]);
+                    setPhotoLimitNotice('');
+                    setAiDishName('');
+                    setAiItems([]);
+                    setAiNotes('');
+                  }}
+                  className="text-[10px] font-medium text-slate-400 hover:text-rose-500"
+                >
+                  {isVI ? 'Xóa hết' : 'Clear all'}
+                </button>
+              </div>
+
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {stagedPhotos.map((photo, idx) => (
+                  <div
+                    key={photo.id}
+                    className="relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-slate-200/70 dark:border-white/15"
+                  >
+                    <img
+                      src={photo.previewUrl}
+                      alt={`Food ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-slate-950/70 text-[9px] font-semibold text-white tabular-nums">
+                      {idx + 1}
                     </span>
                     <button
                       type="button"
-                      onClick={() => runPhotoAnalysis()}
-                      className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] glass-btn px-2.5 py-1 rounded-lg flex-shrink-0"
+                      disabled={isAnalyzing}
+                      onClick={() => handleRemoveStagedPhoto(photo.id)}
+                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-950/75 text-white flex items-center justify-center hover:bg-rose-600 disabled:opacity-40"
+                      aria-label={isVI ? 'Xóa ảnh' : 'Remove photo'}
                     >
-                      {isVI ? 'Phân tích lại' : 'Re-analyze'}
+                      <X className="w-2.5 h-2.5" />
                     </button>
                   </div>
-                )}
+                ))}
               </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  {isVI
+                    ? 'Ghi chú trước khi phân tích (tùy chọn):'
+                    : 'Note before analyzing (optional):'}
+                </label>
+                <textarea
+                  rows={2}
+                  value={photoNote}
+                  onChange={e => setPhotoNote(e.target.value)}
+                  placeholder={
+                    isVI
+                      ? 'VD: 2 góc của cùng 1 tô phở ít bánh, hoặc 3 món ăn chung bữa trưa...'
+                      : 'e.g. 2 angles of 1 bowl light noodles, or 3 separate dishes...'
+                  }
+                  className="w-full glass-subcard rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={isAnalyzing || stagedPhotos.length === 0}
+                onClick={() => runPhotoAnalysis()}
+                className="w-full py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {isAnalyzing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>
+                      {isVI
+                        ? `Đang phân tích ${stagedPhotos.length} ảnh...`
+                        : `Analyzing ${stagedPhotos.length} photo(s)...`}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>
+                      {aiItems.length > 0
+                        ? isVI
+                          ? `Phân tích lại (${stagedPhotos.length} ảnh)`
+                          : `Re-analyze (${stagedPhotos.length} photo${stagedPhotos.length > 1 ? 's' : ''})`
+                        : isVI
+                        ? `Phân tích ${stagedPhotos.length} ảnh bằng AI`
+                        : `Analyze ${stagedPhotos.length} photo${stagedPhotos.length > 1 ? 's' : ''} with AI`}
+                    </span>
+                  </>
+                )}
+              </button>
             </div>
+          )}
+
+          {stagedPhotos.length === 0 && (
+            <input
+              type="text"
+              value={photoNote}
+              onChange={e => setPhotoNote(e.target.value)}
+              placeholder={
+                isVI
+                  ? 'Ghi chú trước cho AI (VD: 1 ly latte, ít đường...)'
+                  : 'Optional note for AI (e.g. 1 medium bowl, light oil...)'
+              }
+              className="w-full glass-card rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
+            />
           )}
 
           {photoError && (
@@ -739,7 +873,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                       type="button"
                       onClick={() => {
                         saveGeminiKey(geminiKeyInput);
-                        if (photoBase64) runPhotoAnalysis();
+                        if (stagedPhotos.length > 0) runPhotoAnalysis();
                       }}
                       className="px-3 py-1.5 rounded-lg glass-btn-primary text-xs font-semibold"
                     >

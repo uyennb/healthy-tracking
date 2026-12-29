@@ -98,12 +98,26 @@ export function compressFoodImageFile(file: File, maxDimension = 1024, quality =
   });
 }
 
-export async function analyzeFoodPhoto(
-  imageBase64: string,
-  mimeType: string,
+export interface FoodPhotoInput {
+  base64: string;
+  mimeType: string;
+  previewUrl?: string;
+}
+
+export const MAX_AI_FOOD_PHOTOS = 5;
+
+export async function analyzeFoodPhotos(
+  photos: FoodPhotoInput[],
   note?: string
 ): Promise<FoodPhotoAnalysisResult> {
   const customKey = getSavedGeminiKey();
+  const normalized = photos.slice(0, MAX_AI_FOOD_PHOTOS).filter(p => Boolean(p.base64));
+  if (normalized.length === 0) {
+    return {
+      success: false,
+      error: 'Chưa có ảnh nào được chọn để phân tích.',
+    };
+  }
   try {
     const res = await fetch('/api/analyze-food', {
       method: 'POST',
@@ -112,8 +126,10 @@ export async function analyzeFoodPhoto(
         ...(customKey ? { 'x-gemini-api-key': customKey } : {}),
       },
       body: JSON.stringify({
-        imageBase64,
-        mimeType,
+        images: normalized.map(p => ({ base64: p.base64, mimeType: p.mimeType })),
+        ...(normalized.length === 1
+          ? { imageBase64: normalized[0].base64, mimeType: normalized[0].mimeType }
+          : {}),
         note: note || '',
       }),
     });
@@ -140,4 +156,12 @@ export async function analyzeFoodPhoto(
       error: err?.message || 'Lỗi mạng khi gửi ảnh phân tích.',
     };
   }
+}
+
+export async function analyzeFoodPhoto(
+  imageBase64: string,
+  mimeType: string,
+  note?: string
+): Promise<FoodPhotoAnalysisResult> {
+  return analyzeFoodPhotos([{ base64: imageBase64, mimeType }], note);
 }

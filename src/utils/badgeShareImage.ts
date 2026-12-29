@@ -513,13 +513,13 @@ export async function generateBadgeShareImage(
   const numLoc = isVI ? 'vi-VN' : 'en-US';
   const cards = [
     {
-      label: isVI ? 'CHUỖI THÂM HỤT' : 'DEFICIT STREAK',
-      value: `${summary.bestDeficitStreak} ${isVI ? 'ngày' : 'd'}`,
+      label: isVI ? 'NGÀY ĐẠT MỤC TIÊU' : 'GOAL DAYS',
+      value: `${summary.goalAlignedDays} ${isVI ? 'ngày' : 'd'}`,
       accent: '#4ADE80',
     },
     {
-      label: isVI ? 'TÍCH LŨY THÂM HỤT' : 'TOTAL DEFICIT',
-      value: `-${summary.cumulativeDeficitKcal.toLocaleString(numLoc)}`,
+      label: isVI ? 'BỮA TỰ NẤU' : 'HOME COOKED',
+      value: `${summary.homeCookedMealsCount} ${isVI ? 'bữa' : 'meals'}`,
       accent: '#FACC15',
     },
     {

@@ -424,7 +424,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       />
 
       {/* Achievement Badges & Shareable PNG Cards */}
-      <BadgesShowcase logs={logs} profile={formData} language={language} />
+      <BadgesShowcase logs={logs} profile={formData} goals={goals || DEFAULT_GOALS} language={language} />
 
       {/* Cloud Sync Section */}
       {onOpenCloudSync && (

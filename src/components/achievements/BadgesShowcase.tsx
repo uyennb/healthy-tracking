@@ -20,6 +20,7 @@ import {
   Castle,
   Cat,
   CheckCircle2,
+  ChefHat,
   Cherry,
   ChevronLeft,
   ChevronRight,
@@ -99,6 +100,7 @@ import {
   Trees,
   Trophy,
   Turtle,
+  Utensils,
   WandSparkles,
   Watch,
   Waves,
@@ -107,7 +109,7 @@ import {
   Zap,
   LucideIcon,
 } from 'lucide-react';
-import { DailyLog, Language, UserProfile } from '../../types/health';
+import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
 import {
   AchievementBadge,
   BadgeCategory,
@@ -123,12 +125,15 @@ import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 interface BadgesShowcaseProps {
   logs: DailyLog[];
   profile: UserProfile;
+  goals?: UserGoals;
   language: Language;
 }
 
 type FilterMode = 'all' | 'unlocked' | 'next' | BadgeCategory;
 
 const ICON_MAP: Record<BadgeIconKey, LucideIcon> = {
+  'chef-hat': ChefHat,
+  utensils: Utensils,
   flame: Flame,
   trophy: Trophy,
   sunrise: Sunrise,
@@ -232,6 +237,7 @@ const ICON_MAP: Record<BadgeIconKey, LucideIcon> = {
 export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   logs,
   profile,
+  goals,
   language,
 }) => {
   const isVI = language === 'vi';
@@ -239,9 +245,49 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   const heroMedallionRef = useRef<HTMLDivElement>(null);
 
   const summary = useMemo(
-    () => evaluateBadges(logs, profile, language),
-    [logs, profile, language]
+    () => evaluateBadges(logs, profile, language, undefined, goals),
+    [logs, profile, goals, language]
   );
+
+  interface UpgradableTrackCard {
+    trackId: string;
+    displayBadge: AchievementBadge;
+    highestUnlocked: AchievementBadge | null;
+    nextTarget: AchievementBadge | null;
+    isMaxed: boolean;
+    totalLevels: number;
+    tiers: AchievementBadge[];
+  }
+
+  const trackCards = useMemo<UpgradableTrackCard[]>(() => {
+    const grouped = new Map<string, AchievementBadge[]>();
+    for (const b of summary.badges) {
+      const list = grouped.get(b.trackId) || [];
+      list.push(b);
+      grouped.set(b.trackId, list);
+    }
+
+    const cards: UpgradableTrackCard[] = [];
+    for (const [trackId, tiers] of grouped.entries()) {
+      const sorted = [...tiers].sort((a, b) => a.level - b.level);
+      const unlockedTiers = sorted.filter(t => t.unlocked);
+      const highestUnlocked = unlockedTiers.length > 0 ? unlockedTiers[unlockedTiers.length - 1] : null;
+      const nextTarget = sorted.find(t => !t.unlocked) || null;
+      const displayBadge = highestUnlocked || sorted[0];
+      const isMaxed = Boolean(displayBadge.capped && highestUnlocked && !nextTarget);
+
+      cards.push({
+        trackId,
+        displayBadge,
+        highestUnlocked,
+        nextTarget,
+        isMaxed,
+        totalLevels: sorted.length,
+        tiers: sorted,
+      });
+    }
+    return cards;
+  }, [summary.badges]);
 
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [showAllModal, setShowAllModal] = useState(false);
@@ -275,11 +321,11 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     const fallbackLocked = summary.badges.filter(b => !b.unlocked);
 
     const picked: AchievementBadge[] = [];
-    const seen = new Set<string>();
+    const seenTracks = new Set<string>();
     for (const item of [...unlockedList, ...upcomingList, ...fallbackLocked]) {
-      if (seen.has(item.id)) continue;
+      if (seenTracks.has(item.trackId)) continue;
       picked.push(item);
-      seen.add(item.id);
+      seenTracks.add(item.trackId);
       if (picked.length >= 4) break;
     }
     return picked;
@@ -294,20 +340,16 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     return trackList.slice(start, start + 6);
   }, [summary.badges, selectedBadge]);
 
-  const filteredBadges = useMemo(() => {
-    if (filterMode === 'all') return summary.badges;
-    if (filterMode === 'unlocked') return summary.badges.filter(b => b.unlocked);
+  const filteredTrackCards = useMemo(() => {
+    if (filterMode === 'all') return trackCards;
+    if (filterMode === 'unlocked') return trackCards.filter(tc => Boolean(tc.highestUnlocked));
     if (filterMode === 'next') {
-      // Nearest locked tier per track + high-progress locked milestones
-      const seenTracks = new Set<string>();
-      return summary.badges.filter(b => {
-        if (b.unlocked || seenTracks.has(b.trackId)) return false;
-        seenTracks.add(b.trackId);
-        return true;
-      });
+      return trackCards
+        .filter(tc => !tc.isMaxed && Boolean(tc.nextTarget))
+        .sort((a, b) => (b.nextTarget?.progressPct || 0) - (a.nextTarget?.progressPct || 0));
     }
-    return summary.badges.filter(b => b.category === filterMode);
-  }, [summary.badges, filterMode]);
+    return trackCards.filter(tc => tc.displayBadge.category === filterMode);
+  }, [trackCards, filterMode]);
 
   const handleOpenBadgePreview = (badge: AchievementBadge) => {
     setSelectedBadge(badge);
@@ -345,15 +387,20 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     }
   };
 
-  const renderFullBadgeCard = (badge: AchievementBadge) => {
+  const renderUpgradableTrackCard = (card: UpgradableTrackCard) => {
+    const badge = card.displayBadge;
+    const progressSource = card.nextTarget || badge;
     const IconComp = ICON_MAP[badge.iconKey];
+    const hasUnlocked = Boolean(card.highestUnlocked);
+    const repeatTimes = badge.repeatCount ?? 0;
+
     return (
       <button
-        key={badge.id}
+        key={card.trackId}
         type="button"
         onClick={() => handleOpenBadgePreview(badge)}
         className={`text-left rounded-2xl p-3 transition-all active:scale-[0.98] flex items-center gap-3 ${
-          badge.unlocked
+          hasUnlocked
             ? 'bg-white/[0.06] border border-amber-400/30 hover:border-amber-400/60'
             : 'bg-white/[0.03] border border-white/[0.07] opacity-80 hover:opacity-100'
         }`}
@@ -361,14 +408,18 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         <div className="flex-shrink-0 relative">
           <WhoopBadgeIcon
             icon={IconComp}
-            tone={badge.unlocked ? badge.tone : 'slate'}
-            variant={badge.unlocked ? 'ombre' : 'clean'}
+            tone={hasUnlocked ? badge.tone : 'slate'}
+            variant={hasUnlocked ? 'ombre' : 'clean'}
             shape={badge.shape}
             size="lg"
           />
-          {!badge.unlocked && (
+          {!hasUnlocked ? (
             <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0B0F17] border border-white/20 flex items-center justify-center">
               <Lock className="w-2.5 h-2.5 text-slate-400" />
+            </span>
+          ) : (
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-amber-400 text-[#12161D] text-[9px] font-bold leading-tight whitespace-nowrap shadow">
+              {card.isMaxed ? 'MAX' : `Lv.${badge.level}`}
             </span>
           )}
         </div>
@@ -380,25 +431,40 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
-          <p className="text-[10px] text-slate-400 truncate">
-            {badge.subtitle}
-          </p>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p className="text-[10px] text-slate-400 truncate flex-1 min-w-0">
+              {badge.subtitle}
+            </p>
+            {badge.repeatable && repeatTimes > 0 && (
+              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-[#4ADE80] border border-emerald-500/30 whitespace-nowrap flex-shrink-0">
+                {repeatTimes}×
+              </span>
+            )}
+          </div>
 
           <div className="flex items-center gap-2 pt-0.5 tabular-nums">
             <div className="flex-1 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
-                  badge.unlocked
+                  card.isMaxed || hasUnlocked
                     ? 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B]'
                     : 'bg-slate-500'
                 }`}
                 style={{
-                  width: `${Math.max(badge.progressPct > 0 ? 8 : 0, badge.progressPct)}%`,
+                  width: `${Math.max(
+                    progressSource.progressPct > 0 ? 8 : 0,
+                    card.isMaxed ? 100 : progressSource.progressPct
+                  )}%`,
                 }}
               />
             </div>
             <span className="text-[10px] font-medium text-slate-300 whitespace-nowrap">
-              {badge.unlocked ? badge.heroMetric : badge.progressLabel}
+              {card.isMaxed
+                ? isVI ? 'Tối đa' : 'Maxed'
+                : card.nextTarget && hasUnlocked
+                ? `Lv.${card.nextTarget.level}: ${card.nextTarget.progressLabel}`
+                : progressSource.progressLabel}
             </span>
           </div>
         </div>
@@ -418,8 +484,9 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               <InfinityIcon className="w-3.5 h-3.5 text-amber-500 dark:text-[#FACC15]" />
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
-              {summary.unlockedCount}/{summary.totalCount}+{' '}
-              {isVI ? 'đã mở' : 'unlocked'} · -{summary.cumulativeDeficitKcal.toLocaleString(numLoc)} kcal
+              {summary.unlockedTracksCount}/{summary.totalTracksCount}{' '}
+              {isVI ? 'huy hiệu' : 'badges'} · {summary.goalAlignedDays}{' '}
+              {isVI ? 'ngày mục tiêu' : 'goal days'}
             </p>
           </div>
         </div>
@@ -437,21 +504,37 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-3 gap-2 text-center tabular-nums">
         <div className="flex flex-col items-center gap-1">
           <WhoopBadgeIcon
-            icon={Flame}
-            tone={summary.bestDeficitStreak > 0 ? 'emerald' : 'slate'}
-            variant={summary.bestDeficitStreak > 0 ? 'ombre' : 'clean'}
-            shape="scallop"
+            icon={Target}
+            tone={summary.goalAlignedDays > 0 ? 'emerald' : 'slate'}
+            variant={summary.goalAlignedDays > 0 ? 'ombre' : 'clean'}
+            shape="hexagon"
             size="sm"
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
-            {summary.bestDeficitStreak} {isVI ? 'ngày' : 'd'}
+            {summary.goalAlignedDays} {isVI ? 'ngày' : 'd'}
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-            {isVI ? 'Chuỗi thâm hụt' : 'Deficit streak'}
+            {isVI ? 'Đạt mục tiêu' : 'Goal days'}
           </span>
         </div>
 
         <div className="flex flex-col items-center gap-1 border-x border-slate-200/70 dark:border-white/[0.08]">
+          <WhoopBadgeIcon
+            icon={ChefHat}
+            tone={summary.homeCookedMealsCount > 0 ? 'gold' : 'slate'}
+            variant={summary.homeCookedMealsCount > 0 ? 'ombre' : 'clean'}
+            shape="shield"
+            size="sm"
+          />
+          <span className="text-xs font-semibold text-slate-900 dark:text-white">
+            {summary.homeCookedMealsCount} {isVI ? 'bữa' : 'meals'}
+          </span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+            {isVI ? 'Tự nấu bếp nhà' : 'Home-cooked'}
+          </span>
+        </div>
+
+        <div className="flex flex-col items-center gap-1">
           <WhoopBadgeIcon
             icon={Dumbbell}
             tone={summary.bestWorkoutStreak > 0 ? 'gold' : 'slate'}
@@ -464,22 +547,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
             {isVI ? 'Chuỗi tập luyện' : 'Workout streak'}
-          </span>
-        </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <WhoopBadgeIcon
-            icon={CheckCircle2}
-            tone={summary.totalCompleteDays > 0 ? 'gold' : 'slate'}
-            variant={summary.totalCompleteDays > 0 ? 'ombre' : 'clean'}
-            shape="shield"
-            size="sm"
-          />
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">
-            {summary.totalCompleteDays} {isVI ? 'ngày' : 'd'}
-          </span>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-            {isVI ? 'Đủ Calo + TDEE' : 'Full logged'}
           </span>
         </div>
       </div>
@@ -570,7 +637,9 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                     {isVI ? 'TẤT CẢ THÀNH TÍCH' : 'ALL ACHIEVEMENTS'}
                   </h4>
                   <p className="text-[10px] text-slate-400 tabular-nums">
-                    {summary.unlockedCount}/{summary.totalCount}+ {isVI ? 'cấp bậc mở khóa' : 'unlocked tiers'}
+                    {summary.unlockedTracksCount}/{summary.totalTracksCount}{' '}
+                    {isVI ? 'huy hiệu' : 'badges'} · {summary.unlockedCount}{' '}
+                    {isVI ? 'cấp đã nâng' : 'tiers unlocked'}
                   </p>
                 </div>
                 <div className="w-9" />
@@ -578,13 +647,16 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
 
               <div className="max-w-2xl mx-auto flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 {([
-                  { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${summary.totalCount}+)` },
-                  { id: 'unlocked', label: `${isVI ? 'Đã đạt' : 'Unlocked'} (${summary.unlockedCount})` },
-                  { id: 'next', label: isVI ? 'Mục tiêu kế' : 'Next Up' },
+                  { id: 'all', label: `${isVI ? 'Tất cả' : 'All'} (${trackCards.length})` },
+                  {
+                    id: 'unlocked',
+                    label: `${isVI ? 'Đã đạt' : 'Unlocked'} (${summary.unlockedTracksCount})`,
+                  },
+                  { id: 'next', label: isVI ? 'Sắp nâng cấp' : 'Up Next' },
+                  { id: 'deficit', label: isVI ? 'Mục tiêu' : 'Goals' },
                   { id: 'streak', label: isVI ? 'Thói quen' : 'Habits' },
-                  { id: 'deficit', label: isVI ? 'Cân bằng' : 'Balance' },
                   { id: 'workout', label: isVI ? 'Tập luyện' : 'Workout' },
-                  { id: 'longterm', label: isVI ? 'Kho & Dài hạn' : 'Kitchen & Long' },
+                  { id: 'longterm', label: isVI ? 'Bếp nhà & Kho' : 'Kitchen & Long' },
                 ] as { id: FilterMode; label: string }[]).map(tab => (
                   <button
                     key={tab.id}
@@ -605,11 +677,11 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               <div className="max-w-2xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#34D399]" />
-                  {isVI ? 'Viền sò: Chuỗi ngày' : 'Scallop: Streaks'}
+                  {isVI ? 'Viền sò: Thói quen (≤30d)' : 'Scallop: Habits'}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rotate-45 bg-[#F59E0B]" />
-                  {isVI ? 'Lục giác: Thâm hụt' : 'Hexagon: Deficit'}
+                  {isVI ? 'Lục giác: Mục tiêu cá nhân' : 'Hexagon: Personal Goals'}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-[2px] bg-[#F59E0B]" />
@@ -617,18 +689,18 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-b-full bg-[#34D399]" />
-                  {isVI ? 'Khiên: Dài hạn' : 'Shield: Long-Term'}
+                  {isVI ? 'Khiên: Bếp nhà & Dài hạn' : 'Shield: Kitchen & Long'}
                 </span>
               </div>
             </div>
 
             <div className="max-w-2xl w-full mx-auto px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {filteredBadges.length === 0 ? (
+              {filteredTrackCards.length === 0 ? (
                 <p className="col-span-full text-center text-xs text-slate-400 py-10">
                   {isVI ? 'Chưa có huy hiệu ở mục này — tiếp tục ghi chép nhé!' : 'No badges here yet — keep logging!'}
                 </p>
               ) : (
-                filteredBadges.map(renderFullBadgeCard)
+                filteredTrackCards.map(renderUpgradableTrackCard)
               )}
             </div>
           </div>,
@@ -733,18 +805,18 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                 <div className="mt-5 w-full grid grid-cols-3 gap-2 rounded-2xl bg-white/[0.05] border border-white/[0.08] p-3 tabular-nums">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                      {isVI ? 'Chuỗi' : 'Streak'}
+                      {isVI ? 'Mục tiêu' : 'Goal days'}
                     </p>
                     <p className="text-sm font-semibold text-[#4ADE80] mt-0.5">
-                      {summary.bestDeficitStreak} {isVI ? 'ngày' : 'd'}
+                      {summary.goalAlignedDays} {isVI ? 'ngày' : 'd'}
                     </p>
                   </div>
                   <div className="border-x border-white/[0.08]">
                     <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                      {isVI ? 'Tích lũy' : 'Deficit'}
+                      {isVI ? 'Tự nấu' : 'Home-cook'}
                     </p>
                     <p className="text-sm font-semibold text-[#FACC15] mt-0.5">
-                      -{summary.cumulativeDeficitKcal.toLocaleString(numLoc)}
+                      {summary.homeCookedMealsCount} {isVI ? 'bữa' : 'm'}
                     </p>
                   </div>
                   <div>
