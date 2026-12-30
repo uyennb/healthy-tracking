@@ -234,6 +234,94 @@ const ICON_MAP: Record<BadgeIconKey, LucideIcon> = {
   'party-popper': PartyPopper,
 };
 
+function useHorizontalBackSwipe(active: boolean, onBack: () => void) {
+  const [dragX, setDragX] = useState(0);
+  const gestureRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    locked: 'x' | 'y' | null;
+  } | null>(null);
+
+  useEffect(() => {
+    setDragX(0);
+    gestureRef.current = null;
+  }, [active]);
+
+  const hasInnerHorizontalScroll = (target: EventTarget | null, root: HTMLElement): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+    let node: HTMLElement | null = target;
+    while (node && node !== root) {
+      if (node.scrollWidth > node.clientWidth + 2) {
+        const ov = window.getComputedStyle(node).overflowX;
+        if (ov === 'auto' || ov === 'scroll') return true;
+      }
+      node = node.parentElement;
+    }
+    return false;
+  };
+
+  const handlers = {
+    'data-no-tab-swipe': 'true',
+    onTouchStart: (e: React.TouchEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+      if (e.touches.length !== 1 || hasInnerHorizontalScroll(e.target, e.currentTarget)) {
+        gestureRef.current = null;
+        return;
+      }
+      gestureRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        time: Date.now(),
+        locked: null,
+      };
+    },
+    onTouchMove: (e: React.TouchEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+      const st = gestureRef.current;
+      if (!st || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - st.x;
+      const dy = e.touches[0].clientY - st.y;
+      if (!st.locked) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        st.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+      }
+      if (st.locked === 'x') {
+        setDragX(dx > 0 ? dx : 0);
+      }
+    },
+    onTouchEnd: (e: React.TouchEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+      const st = gestureRef.current;
+      gestureRef.current = null;
+      if (!st || st.locked !== 'x') {
+        setDragX(0);
+        return;
+      }
+      const touch = e.changedTouches[0];
+      const dx = touch ? touch.clientX - st.x : 0;
+      const dt = Math.max(1, Date.now() - st.time);
+      const vx = dx / dt;
+      setDragX(0);
+      if (dx >= 68 || (dx >= 30 && vx > 0.35)) {
+        onBack();
+      }
+    },
+    onTouchCancel: (e: React.TouchEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+      gestureRef.current = null;
+      setDragX(0);
+    },
+  };
+
+  const swipeStyle: React.CSSProperties =
+    dragX > 0
+      ? { transform: `translateX(${dragX}px)`, transition: 'none' }
+      : { transform: 'translateX(0px)', transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' };
+
+  return { handlers, swipeStyle };
+}
+
 export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   logs,
   profile,
@@ -303,6 +391,12 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       document.body.style.overflow = prevOverflow;
     };
   }, [selectedBadge, showAllModal]);
+
+  const allBadgesSwipe = useHorizontalBackSwipe(showAllModal, () => setShowAllModal(false));
+  const detailBadgeSwipe = useHorizontalBackSwipe(Boolean(selectedBadge), () => {
+    setSelectedBadge(null);
+    setExportNote(null);
+  });
 
   // Compact 4-badge preview shown directly on Profile so the page scrolls effortlessly
   const featuredBadges = useMemo(() => {
@@ -621,7 +715,11 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       {showAllModal &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[65] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col">
+          <div
+            {...allBadgesSwipe.handlers}
+            style={allBadgesSwipe.swipeStyle}
+            className="fixed inset-0 z-[65] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
+          >
             <div className="sticky top-0 z-10 bg-[#0B0F17]/90 backdrop-blur-xl border-b border-white/[0.08] px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 space-y-2.5">
               <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
                 <button
@@ -712,8 +810,10 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain animate-fadeIn flex flex-col"
+            {...detailBadgeSwipe.handlers}
+            className="fixed inset-0 z-[80] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
             style={{
+              ...detailBadgeSwipe.swipeStyle,
               backgroundImage: selectedBadge.unlocked
                 ? selectedBadge.tone === 'emerald'
                   ? 'radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.28), transparent 56%)'
