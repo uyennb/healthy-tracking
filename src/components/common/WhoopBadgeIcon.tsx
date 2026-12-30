@@ -11,6 +11,8 @@ interface WhoopBadgeIconProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   iconFill?: boolean;
   variant?: 'clean' | 'ombre';
+  tierLevel?: number;
+  maxTier?: number;
 }
 
 const TONE_MAP: Record<
@@ -178,9 +180,127 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
   size = 'sm',
   iconFill = false,
   variant = 'clean',
+  tierLevel = 0,
+  maxTier = 0,
 }) => {
   const uid = useId().replace(/:/g, '');
   const cfg = TONE_MAP[tone];
+  const level = Math.max(0, Math.min(6, Math.round(tierLevel || 0)));
+  const isFinale = level > 0 && ((maxTier >= 5 && level >= maxTier) || level >= 6);
+
+  const renderTierEvolutionSvg = (viewSize: 40 | 48, isUnlocked: boolean) => {
+    if (level <= 0) return null;
+    const c = viewSize / 2;
+    const pipStroke = isUnlocked ? cfg.ombreStops[0] : cfg.stroke;
+    const accentStroke = isUnlocked ? cfg.ombreStops[1] : cfg.stroke;
+    const pipR = viewSize === 48 ? 1.15 : 0.95;
+    const arcR = viewSize === 48 ? 20.6 : 17.6;
+    const pipAnglesDeg = (() => {
+      const span = Math.min(115, (level - 1) * 24);
+      if (level === 1) return [90];
+      return Array.from({ length: level }, (_, idx) => 90 - span / 2 + (idx * span) / (level - 1));
+    })();
+
+    return (
+      <g>
+        {/* Level >= 2: crisp inner trace ring */}
+        {level >= 2 && (
+          <circle
+            cx={c}
+            cy={c}
+            r={viewSize === 48 ? 15.8 : 13.4}
+            fill="none"
+            stroke={accentStroke}
+            strokeWidth={viewSize === 48 ? 0.55 : 0.45}
+            strokeOpacity={isUnlocked ? 0.48 : 0.35}
+            strokeDasharray={level >= 3 ? undefined : '2 2'}
+          />
+        )}
+
+        {/* Level >= 3: symmetric side diamond accent nodes */}
+        {level >= 3 && (
+          <>
+            <path d={buildSparklePath(viewSize === 48 ? 3.5 : 3.0, c, viewSize === 48 ? 1.4 : 1.1)} fill={pipStroke} fillOpacity={isUnlocked ? 0.9 : 0.45} />
+            <path d={buildSparklePath(viewSize - (viewSize === 48 ? 3.5 : 3.0), c, viewSize === 48 ? 1.4 : 1.1)} fill={pipStroke} fillOpacity={isUnlocked ? 0.9 : 0.45} />
+          </>
+        )}
+
+        {/* Level >= 4: 4 radial compass spurs */}
+        {level >= 4 &&
+          [45, 135, 225, 315].map(deg => {
+            const rad = (deg * Math.PI) / 180;
+            const r1 = viewSize === 48 ? 18.8 : 15.9;
+            const r2 = viewSize === 48 ? 22.1 : 18.7;
+            return (
+              <line
+                key={deg}
+                x1={(c + r1 * Math.cos(rad)).toFixed(2)}
+                y1={(c + r1 * Math.sin(rad)).toFixed(2)}
+                x2={(c + r2 * Math.cos(rad)).toFixed(2)}
+                y2={(c + r2 * Math.sin(rad)).toFixed(2)}
+                stroke={pipStroke}
+                strokeWidth={viewSize === 48 ? 0.9 : 0.75}
+                strokeOpacity={isUnlocked ? 0.75 : 0.45}
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+        {/* Level >= 5: top prestige chevron crest & filigree */}
+        {level >= 5 && (
+          <path
+            d={`M ${c - (viewSize === 48 ? 4.8 : 4)} ${viewSize === 48 ? 3.2 : 2.7} L ${c} ${viewSize === 48 ? 0.9 : 0.7} L ${c + (viewSize === 48 ? 4.8 : 4)} ${viewSize === 48 ? 3.2 : 2.7}`}
+            fill="none"
+            stroke={pipStroke}
+            strokeWidth={viewSize === 48 ? 1.15 : 0.95}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={isUnlocked ? 0.95 : 0.55}
+          />
+        )}
+
+        {/* Finale (5/5 or 6/6): outer prestige filigree halo + apex crown star */}
+        {isFinale && (
+          <>
+            <circle
+              cx={c}
+              cy={c}
+              r={viewSize === 48 ? 23.0 : 19.3}
+              fill="none"
+              stroke={pipStroke}
+              strokeWidth={viewSize === 48 ? 0.65 : 0.55}
+              strokeOpacity={isUnlocked ? 0.55 : 0.35}
+              strokeDasharray="1.5 2.2"
+            />
+            <path
+              d={buildSparklePath(c, viewSize === 48 ? 2.1 : 1.7, viewSize === 48 ? 2.1 : 1.7)}
+              fill={isUnlocked ? cfg.ombreStops[0] : pipStroke}
+              fillOpacity={isUnlocked ? 1 : 0.6}
+            />
+          </>
+        )}
+
+        {/* Progressive bottom orbital pips (1..level) */}
+        {pipAnglesDeg.map((deg, idx) => {
+          const rad = (deg * Math.PI) / 180;
+          const px = c + arcR * Math.cos(rad);
+          const py = c + arcR * Math.sin(rad);
+          return (
+            <circle
+              key={idx}
+              cx={px.toFixed(2)}
+              cy={py.toFixed(2)}
+              r={pipR}
+              fill={isUnlocked ? pipStroke : 'none'}
+              stroke={pipStroke}
+              strokeWidth={viewSize === 48 ? 0.85 : 0.7}
+              strokeOpacity={isUnlocked ? 0.95 : 0.65}
+            />
+          );
+        })}
+      </g>
+    );
+  };
 
   if (variant === 'ombre') {
     const boxSize =
@@ -277,6 +397,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
           />
 
           <path d={SPARKLE_TOP} fill={cfg.ombreStops[0]} className="badge-twinkle-a" />
+          {renderTierEvolutionSvg(48, true)}
         </svg>
 
         <Icon
@@ -323,6 +444,7 @@ export const WhoopBadgeIcon: React.FC<WhoopBadgeIconProps> = ({
           strokeWidth="0.9"
           strokeLinejoin="round"
         />
+        {renderTierEvolutionSvg(40, false)}
       </svg>
       <Icon
         className={`whoop-badge-symbol absolute ${iconSize} ${cfg.iconClass}`}

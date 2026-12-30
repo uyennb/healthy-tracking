@@ -260,16 +260,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Edit Profile Form */}
-      {/* Compact Summary Action Bar + Collapsible Edit Profile Form */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          {age > 0 ? (language === 'vi' ? `${age} tuổi` : `${age} yrs`) : ''}
-          {age > 0 ? ' · ' : ''}
-          {formData.gender === 'male' ? t.male : formData.gender === 'female' ? t.female : t.otherGender}
-          {' · '}
-          {bmiInfo.category}
-        </div>
+      {/* Compact Action Bar + Collapsible Edit Profile Form */}
+      <div className="flex items-center justify-end gap-2 px-1">
         <button
           type="button"
           onClick={() => setIsEditingProfile(prev => !prev)}

@@ -55,6 +55,45 @@ export function isExactSampleLog(log: any): boolean {
   return isMatch;
 }
 
+/**
+ * Distinguishes genuinely synthetic guest demo entries ('demo-*' / 'Demo: ...' / synthetic templates)
+ * from older historical Aug 14–23 user logs that may have been mis-tagged 'sample' in legacy migrations.
+ */
+export function isGenuineDemoSampleLog(log: any): boolean {
+  if (!log || typeof log !== 'object') return false;
+  const idStr = String(log.id || '');
+  const noteStr = String(log.note || '');
+  if (idStr.startsWith('demo-') || noteStr.startsWith('Demo:')) return true;
+  if (Array.isArray(log.meals) && log.meals.length > 0) return false;
+  if (Array.isArray(log.workouts) && log.workouts.length > 0) return false;
+
+  const sampleMatch = DEMO_SAMPLE_LOGS.find(s => s.date === log.date);
+  if (
+    sampleMatch &&
+    Number(log.caloIn) === sampleMatch.caloIn &&
+    Number(log.caloOut) === sampleMatch.caloOut &&
+    Number(log.protein) === sampleMatch.protein &&
+    Number(log.carbs) === sampleMatch.carbs &&
+    Number(log.fats) === sampleMatch.fats &&
+    Number(log.workoutDuration) === sampleMatch.workoutDuration &&
+    noteStr === String(sampleMatch.note || '')
+  ) {
+    return true;
+  }
+
+  // Preserve explicit test fixtures explicitly created at epoch 1970 without real user notes
+  if (
+    log.timestampConfidence === 'sample' &&
+    log.updatedAt === '1970-01-01T00:00:00.000Z' &&
+    !noteStr &&
+    !(Number(log.workoutDuration) > 0)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 function sanitizeMealIngredient(ing: any): MealIngredient | null {
   if (!ing || typeof ing !== 'object') return null;
   const name = String(ing.name || '').trim();
@@ -88,6 +127,7 @@ function sanitizeMeals(meals: any): MealEntry[] | undefined {
       : undefined;
     cleaned.push({
       id: String(m.id || `meal-${Math.random().toString(36).slice(2, 8)}`),
+      ...(typeof m.mealGroupId === 'string' && m.mealGroupId ? { mealGroupId: m.mealGroupId } : {}),
       name,
       method,
       ...(m.mealType === 'breakfast' ||
@@ -150,11 +190,16 @@ export function sanitizeLog(log: any): DailyLog | null {
   const date = String(log.date || '').trim();
   if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) return null;
 
-  const isSample = isExactSampleLog(log);
+  const isSample = isGenuineDemoSampleLog(log);
   let confidence: 'authoritative' | 'legacy_inferred' | 'sample' = log.timestampConfidence;
 
+  if (confidence === 'sample' && !isSample && !String(log.updatedAt || '').startsWith('1970-01-01')) {
+    // Recover non-synthetic legacy user logs (e.g. historical Aug 2026 logs) mis-tagged 'sample' earlier
+    confidence = 'legacy_inferred';
+  }
+
   if (!confidence) {
-    if (isSample) {
+    if (isSample || isExactSampleLog(log)) {
       confidence = 'sample';
     } else if (log.updatedAt && log.updatedAt !== '1970-01-01T00:00:00.000Z' && log.updatedAt !== '2026-08-20T00:00:00.000Z') {
       confidence = 'authoritative';

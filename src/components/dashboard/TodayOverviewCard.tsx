@@ -64,6 +64,7 @@ function cleanTargetInput(raw: string): string {
 interface GoalsEditModalProps {
   goals: UserGoals;
   language: Language;
+  focusScope?: 'calo-protein' | 'macros' | 'all';
   onSave: (nextGoals: UserGoals) => void;
   onClose: () => void;
 }
@@ -71,16 +72,20 @@ interface GoalsEditModalProps {
 export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   goals,
   language,
+  focusScope = 'all',
   onSave,
   onClose,
 }) => {
   const isVI = language === 'vi';
+  const [caloRef, setCaloRef] = useState(
+    goals.targetCaloIn > 0 ? String(goals.targetCaloIn) : String(DEFAULT_GOALS.targetCaloIn)
+  );
   const [protein, setProtein] = useState(String(goals.targetProtein));
   const [carbs, setCarbs] = useState(String(goals.targetCarbs));
   const [fats, setFats] = useState(String(goals.targetFats));
   const [fiber, setFiber] = useState(String(goals.targetFiber));
 
-  // Optional personal ranges for nutrition achievement evaluation
+  // Personal ranges for nutrition targets & achievement evaluation (kept strictly empty until user configures)
   const [caloInMin, setCaloInMin] = useState(
     goals.caloInMin !== undefined && goals.caloInMin !== null ? String(goals.caloInMin) : ''
   );
@@ -112,15 +117,6 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
     goals.fiberMax !== undefined && goals.fiberMax !== null ? String(goals.fiberMax) : ''
   );
   const [formError, setFormError] = useState<string | null>(null);
-  const [showRangeSection, setShowRangeSection] = useState(() =>
-    Boolean(
-      goals.caloInMin !== undefined ||
-        goals.proteinMin !== undefined ||
-        goals.carbsMin !== undefined ||
-        goals.fatsMin !== undefined ||
-        goals.fiberMin !== undefined
-    )
-  );
 
   const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
     onClose,
@@ -140,6 +136,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   }, [onClose]);
 
   const handleReset = () => {
+    setCaloRef(String(DEFAULT_GOALS.targetCaloIn));
     setProtein(String(DEFAULT_GOALS.targetProtein));
     setCarbs(String(DEFAULT_GOALS.targetCarbs));
     setFats(String(DEFAULT_GOALS.targetFats));
@@ -225,10 +222,11 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
       }
     }
 
+    const parsedCaloRef = parseOr(caloRef, goals.targetCaloIn || DEFAULT_GOALS.targetCaloIn);
     const nextTargetCalo =
       pCalMin.value !== undefined && pCalMax.value !== undefined
         ? Math.round((pCalMin.value + pCalMax.value) / 2)
-        : goals.targetCaloIn;
+        : Math.round(parsedCaloRef);
 
     onSave({
       ...goals,
@@ -252,78 +250,71 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
     onClose();
   };
 
-  const fields = [
+  const unifiedNutrients = [
     {
-      label: 'Protein (g)',
-      val: protein,
-      set: setProtein,
-      accent: 'text-sky-600 dark:text-[#60A5FA]',
-    },
-    {
-      label: 'Carbs (g)',
-      val: carbs,
-      set: setCarbs,
-      accent: 'text-amber-600 dark:text-[#FACC15]',
-    },
-    {
-      label: 'Fats (g)',
-      val: fats,
-      set: setFats,
-      accent: 'text-orange-600 dark:text-[#FB923C]',
-    },
-    {
-      label: 'Fiber (g)',
-      val: fiber,
-      set: setFiber,
-      accent: 'text-emerald-600 dark:text-[#34D399]',
-    },
-  ];
-
-  const rangeRows = [
-    {
+      id: 'calo',
       label: isVI ? 'Calo nạp (kcal)' : 'Calorie Intake (kcal)',
       accent: 'text-amber-600 dark:text-[#FACC15]',
+      refVal: caloRef,
+      setRef: setCaloRef,
       minVal: caloInMin,
       setMin: setCaloInMin,
       maxVal: caloInMax,
       setMax: setCaloInMax,
-      maxPlaceholder: isVI ? 'Trên' : 'Max',
+      maxPlaceholder: isVI ? 'Ngưỡng trên' : 'Max',
+      highlighted: focusScope === 'calo-protein',
     },
     {
+      id: 'protein',
       label: 'Protein (g)',
       accent: 'text-sky-600 dark:text-[#60A5FA]',
+      refVal: protein,
+      setRef: setProtein,
       minVal: proteinMin,
       setMin: setProteinMin,
       maxVal: proteinMax,
       setMax: setProteinMax,
-      maxPlaceholder: isVI ? 'Trên' : 'Max',
+      maxPlaceholder: isVI ? 'Ngưỡng trên' : 'Max',
+      highlighted: focusScope === 'calo-protein' || focusScope === 'macros',
     },
     {
+      id: 'carbs',
       label: 'Carbs (g)',
       accent: 'text-amber-600 dark:text-[#FACC15]',
+      refVal: carbs,
+      setRef: setCarbs,
       minVal: carbsMin,
       setMin: setCarbsMin,
       maxVal: carbsMax,
       setMax: setCarbsMax,
-      maxPlaceholder: isVI ? 'Trên' : 'Max',
+      maxPlaceholder: isVI ? 'Ngưỡng trên' : 'Max',
+      highlighted: focusScope === 'macros',
     },
     {
+      id: 'fats',
       label: 'Fats (g)',
       accent: 'text-orange-600 dark:text-[#FB923C]',
+      refVal: fats,
+      setRef: setFats,
       minVal: fatsMin,
       setMin: setFatsMin,
       maxVal: fatsMax,
       setMax: setFatsMax,
-      maxPlaceholder: isVI ? 'Trên' : 'Max',
+      maxPlaceholder: isVI ? 'Ngưỡng trên' : 'Max',
+      highlighted: focusScope === 'macros',
     },
     {
+      id: 'fiber',
       label: isVI ? 'Chất xơ (g · giới hạn trên tùy chọn)' : 'Fiber (g · max optional)',
       accent: 'text-emerald-600 dark:text-[#34D399]',
+      refVal: fiber,
+      setRef: setFiber,
       minVal: fiberMin,
       setMin: setFiberMin,
       maxVal: fiberMax,
       setMax: setFiberMax,
       maxPlaceholder: isVI ? 'Không giới hạn' : 'Optional',
+      highlighted: focusScope === 'macros',
     },
   ];
 
@@ -339,7 +330,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
         style={sheetStyle}
         {...touchHandlers}
         onSubmit={handleSubmit}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-3.5 animate-sheetUp"
       >
         <div
           className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab"
@@ -348,12 +339,12 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/70 dark:border-white/[0.08]">
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white text-sm">
-              {isVI ? 'Mục tiêu cá nhân / ngày' : 'Personal Daily Targets'}
+              {isVI ? 'Mục tiêu dinh dưỡng cá nhân / ngày' : 'Personal Daily Nutrition Targets'}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isVI
-                ? 'Áp dụng cho ngày hôm nay và về sau (không đổi lịch sử cũ)'
-                : 'Applies from today onward without altering earlier history'}
+                ? 'Áp dụng từ ngày hôm nay, không hồi tố dữ liệu cũ.'
+                : 'Applies from today onward; never retro-grades history.'}
             </p>
           </div>
           <button
@@ -366,75 +357,63 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 tabular-nums">
-          {fields.map(f => (
-            <div key={f.label}>
-              <label className={`block text-[11px] font-semibold mb-1 ${f.accent}`}>
-                {f.label}
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={f.val}
-                onFocus={e => e.target.select()}
-                onChange={e => f.set(cleanTargetInput(e.target.value))}
-                className="w-full glass-subcard rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-              />
+        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 bg-slate-900/[0.03] dark:bg-white/[0.04] rounded-xl px-3 py-2 border border-slate-200/60 dark:border-white/[0.06]">
+          {isVI
+            ? 'Mỗi chỉ số gồm mốc hiển thị trên Tổng quan/Biểu đồ và khoảng Dưới–Trên để xét huy hiệu (để trống nếu chưa muốn đặt khoảng).'
+            : 'Each row combines your chart/overview reference target with an optional Min–Max achievement range.'}
+        </p>
+
+        {/* Unified Single Section: Calorie + 4 Macros */}
+        <div className="space-y-2.5 tabular-nums">
+          {unifiedNutrients.map(row => (
+            <div
+              key={row.id}
+              className={`glass-subcard rounded-2xl p-3 space-y-2 transition ${
+                row.highlighted ? 'border border-amber-400/50 bg-amber-500/[0.05]' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <label className={`text-xs font-semibold ${row.accent}`}>
+                  {row.label}
+                </label>
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {isVI ? 'Mốc hiển thị:' : 'Ref:'}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`${row.label} reference`}
+                    value={row.refVal}
+                    onFocus={e => e.target.select()}
+                    onChange={e => row.setRef(cleanTargetInput(e.target.value))}
+                    className="w-16 glass-card rounded-lg px-2 py-1 text-right text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={`${row.label} min`}
+                  value={row.minVal}
+                  onChange={e => row.setMin(cleanTargetInput(e.target.value))}
+                  placeholder={isVI ? 'Ngưỡng dưới (Min)' : 'Min'}
+                  className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                />
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={`${row.label} max`}
+                  value={row.maxVal}
+                  onChange={e => row.setMax(cleanTargetInput(e.target.value))}
+                  placeholder={row.maxPlaceholder}
+                  className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                />
+              </div>
             </div>
           ))}
-        </div>
-
-        {/* Configurable Calorie & Macro Ranges for Achievements */}
-        <div className="glass-subcard rounded-2xl p-3 space-y-2.5">
-          <button
-            type="button"
-            onClick={() => setShowRangeSection(prev => !prev)}
-            className="w-full flex items-center justify-between text-left"
-          >
-            <div>
-              <span className="text-xs font-semibold text-slate-800 dark:text-white">
-                {isVI ? 'Khoảng mục tiêu Calo & 4 nhóm chất' : 'Calorie & 4-Macro Target Ranges'}
-              </span>
-              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                {isVI
-                  ? 'Dùng cho huy hiệu Chạm đích & Cân bằng hoàn hảo'
-                  : 'Used by On Target & Balanced Quartet badges'}
-              </span>
-            </div>
-            <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15]">
-              {showRangeSection ? (isVI ? 'Thu gọn' : 'Hide') : (isVI ? 'Thiết lập' : 'Configure')}
-            </span>
-          </button>
-
-          {showRangeSection && (
-            <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08] tabular-nums">
-              {rangeRows.map(row => (
-                <div key={row.label} className="space-y-1">
-                  <label className={`block text-[10px] font-semibold ${row.accent}`}>
-                    {row.label}
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.minVal}
-                      onChange={e => row.setMin(cleanTargetInput(e.target.value))}
-                      placeholder={isVI ? 'Ngưỡng dưới' : 'Min'}
-                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.maxVal}
-                      onChange={e => row.setMax(cleanTargetInput(e.target.value))}
-                      placeholder={row.maxPlaceholder}
-                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {formError && (

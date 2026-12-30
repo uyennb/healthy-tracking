@@ -113,8 +113,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'On Target',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Đạt mục tiêu năng lượng và protein cá nhân.',
-    shortDescEn: 'Meet your personal energy and protein targets.',
+    shortDescVi: 'Đạt khoảng calo và đạm cá nhân.',
+    shortDescEn: 'Meet calorie range & protein target.',
     criteriaDetailVi:
       'Mỗi ngày đã kết thúc có nhật ký dinh dưỡng hợp lệ, tổng calo nạp nằm trong khoảng mục tiêu cá nhân và protein đạt ngưỡng tối thiểu áp dụng cho ngày đó.',
     criteriaDetailEn:
@@ -133,8 +133,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Balanced Quartet',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Đạt khoảng mục tiêu cá nhân của cả 4 nhóm chất.',
-    shortDescEn: 'Hit your personal ranges across all 4 macro groups.',
+    shortDescVi: 'Đạt khoảng mục tiêu 4 nhóm chất.',
+    shortDescEn: 'Hit personal ranges across 4 macros.',
     criteriaDetailVi:
       'Ngày đã kết thúc có đủ 4 chỉ số Protein, Carbs, Chất béo, Chất xơ hợp lệ và đồng thời nằm trong khoảng cá nhân đã thiết lập (chất xơ chỉ giới hạn trên nếu bạn tự cấu hình).',
     criteriaDetailEn:
@@ -153,8 +153,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Protein Foundation',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Duy trì mục tiêu protein cá nhân.',
-    shortDescEn: 'Maintain your personal protein target.',
+    shortDescVi: 'Duy trì đủ đạm theo mục tiêu.',
+    shortDescEn: 'Maintain personal protein target.',
     criteriaDetailVi:
       'Mỗi ngày đã kết thúc có dữ liệu protein hợp lệ đạt ngưỡng mục tiêu đạm áp dụng tại ngày đó (tối đa +1 tiến độ/ngày).',
     criteriaDetailEn:
@@ -175,7 +175,7 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Daily Mark',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Ghi nhật ký dinh dưỡng trong các ngày khác nhau.',
+    shortDescVi: 'Ghi nhật ký vào các ngày khác nhau.',
     shortDescEn: 'Log nutrition across distinct days.',
     criteriaDetailVi:
       'Số ngày riêng biệt có ít nhất một bản ghi dinh dưỡng hợp lệ. Tính lũy kế theo lịch sử, không mất khi nghỉ ngày.',
@@ -194,8 +194,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Complete Day',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Hoàn thiện dữ liệu dinh dưỡng và tiêu hao của ngày.',
-    shortDescEn: 'Complete both nutrition intake and full-day TDEE data.',
+    shortDescVi: 'Đủ dinh dưỡng và TDEE cả ngày.',
+    shortDescEn: 'Complete nutrition & full-day TDEE.',
     criteriaDetailVi:
       'Ngày đã kết thúc có đầy đủ dinh dưỡng hợp lệ (calo, P, C, F, xơ) và dữ liệu TDEE cả ngày hợp lệ từ WHOOP hoặc nhập tay (kể cả ngày nghỉ không tập).',
     criteriaDetailEn:
@@ -213,8 +213,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Weekly Rhythm',
     unitVi: 'tuần',
     unitEn: 'weeks',
-    shortDescVi: 'Ghi nhật ký ít nhất 5 ngày mỗi tuần.',
-    shortDescEn: 'Log nutrition on at least 5 days in a week.',
+    shortDescVi: 'Ghi nhật ký tối thiểu 5 ngày/tuần.',
+    shortDescEn: 'Log nutrition at least 5 days/week.',
     criteriaDetailVi:
       'Mỗi tuần Thứ Hai–Chủ nhật đã kết thúc có ít nhất 5 ngày khác nhau ghi nhận dinh dưỡng hợp lệ được tính +1 tuần.',
     criteriaDetailEn:
@@ -234,8 +234,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'In the Groove',
     unitVi: 'buổi',
     unitEn: 'sessions',
-    shortDescVi: 'Ghi nhận các buổi vận động đã hoàn thành.',
-    shortDescEn: 'Log completed physical activity sessions.',
+    shortDescVi: 'Hoàn thành các buổi vận động.',
+    shortDescEn: 'Log completed activity sessions.',
     criteriaDetailVi:
       'Tổng số buổi vận động hợp lệ đã hoàn thành (có thời lượng dương, đã chống trùng giữa các nguồn). Không yêu cầu thời lượng tối thiểu hay kcal.',
     criteriaDetailEn:
@@ -253,8 +253,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Keep Moving',
     unitVi: 'ngày',
     unitEn: 'days',
-    shortDescVi: 'Vận động trong nhiều ngày khác nhau.',
-    shortDescEn: 'Stay active across different days.',
+    shortDescVi: 'Vận động qua nhiều ngày khác nhau.',
+    shortDescEn: 'Stay active across distinct days.',
     criteriaDetailVi:
       'Số ngày khác nhau có ít nhất một buổi vận động hợp lệ. Nhiều buổi trong cùng ngày vẫn tính 1 ngày; không reset sau ngày nghỉ.',
     criteriaDetailEn:
@@ -272,8 +272,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Active Explorer',
     unitVi: 'loại hoạt động',
     unitEn: 'activities',
-    shortDescVi: 'Khám phá nhiều loại hoạt động khác nhau.',
-    shortDescEn: 'Explore distinct types of activities.',
+    shortDescVi: 'Trải nghiệm nhiều bộ môn khác nhau.',
+    shortDescEn: 'Explore distinct activity types.',
     criteriaDetailVi:
       'Số loại hoạt động chuẩn hóa khác nhau đã thực hiện (VD: Running và Chạy bộ gộp cùng loại; nhãn Không rõ không tự tạo loại mới).',
     criteriaDetailEn:
@@ -291,8 +291,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Long Distance',
     unitVi: 'giờ',
     unitEn: 'hours',
-    shortDescVi: 'Tích lũy thời gian vận động qua các buổi tập.',
-    shortDescEn: 'Accumulate active movement time over sessions.',
+    shortDescVi: 'Tích lũy tổng thời gian vận động.',
+    shortDescEn: 'Accumulate total active hours.',
     criteriaDetailVi:
       'Tổng thời gian vận động thực tế từ các buổi hợp lệ, không trùng, cộng trực tiếp từ giây/phút nguyên bản (5 giờ = 300 phút).',
     criteriaDetailEn:
@@ -312,8 +312,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Head Chef',
     unitVi: 'bữa',
     unitEn: 'meals',
-    shortDescVi: 'Thưởng thức những bữa ăn có món tự nấu.',
-    shortDescEn: 'Enjoy recorded meals containing homemade food.',
+    shortDescVi: 'Ghi nhận bữa ăn có món tự nấu.',
+    shortDescEn: 'Log meals containing homemade food.',
     criteriaDetailVi:
       'Số bữa ăn thực tế đã ghi trong nhật ký có ít nhất một món được đánh dấu Tự nấu (tính theo ID bữa, không tăng khi chỉ lưu công thức).',
     criteriaDetailEn:
@@ -331,8 +331,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Flavor Library',
     unitVi: 'món/công thức',
     unitEn: 'items',
-    shortDescVi: 'Xây dựng kho món và công thức của riêng mình.',
-    shortDescEn: 'Build your own personal dishes and recipes library.',
+    shortDescVi: 'Lưu món & công thức cá nhân.',
+    shortDescEn: 'Build your personal dish library.',
     criteriaDetailVi:
       'Số món hoặc công thức cá nhân hợp lệ đã lưu thành công trong kho của bạn (tính theo ID ổn định, không tính danh mục chung).',
     criteriaDetailEn:
@@ -602,4 +602,38 @@ export function normalizeActivityType(
   if (/\b(stretch|mobility|recovery|gian co)\b/.test(s)) return 'mobility';
 
   return null;
+}
+
+/**
+ * Extracts all distinct normalized activity codes from a sport label or legacy combined note
+ * (e.g., "Strength Trainer + Dance", "Walking + Dance") without inventing unknown types.
+ */
+export function extractNormalizedActivityCodes(
+  sportName?: string,
+  explicitCode?: string
+): NormalizedActivityCode[] {
+  const results = new Set<NormalizedActivityCode>();
+  if (explicitCode && explicitCode in ACTIVITY_LABELS) {
+    results.add(explicitCode as NormalizedActivityCode);
+  }
+  const raw = String(sportName || '').trim();
+  if (!raw) return Array.from(results);
+
+  // Split multi-activity labels such as "Strength Trainer + Dance" or "Running, Yoga"
+  const parts = raw
+    .split(/\s*(?:\+|,|&|\band\b|\bvà\b)\s*/i)
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    const code = normalizeActivityType(part);
+    if (code) results.add(code);
+  }
+
+  // Fallback full-string check in case separator wasn't matched
+  if (results.size === 0) {
+    const single = normalizeActivityType(raw);
+    if (single) results.add(single);
+  }
+  return Array.from(results);
 }

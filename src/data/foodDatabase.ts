@@ -1879,7 +1879,10 @@ export function extractGramsFromMeal(meal: Pick<MealEntry, 'ingredients' | 'amou
 }
 
 export function saveMealAsCustomFood(
-  meal: Pick<MealEntry, 'name' | 'calories' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'ingredients' | 'amountLabel'>,
+  meal: Pick<
+    MealEntry,
+    'name' | 'calories' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'ingredients' | 'amountLabel'
+  > & Partial<Pick<MealEntry, 'isHomeCooked' | 'method'>>,
   customName?: string,
   customServingGrams?: number,
   customServingLabel?: string
@@ -1888,6 +1891,7 @@ export function saveMealAsCustomFood(
   const grams = Math.max(1, Math.round(customServingGrams || extractGramsFromMeal(meal) || 100));
   const factor = 100 / grams;
   const round1 = (n: number) => Math.round(Math.max(0, n) * 10) / 10;
+  const explicitHomeCooked = meal.isHomeCooked === true;
 
   return saveCustomFood({
     name: finalName,
@@ -1899,6 +1903,8 @@ export function saveMealAsCustomFood(
     carbsPer100g: round1(meal.carbs * factor),
     fatsPer100g: round1(meal.fats * factor),
     fiberPer100g: round1(meal.fiber * factor),
+    ...(explicitHomeCooked ? { isHomeCooked: true } : {}),
+    ...(meal.method === 'recipe' && explicitHomeCooked ? { isRecipe: true } : {}),
   });
 }
 

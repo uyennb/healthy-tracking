@@ -16,6 +16,7 @@ import {
 } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import { DailyLog, PeriodType, ChartGranularity, CustomDateRange, AggregatedData, Language, UserGoals, GoalHistoryRecord } from '../types/health';
+import { isGenuineDemoSampleLog } from './syncEngine';
 
 /**
  * Filter logs based on period selection (Always sorted newest dates first!)
@@ -387,7 +388,8 @@ export type DayDataStatusCode =
   | 'missing_nutrition'
   | 'missing_tdee'
   | 'missing_both'
-  | 'in_progress';
+  | 'in_progress'
+  | 'demo_sample';
 
 export interface DayDataStatusResult {
   code: DayDataStatusCode;
@@ -407,6 +409,19 @@ export function evaluateDayDataStatus(
   const isClosedDay = Boolean(log?.date && log.date < todayLocalStr);
   const hasValidNutrition = hasCompleteNutritionMetrics(log);
   const hasValidFullDayTdee = hasFullDayTdee(log);
+
+  if (log && isGenuineDemoSampleLog(log)) {
+    return {
+      code: 'demo_sample',
+      isClosedDay,
+      hasValidNutrition,
+      hasValidFullDayTdee,
+      missingItemsVi: ['Dữ liệu mẫu không tính vào thành tích thật'],
+      missingItemsEn: ['Sample demo record excluded from achievements'],
+      labelVi: 'Dữ liệu mẫu',
+      labelEn: 'Demo sample',
+    };
+  }
 
   const missingItemsVi: string[] = [];
   const missingItemsEn: string[] = [];
@@ -504,7 +519,7 @@ export function findLatestCompletedMonthWithData(
   const byMonth = new Map<string, DailyLog[]>();
 
   for (const log of logs || []) {
-    if (!log || log.deletedAt || log.timestampConfidence === 'sample') continue;
+    if (!log || log.deletedAt || isGenuineDemoSampleLog(log)) continue;
     if (!log.date || !/^\d{4}-\d{2}-\d{2}$/.test(log.date)) continue;
     const monthKey = log.date.slice(0, 7);
     if (monthKey >= currentMonthKey) continue; // Current or future unfinished month excluded

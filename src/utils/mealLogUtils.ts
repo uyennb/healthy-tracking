@@ -213,3 +213,68 @@ export function scaleMealByGrams(
     ingredients: scaledIngredients,
   };
 }
+
+export interface NutritionTotals {
+  caloIn: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number;
+}
+
+/**
+ * Extracts legacy/manual base nutrition already present on a DailyLog outside its itemized meals[] array
+ * so editing an old day record and adding a new dish preserves historical totals without overwriting.
+ */
+export function extractUnitemizedBaseNutrition(log?: Pick<DailyLog, 'caloIn' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'meals'> | null): NutritionTotals {
+  if (!log) return { caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 };
+  const existingMeals = Array.isArray(log.meals) ? log.meals : [];
+  const mealsSum = existingMeals.reduce(
+    (acc, it) => ({
+      caloIn: acc.caloIn + (Number(it.calories) || 0),
+      protein: acc.protein + (Number(it.protein) || 0),
+      carbs: acc.carbs + (Number(it.carbs) || 0),
+      fats: acc.fats + (Number(it.fats) || 0),
+      fiber: acc.fiber + (Number(it.fiber) || 0),
+    }),
+    { caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 }
+  );
+
+  return {
+    caloIn: Math.max(0, Math.round((Number(log.caloIn) || 0) - mealsSum.caloIn)),
+    protein: roundMacro(Math.max(0, (Number(log.protein) || 0) - mealsSum.protein)),
+    carbs: roundMacro(Math.max(0, (Number(log.carbs) || 0) - mealsSum.carbs)),
+    fats: roundMacro(Math.max(0, (Number(log.fats) || 0) - mealsSum.fats)),
+    fiber: roundMacro(Math.max(0, (Number(log.fiber) || 0) - mealsSum.fiber)),
+  };
+}
+
+/**
+ * Combines base unitemized day nutrition with edited meals[] according to user intent ('add' vs 'replace').
+ */
+export function reconcileEditDayNutrition(
+  base: NutritionTotals,
+  meals: MealEntry[],
+  mode: 'add' | 'replace' = 'add'
+): NutritionTotals {
+  const mealsSum = meals.reduce(
+    (acc, it) => ({
+      caloIn: Math.round(acc.caloIn + (Number(it.calories) || 0)),
+      protein: roundMacro(acc.protein + (Number(it.protein) || 0)),
+      carbs: roundMacro(acc.carbs + (Number(it.carbs) || 0)),
+      fats: roundMacro(acc.fats + (Number(it.fats) || 0)),
+      fiber: roundMacro(acc.fiber + (Number(it.fiber) || 0)),
+    }),
+    { caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 }
+  );
+
+  if (mode === 'replace') return mealsSum;
+
+  return {
+    caloIn: Math.round((Number(base.caloIn) || 0) + mealsSum.caloIn),
+    protein: roundMacro((Number(base.protein) || 0) + mealsSum.protein),
+    carbs: roundMacro((Number(base.carbs) || 0) + mealsSum.carbs),
+    fats: roundMacro((Number(base.fats) || 0) + mealsSum.fats),
+    fiber: roundMacro((Number(base.fiber) || 0) + mealsSum.fiber),
+  };
+}

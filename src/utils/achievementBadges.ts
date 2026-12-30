@@ -17,8 +17,10 @@ import {
   BadgeIconKey,
   NormalizedActivityCode,
   SPECIAL_BADGES,
+  extractNormalizedActivityCodes,
   normalizeActivityType,
 } from '../config/achievementsConfig';
+import { isGenuineDemoSampleLog } from './syncEngine';
 import {
   evaluateDayDataStatus,
   getLocalTodayDateStr,
@@ -133,6 +135,8 @@ export interface AchievementSummary {
   homeCookedMealsCount: number;
   personalLibraryCount: number;
   firstValidLogDate?: string;
+  validRealLogsCount: number;
+  sampleDemoLogsCount: number;
 }
 
 export interface EvaluateBadgesOptions {
@@ -214,6 +218,7 @@ export interface DeduplicatedWorkoutRecord {
   calories: number;
   source: NonNullable<WorkoutSession['source']>;
   sportCode: NormalizedActivityCode | null;
+  sportCodes: NormalizedActivityCode[];
   startedAt?: string;
 }
 
@@ -247,7 +252,8 @@ function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWor
       if (dur <= 0) continue;
 
       const id = String(session.id || '').trim();
-      const sportCode = normalizeActivityType(session.sportName, session.sportCode);
+      const sportCodes = extractNormalizedActivityCodes(session.sportName, session.sportCode);
+      const sportCode = sportCodes[0] || normalizeActivityType(session.sportName, session.sportCode);
       const source = session.source || 'manual';
       const calories = Math.max(0, Math.round(Number(session.calories) || 0));
 
@@ -270,6 +276,7 @@ function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWor
         calories,
         source,
         sportCode,
+        sportCodes,
         startedAt: session.startedAt,
       });
     }
@@ -335,11 +342,20 @@ function computeIndependentLoggingStreak(datesAsc: string[]): { current: number;
   return { current: run, best };
 }
 
-function filterUniqueValidDailyLogs(logs: DailyLog[]): DailyLog[] {
+function filterUniqueValidDailyLogs(logs: DailyLog[]): {
+  validLogsAsc: DailyLog[];
+  sampleDemoLogsCount: number;
+} {
   const byDate = new Map<string, DailyLog>();
+  let sampleDemoLogsCount = 0;
+
   for (const log of logs) {
     if (!log || typeof log !== 'object') continue;
-    if (log.deletedAt || log.timestampConfidence === 'sample') continue;
+    if (log.deletedAt) continue;
+    if (isGenuineDemoSampleLog(log)) {
+      sampleDemoLogsCount += 1;
+      continue;
+    }
     const date = String(log.date || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
 
@@ -354,7 +370,10 @@ function filterUniqueValidDailyLogs(logs: DailyLog[]): DailyLog[] {
       }
     }
   }
-  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    validLogsAsc: Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    sampleDemoLogsCount,
+  };
 }
 
 function getMondayWeekRange(dateStr: string): { weekStart: string; weekEnd: string } {
@@ -441,8 +460,8 @@ export function evaluateBadges(
   };
   let stateDirty = !initialState.migratedFromLegacyAt;
 
-  // Deduplicate & validate logs (local date unique, excludes sample & deleted)
-  const uniqueLogsAsc = filterUniqueValidDailyLogs(opts.logs);
+  // Deduplicate & validate logs (local date unique, excludes genuine demo & deleted)
+  const { validLogsAsc: uniqueLogsAsc, sampleDemoLogsCount } = filterUniqueValidDailyLogs(opts.logs);
   const closedLogsAsc = uniqueLogsAsc.filter(l => l.date < todayLocalStr);
 
   // ================= A. NUTRITION CHAINS (CLOSED DAYS ONLY) =================
@@ -556,9 +575,12 @@ export function evaluateBadges(
   const activityTypeSet = new Set<NormalizedActivityCode>();
   const activityTypeDates: string[] = [];
   for (const w of dedupedWorkouts) {
-    if (w.sportCode && !activityTypeSet.has(w.sportCode)) {
-      activityTypeSet.add(w.sportCode);
-      activityTypeDates.push(w.date);
+    const codes = w.sportCodes.length > 0 ? w.sportCodes : w.sportCode ? [w.sportCode] : [];
+    for (const code of codes) {
+      if (!activityTypeSet.has(code)) {
+        activityTypeSet.add(code);
+        activityTypeDates.push(w.date);
+      }
     }
   }
   const activityTypes = Array.from(activityTypeSet);
@@ -581,7 +603,7 @@ export function evaluateBadges(
   const totalWorkoutHours = Math.floor(exactWorkoutHours * 10) / 10;
 
   // ================= D. KITCHEN & FOOD LIBRARY =================
-  const seenMealIds = new Set<string>();
+  const seenHomeCookedMealKeys = new Set<string>();
   const homeCookedMealDates: string[] = [];
   const foodMealCounts = new Map<string, { mealIds: Set<string>; fifthDate?: string }>();
 
@@ -589,18 +611,17 @@ export function evaluateBadges(
     if (!Array.isArray(log.meals)) continue;
     for (const meal of log.meals) {
       if (!meal || !meal.id) continue;
-      if (!seenMealIds.has(meal.id)) {
-        seenMealIds.add(meal.id);
-        if (isMealHomeCooked(meal)) {
-          homeCookedMealDates.push(log.date);
-        }
+      const mealGroupOrId = meal.mealGroupId || meal.id;
+      if (isMealHomeCooked(meal) && !seenHomeCookedMealKeys.has(mealGroupOrId)) {
+        seenHomeCookedMealKeys.add(mealGroupOrId);
+        homeCookedMealDates.push(log.date);
       }
       if (meal.sourceFoodId) {
         const entry = foodMealCounts.get(meal.sourceFoodId) || {
           mealIds: new Set<string>(),
         };
-        if (!entry.mealIds.has(meal.id)) {
-          entry.mealIds.add(meal.id);
+        if (!entry.mealIds.has(mealGroupOrId)) {
+          entry.mealIds.add(mealGroupOrId);
           if (entry.mealIds.size === 5 && !entry.fifthDate) {
             entry.fifthDate = log.date;
           }
@@ -669,9 +690,6 @@ export function evaluateBadges(
       value: completedRhythmWeekDates.length,
       displayValue: String(completedRhythmWeekDates.length),
       milestoneDateForIndex: (_idx, target) => completedRhythmWeekDates[target - 1],
-      extraContext: isVI
-        ? `Tuần này: ${currentWeekProgressDays}/5 ngày`
-        : `This week: ${currentWeekProgressDays}/5 days`,
     },
     'in-the-groove': {
       value: dedupedWorkouts.length,
@@ -995,5 +1013,7 @@ export function evaluateBadges(
     homeCookedMealsCount: homeCookedMealDates.length,
     personalLibraryCount: customLibraryItems.length,
     firstValidLogDate,
+    validRealLogsCount: uniqueLogsAsc.length,
+    sampleDemoLogsCount,
   };
 }

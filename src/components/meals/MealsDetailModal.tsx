@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Edit2, Trash2, Utensils, X, Copy, ArrowRightLeft } from 'lucide-react';
+import { Check, ChefHat, Edit2, Trash2, Utensils, X, Copy, ArrowRightLeft } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealIngredient } from '../../types/health';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
 import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
@@ -25,6 +25,7 @@ interface MealsDetailModalProps {
 interface MealEditDraft {
   name: string;
   amountLabel: string;
+  isHomeCooked: boolean;
   calories: string;
   protein: string;
   carbs: string;
@@ -71,6 +72,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
     setDraft({
       name: meal.name,
       amountLabel: meal.amountLabel || '',
+      isHomeCooked: meal.isHomeCooked === true,
       calories: String(meal.calories ?? 0),
       protein: String(meal.protein ?? 0),
       carbs: String(meal.carbs ?? 0),
@@ -111,6 +113,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
       ...originalMeal,
       name: draft.name.trim() || originalMeal.name,
       amountLabel: draft.amountLabel.trim() || undefined,
+      isHomeCooked: draft.isHomeCooked,
       calories: Math.round(parseDecimalNumber(draft.calories)),
       protein: roundMacro(parseDecimalNumber(draft.protein)),
       carbs: roundMacro(parseDecimalNumber(draft.carbs)),
@@ -236,6 +239,16 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                       placeholder={isVI ? 'Khẩu phần (VD: 1 tô, 200g)' : 'Portion (e.g. 1 bowl, 200g)'}
                       className="w-full glass-card rounded-xl px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
                     />
+                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={draft.isHomeCooked}
+                        onChange={e => setDraft({ ...draft, isHomeCooked: e.target.checked })}
+                        className="rounded border-emerald-400 text-emerald-500 focus:ring-emerald-400"
+                      />
+                      <ChefHat className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" />
+                      <span>{isVI ? 'Tôi tự nấu món này' : 'I cooked this myself'}</span>
+                    </label>
                   </div>
 
                   {draft.ingredients.length > 0 && (
@@ -372,9 +385,17 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
             return (
               <div key={meal.id} className="glass-subcard rounded-2xl p-3 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-xs text-slate-900 dark:text-white leading-snug">
-                    {meal.name}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-semibold text-xs text-slate-900 dark:text-white leading-snug">
+                      {meal.name}
+                    </span>
+                    {meal.isHomeCooked && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/25 text-[9px] font-semibold text-emerald-700 dark:text-[#34D399]">
+                        <ChefHat className="w-2.5 h-2.5" />
+                        <span>{isVI ? 'Tự nấu' : 'Homemade'}</span>
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] tabular-nums whitespace-nowrap">
                     {meal.calories} kcal
                   </span>

@@ -64,6 +64,8 @@ import { evaluateBadges } from '../src/utils/achievementBadges';
 import {
   applyMealEditToLog,
   applyMealDeleteFromLog,
+  extractUnitemizedBaseNutrition,
+  reconcileEditDayNutrition,
   scaleIngredientsAndTotals,
   convertPortionBetweenModes,
   inferMealGrams,
@@ -1475,6 +1477,70 @@ async function runAllTests() {
       persistState: false,
     });
     assert.strictEqual(kSum4.homeCookedMealsCount, 2, 'T18, T19: 2 meals with isHomeCooked=true');
+
+    // T19 mealGroupId check: 3 homemade dishes inside 1 meal submission ('grp-lunch-1') = +1, separate dinner ('grp-dinner-1') = +2
+    const groupedChefSum = evaluateBadges({
+      logs: [{
+        id: 'hc-day',
+        date: '2026-11-10',
+        caloIn: 1200, caloOut: 1700, protein: 90, carbs: 110, fats: 40, fiber: 18,
+        workoutDuration: 0, workoutCalo: 0,
+        meals: [
+          { id: 'i1', mealGroupId: 'grp-lunch-1', name: 'Cơm gạo lứt', method: 'recipe', isHomeCooked: true, calories: 250, protein: 6, carbs: 50, fats: 2, fiber: 3, createdAt: '2026-11-10T12:00:00Z' },
+          { id: 'i2', mealGroupId: 'grp-lunch-1', name: 'Ức gà áp chảo', method: 'recipe', isHomeCooked: true, calories: 300, protein: 45, carbs: 2, fats: 8, fiber: 0, createdAt: '2026-11-10T12:00:00Z' },
+          { id: 'i3', mealGroupId: 'grp-lunch-1', name: 'Rau luộc', method: 'recipe', isHomeCooked: true, calories: 80, protein: 4, carbs: 12, fats: 1, fiber: 6, createdAt: '2026-11-10T12:00:00Z' },
+          { id: 'i4', mealGroupId: 'grp-dinner-1', name: 'Cá hồi nướng', method: 'recipe', isHomeCooked: true, calories: 380, protein: 35, carbs: 0, fats: 20, fiber: 0, createdAt: '2026-11-10T19:00:00Z' },
+        ],
+      }],
+      language: 'vi',
+      todayStr: '2026-12-30',
+      persistState: false,
+    });
+    assert.strictEqual(groupedChefSum.homeCookedMealsCount, 2, 'T19: 3 dishes sharing mealGroupId count once + separate dinner = 2');
+
+    // P0 #1 + P1 #6 Parity: Synthetic DEMO_SAMPLE_LOGS -> demo_sample status & 0/79; real legacy Aug 14-23 (9h13m34s) -> recovers cleanly
+    assert.strictEqual(evaluateDayDataStatus(DEMO_SAMPLE_LOGS[0], '2026-12-30').code, 'demo_sample', 'Demo rows show demo_sample, never Complete');
+    const demoOnlySum = evaluateBadges({ logs: DEMO_SAMPLE_LOGS, language: 'vi', todayStr: '2026-12-30', persistState: false });
+    assert.strictEqual(demoOnlySum.unlockedCount, 0, 'Genuine untouched synthetic demo logs yield 0/79');
+    assert.strictEqual(demoOnlySum.sampleDemoLogsCount, 10);
+
+    const REAL_LEGACY_AUG_2026_LOGS = [
+      { id: 'log-2026-08-23', date: '2026-08-23', caloIn: 1350, protein: 78, carbs: 130, fats: 58, fiber: 18, workoutDuration: 2700, workoutCalo: 180, caloOut: 1450, note: 'Nhật ký ngày 23/8', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-22', date: '2026-08-22', caloIn: 1420, protein: 80, carbs: 145, fats: 62, fiber: 20, workoutDuration: 3000, workoutCalo: 210, caloOut: 1550, note: 'Nhật ký ngày 22/8', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-21', date: '2026-08-21', caloIn: 1250, protein: 75, carbs: 120, fats: 55, fiber: 15, workoutDuration: 2387, workoutCalo: 77, caloOut: 1325, note: 'Strength Trainer', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-20', date: '2026-08-20', caloIn: 1248, protein: 72, carbs: 115, fats: 59, fiber: 15, workoutDuration: 1271, workoutCalo: 228, caloOut: 1642, note: 'Running', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-19', date: '2026-08-19', caloIn: 1135, protein: 65, carbs: 105, fats: 53, fiber: 11, workoutDuration: 6002, workoutCalo: 142, caloOut: 1353, note: 'Strength Trainer + Dance', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-18', date: '2026-08-18', caloIn: 1332, protein: 82, carbs: 136, fats: 53, fiber: 21, workoutDuration: 2937, workoutCalo: 117, caloOut: 1350, note: 'Strength Trainer', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-17', date: '2026-08-17', caloIn: 1179, protein: 66, carbs: 78, fats: 69, fiber: 11, workoutDuration: 6251, workoutCalo: 96, caloOut: 1246, note: 'Walking + Dance', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-16', date: '2026-08-16', caloIn: 1406, protein: 77, carbs: 139, fats: 60, fiber: 22, workoutDuration: 3662, workoutCalo: 239, caloOut: 1472, note: 'Strength Trainer', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-15', date: '2026-08-15', caloIn: 1094, protein: 62, carbs: 114, fats: 43, fiber: 11, workoutDuration: 1770, workoutCalo: 47, caloOut: 1299, note: 'Walking', timestampConfidence: 'sample' },
+      { id: 'log-2026-08-14', date: '2026-08-14', caloIn: 1344, protein: 85, carbs: 130, fats: 54, fiber: 21, workoutDuration: 3234, workoutCalo: 100, caloOut: 1308, note: 'Strength Trainer + Yoga', timestampConfidence: 'sample' },
+    ].map(l => sanitizeLog(l)!);
+
+    assert.ok(REAL_LEGACY_AUG_2026_LOGS.every(l => l.timestampConfidence === 'legacy_inferred'), 'Real legacy Aug 2026 logs auto-heal from sample flag');
+    assert.strictEqual(
+      REAL_LEGACY_AUG_2026_LOGS.filter(l => evaluateDayDataStatus(l, '2026-12-30').code === 'complete').length,
+      10,
+      'P1 #6: All 10 real legacy days show Complete status matching Trọn vẹn'
+    );
+    const legacySum = evaluateBadges({ logs: REAL_LEGACY_AUG_2026_LOGS, language: 'vi', todayStr: '2026-12-30', persistState: false });
+    assert.strictEqual(legacySum.dailyMarkDays, 10, 'Legacy 10 days -> Dấu ấn mỗi ngày Lv1');
+    assert.strictEqual(legacySum.completeDaysCount, 10, 'Legacy 10 days -> Trọn vẹn Lv2 (7)');
+    assert.strictEqual(legacySum.keepRhythmWeeksCount, 1, 'Aug 17-23 full week -> Giữ nhịp Lv1');
+    assert.strictEqual(legacySum.totalWorkoutSessions, 10, '10 sessions -> Vào guồng Lv4 (10)');
+    assert.strictEqual(legacySum.activityTypes.length, 5, 'Strength, Running, Dance, Walking, Yoga -> 5 types (Năng động Lv3)');
+    assert.strictEqual(legacySum.totalWorkoutSeconds, 33214, '9h 13m 34s = 33214s preserved cleanly');
+    assert.strictEqual(legacySum.chains.find(c => c.config.id === 'long-distance')?.highestUnlockedLevel, 1, '9.2h -> Đường dài Lv1 (5h)');
+    assert.strictEqual(legacySum.targetHitDays, 0, 'Nutrition goals stay non-retroactive (0)');
+
+    // P0 #2 regression: Editing Aug 23 (1350 kcal, no meals) + adding Phở bò tái chín (451 kcal) must NOT overwrite 1350 -> 451!
+    const aug23Base = extractUnitemizedBaseNutrition(REAL_LEGACY_AUG_2026_LOGS[0]);
+    assert.strictEqual(aug23Base.caloIn, 1350);
+    const phoMeal = { id: 'm-pho', name: 'Phở bò tái chín', method: 'database' as const, calories: 451, protein: 28, carbs: 54, fats: 13, fiber: 2, createdAt: '2026-12-30T00:00:00Z' };
+    assert.strictEqual(reconcileEditDayNutrition(aug23Base, [phoMeal], 'add').caloIn, 1801, 'Add mode preserves 1350 + 451 = 1801 kcal');
+    assert.strictEqual(reconcileEditDayNutrition(aug23Base, [phoMeal], 'add').protein, 106, 'Add mode preserves 78 + 28 = 106g protein');
+    assert.strictEqual(reconcileEditDayNutrition(aug23Base, [], 'add').caloIn, 1350, 'Removing item returns cleanly to 1350 kcal');
+    assert.strictEqual(reconcileEditDayNutrition(aug23Base, [phoMeal], 'replace').caloIn, 451, 'Explicit Replace mode replaces with 451 kcal');
     assert.strictEqual(kSum4.chains.find(c => c.config.id === 'flavor-library')?.highestUnlockedLevel, 0, 'T22: 4 items -> NOT unlocked (min 5)');
     assert.strictEqual(kSum4.specialBadges.find(s => s.id === 'special-first-step')?.unlocked, true);
     assert.strictEqual(kSum4.specialBadges.find(s => s.id === 'special-comeback')?.unlocked, true, 'T24: >=7 full days gap unlocks Trở lại');

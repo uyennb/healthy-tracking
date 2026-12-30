@@ -214,6 +214,8 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
                   ? 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25'
                   : dayStatus.code === 'in_progress'
                   ? 'text-sky-700 dark:text-[#38BDF8] bg-sky-500/12 border-sky-500/25'
+                  : dayStatus.code === 'demo_sample'
+                  ? 'text-slate-600 dark:text-slate-300 bg-slate-500/12 border-slate-400/25'
                   : 'text-amber-700 dark:text-[#FACC15] bg-amber-500/12 border-amber-500/25';
               return (
                 <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition">

@@ -18,6 +18,7 @@ export interface MealIngredient {
 
 export interface MealEntry {
   id: string;
+  mealGroupId?: string;
   name: string;
   method: MealInputMethod;
   mealType?: MealType;
