@@ -38,7 +38,7 @@ import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { MealsDetailModal } from '../meals/MealsDetailModal';
-import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModalOrExternal } from '../../hooks/useSwipeDownToDismiss';
 
 interface TodayOverviewCardProps {
   logs: DailyLog[];
@@ -341,6 +341,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
 
   const modalNode = (
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
@@ -734,6 +735,7 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
 
   return createPortal(
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
@@ -949,7 +951,17 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1 || isAnimating) return;
+    if (
+      e.touches.length !== 1 ||
+      isAnimating ||
+      showCalendarModal ||
+      showMealsModal ||
+      showGoalsModal ||
+      isEventInsideModalOrExternal(e.target, e.currentTarget)
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
     const w = viewportRef.current?.offsetWidth || 360;
     setCardWidth(w);
     touchStartRef.current = {

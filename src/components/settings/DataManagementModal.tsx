@@ -4,7 +4,7 @@ import { X, Download, Upload, RefreshCw, Trash2, Database, FileSpreadsheet, Load
 import { DailyLog, UserProfile, Language } from '../../types/health';
 import { exportLogsToJSON } from '../../utils/storageUtils';
 import { exportHealthReportToExcel } from '../../utils/excelExport';
-import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
 
 interface DataManagementModalProps {
   isOpen: boolean;
@@ -110,6 +110,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
 
   const modalContent = (
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();

@@ -38,7 +38,7 @@ import { MealEntryPanel } from './MealEntryPanel';
 import { SaveToLibraryButton } from './SaveToLibraryButton';
 import { saveMealAsCustomFood, searchFoods, normalizeVietnameseText } from '../../data/foodDatabase';
 import { fetchWhoopDays } from '../../services/whoopService';
-import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
 
 export interface SingleMealSubmission {
   date: string;
@@ -799,6 +799,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   return (
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();

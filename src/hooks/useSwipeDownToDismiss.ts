@@ -1,5 +1,45 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+/**
+ * Shared attributes + React synthetic touch isolation for all modal/popup backdrops
+ * (prevents React portal event bubbling from triggering outer Overview day-swipe or Tab-swipe).
+ */
+export const MODAL_PORTAL_ISOLATION_PROPS = {
+  'data-modal-root': 'true',
+  'data-no-tab-swipe': 'true',
+  role: 'dialog' as const,
+  'aria-modal': true as const,
+  onTouchStart: (e: React.TouchEvent) => e.stopPropagation(),
+  onTouchMove: (e: React.TouchEvent) => e.stopPropagation(),
+  onTouchEnd: (e: React.TouchEvent) => e.stopPropagation(),
+  onTouchCancel: (e: React.TouchEvent) => e.stopPropagation(),
+};
+
+/**
+ * Returns true if the touch event originated inside a modal/portal or outside the swipe container,
+ * or while any modal dialog is open on screen.
+ */
+export function isEventInsideModalOrExternal(
+  target: EventTarget | null,
+  container: HTMLElement | null
+): boolean {
+  if (!(target instanceof Node) || !container) return true;
+  if (!container.contains(target)) return true;
+  if (
+    target instanceof Element &&
+    target.closest('[data-modal-root="true"], [role="dialog"][aria-modal="true"]')
+  ) {
+    return true;
+  }
+  if (
+    typeof document !== 'undefined' &&
+    document.querySelector('[data-modal-root="true"], [role="dialog"][aria-modal="true"]')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 interface UseSwipeDownToDismissOptions {
   onClose: () => void;
   thresholdPx?: number;

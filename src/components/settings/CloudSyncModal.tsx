@@ -20,7 +20,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
 import { Language, DailyLog, UserProfile, SyncStatus } from '../../types/health';
 import {
   exportFullBackup,
@@ -503,6 +503,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
 
   const modalContent = (
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();

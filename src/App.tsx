@@ -14,6 +14,7 @@ import { WorkoutLogModal } from './components/forms/WorkoutLogModal';
 import { TdeeLogModal } from './components/forms/TdeeLogModal';
 import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModalOrExternal } from './hooks/useSwipeDownToDismiss';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
@@ -897,6 +898,7 @@ export function App() {
       isDataModalOpen ||
       isSyncModalOpen ||
       isWhoopModalOpen ||
+      isEventInsideModalOrExternal(e.target, e.currentTarget) ||
       isHorizontalGestureReserved(e.target, e.currentTarget)
     ) {
       tabSwipeRef.current = null;
@@ -1321,6 +1323,7 @@ export function App() {
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            {...MODAL_PORTAL_ISOLATION_PROPS}
             className="fixed inset-0 z-50 flex items-end justify-center pb-24 px-4 bg-slate-950/55 backdrop-blur-sm animate-fadeIn"
             onClick={e => {
               if (e.target === e.currentTarget) setIsQuickAddMenuOpen(false);

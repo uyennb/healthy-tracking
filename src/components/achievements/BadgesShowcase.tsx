@@ -72,7 +72,10 @@ function useHorizontalBackSwipe(active: boolean, onBack: () => void) {
   };
 
   const handlers = {
+    'data-modal-root': 'true',
     'data-no-tab-swipe': 'true',
+    role: 'dialog' as const,
+    'aria-modal': true as const,
     onTouchStart: (e: React.TouchEvent<HTMLDivElement>) => {
       e.stopPropagation();
       if (e.touches.length !== 1 || hasInnerHorizontalScroll(e.target, e.currentTarget)) {

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChefHat, Edit2, Trash2, Utensils, X, Copy, ArrowRightLeft } from 'lucide-react';
 import { DailyLog, Language, MealEntry, MealIngredient } from '../../types/health';
 import { SaveToLibraryButton } from '../forms/SaveToLibraryButton';
-import { useSwipeDownToDismiss } from '../../hooks/useSwipeDownToDismiss';
+import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
 import { moveOrCopyMealToDate } from '../../utils/storageUtils';
 import {
   applyMealDeleteFromLog,
@@ -160,6 +160,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
 
   const modalContent = (
     <div
+      {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
