@@ -17,9 +17,14 @@ import {
   BadgeIconKey,
   NormalizedActivityCode,
   SPECIAL_BADGES,
+  buildChainTargetList,
   extractNormalizedActivityCodes,
   normalizeActivityType,
 } from '../config/achievementsConfig';
+import {
+  resolveChainBadgeArtwork,
+  resolveSpecialBadgeArtwork,
+} from './badgeArtworkResolver';
 import { isGenuineDemoSampleLog } from './syncEngine';
 import {
   evaluateDayDataStatus,
@@ -47,6 +52,7 @@ export interface AchievementBadge {
   trackId: string;
   level: number;
   maxLevel: number;
+  maxBaseLevel?: number;
   target: number;
   currentValue: number;
   category: BadgeGroupId;
@@ -60,10 +66,13 @@ export interface AchievementBadge {
   heroMetric: string;
   unlocked: boolean;
   achievedInLiveData: boolean;
+  isExtended?: boolean;
+  visualGrade?: number | null;
   progressPct: number;
   progressLabel: string;
   unlockedDate?: string;
   unlockedAt?: string;
+  unlockOrigin?: 'live' | 'backfill';
   needsConfig?: boolean;
   configHint?: string;
 }
@@ -78,13 +87,20 @@ export interface ChainEvaluationSummary {
   currentValue: number;
   currentDisplayValue: string;
   highestUnlockedLevel: number;
+  highestUnlockedMilestone: number;
   maxLevel: number;
+  maxBaseLevel: number;
+  hasExtendedTiers: boolean;
+  baseUnlockedCount: number;
+  extendedUnlockedCount: number;
   isCompleted: boolean;
   needsConfig: boolean;
   configHint?: string;
   currentBadge: AchievementBadge;
   nextTier: AchievementBadge | null;
   tiers: AchievementBadge[];
+  baseTiers: AchievementBadge[];
+  extendedTiers: AchievementBadge[];
   extraContext?: string;
 }
 
@@ -97,25 +113,30 @@ export interface SpecialBadgeEvaluation {
   hint: string;
   conditionText: string;
   unlocked: boolean;
+  visualGrade?: number | null;
   unlockedDate?: string;
   unlockedAt?: string;
+  unlockOrigin?: 'live' | 'backfill';
   achievedInLiveData: boolean;
 }
 
 export interface AchievementSummary {
   todayLocalStr: string;
   chains: ChainEvaluationSummary[];
-  badges: AchievementBadge[]; // All 68 chain level badges
+  badges: AchievementBadge[]; // Base 68 chain level badges + active extended tiers
   specialBadges: SpecialBadgeEvaluation[]; // All 11 special badges
-  unlockedChainTiersCount: number; // out of 68
-  totalChainTiersCount: number; // 68
+  unlockedChainTiersCount: number; // Base chain tiers unlocked out of 68
+  totalChainTiersCount: number; // 68 (base catalog)
+  unlockedBaseChainTiersCount: number; // 68 base chain tiers unlocked
+  unlockedExtendedCount: number; // Extended milestones unlocked across all chains
   unlockedSpecialCount: number; // out of 11
   totalSpecialCount: number; // 11
-  unlockedCount: number; // total out of 79
-  totalCount: number; // 79
+  unlockedCount: number; // Base unlocked out of 79
+  unlockedBaseCount: number; // Base unlocked out of 79
+  totalCount: number; // 79 (fixed base denominator)
   unlockedChainsCount: number; // chains with >= 1 tier unlocked (out of 12)
   totalChainsCount: number; // 12
-  completedChainsCount: number; // chains at max level (out of 12)
+  completedChainsCount: number; // chains truly capped/finished
   // Helpful non-redundant summary stats for detail views
   currentLoggingStreak: number;
   bestLoggingStreak: number;
@@ -150,6 +171,7 @@ export interface EvaluateBadgesOptions {
   todayStr?: string;
   persistState?: boolean;
   hasExplicitGoals?: boolean;
+  isBackfill?: boolean;
 }
 
 function getEffectiveProteinTarget(g: UserGoals | null): number | null {
@@ -588,12 +610,25 @@ export function evaluateBadges(
     isVI ? ACTIVITY_LABELS[code].vi : ACTIVITY_LABELS[code].en
   );
 
+  const isInitialBackfill = !initialState.migratedFromLegacyAt || opts.isBackfill === true;
+
+  const rawTotalWorkoutSeconds = dedupedWorkouts.reduce((acc, w) => acc + w.durationSeconds, 0);
+  const longDistCfg = BADGE_CHAINS.find(c => c.id === 'long-distance')!;
+  const longDistPersistedExt = Object.values(nextState.unlocks)
+    .filter(u => u && (u.chainId === 'long-distance' || u.id.startsWith('long-distance-')))
+    .map(u => Number(u.target ?? u.id.slice('long-distance-'.length)))
+    .filter(n => Number.isFinite(n) && n > (longDistCfg.targets[longDistCfg.targets.length - 1] ?? 0));
+  const longDistThresholds = buildChainTargetList(
+    longDistCfg,
+    rawTotalWorkoutSeconds / 3600,
+    longDistPersistedExt
+  ).map(t => t.target);
+
   let totalWorkoutSeconds = 0;
   const hourMilestonesDate: Record<number, string> = {};
   for (const w of dedupedWorkouts) {
     totalWorkoutSeconds += w.durationSeconds;
-    const hoursSoFar = totalWorkoutSeconds / 3600;
-    for (const targetHours of [5, 10, 25, 50, 100]) {
+    for (const targetHours of longDistThresholds) {
       if (totalWorkoutSeconds >= targetHours * 3600 && !hourMilestonesDate[targetHours]) {
         hourMilestonesDate[targetHours] = w.date;
       }
@@ -739,10 +774,25 @@ export function evaluateBadges(
     const shortDesc = isVI ? cfg.shortDescVi : cfg.shortDescEn;
     const criteriaDetail = isVI ? cfg.criteriaDetailVi : cfg.criteriaDetailEn;
     const unitLabel = isVI ? cfg.unitVi : cfg.unitEn;
-    const maxLevel = cfg.targets.length;
+    const maxBaseLevel = cfg.targets.length;
 
-    const tiers: AchievementBadge[] = cfg.targets.map((target, idx) => {
-      const level = idx + 1;
+    const persistedExtTargets = Object.values(nextState.unlocks)
+      .filter(u => u && (u.chainId === cfg.id || u.id.startsWith(`${cfg.id}-`)))
+      .map(u => Number(u.target ?? u.id.slice(cfg.id.length + 1)))
+      .filter(n => Number.isFinite(n) && n > (cfg.targets[maxBaseLevel - 1] ?? 0));
+
+    const generatedTargets = buildChainTargetList(cfg, metric.value, persistedExtTargets);
+    const maxLevel = generatedTargets.length;
+
+    const highestArtworkMeta = resolveChainBadgeArtwork({
+      chainId: cfg.id,
+      group: cfg.group,
+      level: maxBaseLevel,
+      unlocked: true,
+    });
+
+    const tiers: AchievementBadge[] = generatedTargets.map((item, idx) => {
+      const { target, level, isExtended } = item;
       const tierId = `${cfg.id}-${target}`;
       const achievedInLiveData = metric.value >= target;
       const prevUnlock = nextState.unlocks[tierId];
@@ -750,13 +800,34 @@ export function evaluateBadges(
         ? metric.milestoneDateForIndex(idx, target)
         : undefined;
 
+      const resolvedGrade = isExtended
+        ? highestArtworkMeta.visualGrade ?? maxBaseLevel
+        : resolveChainBadgeArtwork({
+            chainId: cfg.id,
+            group: cfg.group,
+            level,
+            unlocked: true,
+          }).visualGrade ?? level;
+
       if (achievedInLiveData && !prevUnlock) {
+        const verifiedDate =
+          computedDate ?? (!isInitialBackfill ? todayLocalStr : undefined);
         nextState.unlocks[tierId] = {
           id: tierId,
           chainId: cfg.id,
           level,
+          target,
+          isExtended,
           unlockedAt: nowIso,
-          ...(computedDate ? { achievedDate: computedDate } : {}),
+          recordedAt: nowIso,
+          unlockOrigin: computedDate
+            ? isInitialBackfill
+              ? 'backfill'
+              : 'live'
+            : isInitialBackfill
+            ? 'backfill'
+            : 'live',
+          ...(verifiedDate ? { achievedDate: verifiedDate } : {}),
         };
         stateDirty = true;
       }
@@ -769,12 +840,20 @@ export function evaluateBadges(
           ? Math.floor(shownValRaw * 10) / 10
           : shownValRaw;
       const progressPct = Math.min(100, Math.round((shownValRaw / target) * 100));
+      const unlockOrigin = persisted?.unlockOrigin;
+      const unlockedDate =
+        persisted?.achievedDate ??
+        computedDate ??
+        (unlockOrigin === 'live' && persisted?.unlockedAt
+          ? persisted.unlockedAt.slice(0, 10)
+          : undefined);
 
       return {
         id: tierId,
         trackId: cfg.id,
         level,
         maxLevel,
+        maxBaseLevel,
         target,
         currentValue: metric.value,
         category: cfg.group,
@@ -788,10 +867,13 @@ export function evaluateBadges(
         heroMetric: `${target} ${unitLabel.toUpperCase()}`,
         unlocked,
         achievedInLiveData,
+        isExtended,
+        visualGrade: resolvedGrade,
         progressPct,
         progressLabel: `${shownValDisplay}/${target} ${unitLabel}`,
-        unlockedDate: persisted?.achievedDate ?? computedDate,
+        unlockedDate,
         unlockedAt: persisted?.unlockedAt,
+        unlockOrigin,
         needsConfig: metric.needsConfig,
         configHint: metric.configHint,
       };
@@ -800,9 +882,18 @@ export function evaluateBadges(
     allBadges.push(...tiers);
 
     const unlockedTiers = tiers.filter(t => t.unlocked);
+    const baseTiers = tiers.filter(t => !t.isExtended);
+    const extendedTiers = tiers.filter(t => Boolean(t.isExtended));
+    const baseUnlockedCount = baseTiers.filter(t => t.unlocked).length;
+    const extendedUnlockedCount = extendedTiers.filter(t => t.unlocked).length;
     const highestUnlocked = unlockedTiers.length > 0 ? unlockedTiers[unlockedTiers.length - 1] : null;
     const nextTier = tiers.find(t => !t.unlocked) || null;
     const currentBadge = highestUnlocked || tiers[0];
+    const isCappedCompleted =
+      cfg.maxCap !== undefined &&
+      nextTier === null &&
+      unlockedTiers.length === tiers.length &&
+      baseUnlockedCount === maxBaseLevel;
 
     chains.push({
       config: cfg,
@@ -814,13 +905,20 @@ export function evaluateBadges(
       currentValue: metric.value,
       currentDisplayValue: metric.displayValue,
       highestUnlockedLevel: highestUnlocked ? highestUnlocked.level : 0,
+      highestUnlockedMilestone: highestUnlocked ? highestUnlocked.target : 0,
       maxLevel,
-      isCompleted: unlockedTiers.length === maxLevel,
+      maxBaseLevel,
+      hasExtendedTiers: Boolean(cfg.extendedTargets?.length || cfg.continuationStep),
+      baseUnlockedCount,
+      extendedUnlockedCount,
+      isCompleted: isCappedCompleted,
       needsConfig: Boolean(metric.needsConfig),
       configHint: metric.configHint,
       currentBadge,
       nextTier,
       tiers,
+      baseTiers,
+      extendedTiers,
       extraContext: metric.extraContext,
     });
   }
@@ -893,15 +991,16 @@ export function evaluateBadges(
     }
   }
 
-  // Meta badges strictly from the 12 new chains / 68 levels
+  // Meta badges strictly from the 12 chains / 68 base levels
   const groupsWithUnlock = new Set(
     chains.filter(c => c.highestUnlockedLevel > 0).map(c => c.group)
   );
   const hasGoldenMoment = groupsWithUnlock.size >= 4;
   const hasCollector = chains.length === 12 && chains.every(c => c.highestUnlockedLevel >= 1);
-  const hasElite = chains.some(c => c.isCompleted);
-  const unlockedChainTiersCount = allBadges.filter(b => b.unlocked).length;
-  const hasCompleteCollection = unlockedChainTiersCount === allBadges.length && allBadges.length === 68;
+  const hasElite = chains.some(c => c.baseUnlockedCount === c.maxBaseLevel);
+  const unlockedBaseChainTiersCount = chains.reduce((acc, c) => acc + c.baseUnlockedCount, 0);
+  const unlockedExtendedCount = chains.reduce((acc, c) => acc + c.extendedUnlockedCount, 0);
+  const hasCompleteCollection = unlockedBaseChainTiersCount === 68;
 
   const specialConditionMap: Record<string, { met: boolean; date?: string }> = {
     'special-first-step': {
@@ -948,16 +1047,34 @@ export function evaluateBadges(
   const specialBadges: SpecialBadgeEvaluation[] = SPECIAL_BADGES.map(spec => {
     const cond = specialConditionMap[spec.id] || { met: false };
     const prev = nextState.unlocks[spec.id];
+    const specVisualGrade =
+      resolveSpecialBadgeArtwork({ specialId: spec.id, unlocked: true }).visualGrade ?? 5;
     if (cond.met && !prev) {
+      const verifiedDate = cond.date ?? (!isInitialBackfill ? todayLocalStr : undefined);
       nextState.unlocks[spec.id] = {
         id: spec.id,
         unlockedAt: nowIso,
-        ...(cond.date ? { achievedDate: cond.date } : {}),
+        recordedAt: nowIso,
+        unlockOrigin: cond.date
+          ? isInitialBackfill
+            ? 'backfill'
+            : 'live'
+          : isInitialBackfill
+          ? 'backfill'
+          : 'live',
+        ...(verifiedDate ? { achievedDate: verifiedDate } : {}),
       };
       stateDirty = true;
     }
     const persisted = nextState.unlocks[spec.id];
     const unlocked = cond.met || Boolean(persisted);
+    const unlockOrigin = persisted?.unlockOrigin;
+    const unlockedDate =
+      persisted?.achievedDate ??
+      cond.date ??
+      (unlockOrigin === 'live' && persisted?.unlockedAt
+        ? persisted.unlockedAt.slice(0, 10)
+        : undefined);
     return {
       id: spec.id,
       shape: spec.shape,
@@ -967,8 +1084,10 @@ export function evaluateBadges(
       hint: isVI ? spec.hintVi : spec.hintEn,
       conditionText: isVI ? spec.conditionVi : spec.conditionEn,
       unlocked,
-      unlockedDate: persisted?.achievedDate ?? cond.date,
+      visualGrade: specVisualGrade,
+      unlockedDate,
       unlockedAt: persisted?.unlockedAt,
+      unlockOrigin,
       achievedInLiveData: cond.met,
     };
   });
@@ -980,18 +1099,22 @@ export function evaluateBadges(
   const unlockedSpecialCount = specialBadges.filter(s => s.unlocked).length;
   const unlockedChainsCount = chains.filter(c => c.highestUnlockedLevel > 0).length;
   const completedChainsCount = chains.filter(c => c.isCompleted).length;
+  const unlockedBaseCount = unlockedBaseChainTiersCount + unlockedSpecialCount;
 
   return {
     todayLocalStr,
     chains,
     badges: allBadges,
     specialBadges,
-    unlockedChainTiersCount,
-    totalChainTiersCount: allBadges.length,
+    unlockedChainTiersCount: unlockedBaseChainTiersCount,
+    totalChainTiersCount: 68,
+    unlockedBaseChainTiersCount,
+    unlockedExtendedCount,
     unlockedSpecialCount,
     totalSpecialCount: specialBadges.length,
-    unlockedCount: unlockedChainTiersCount + unlockedSpecialCount,
-    totalCount: allBadges.length + specialBadges.length,
+    unlockedCount: unlockedBaseCount,
+    unlockedBaseCount,
+    totalCount: 79,
     unlockedChainsCount,
     totalChainsCount: chains.length,
     completedChainsCount,
@@ -1016,4 +1139,552 @@ export function evaluateBadges(
     validRealLogsCount: uniqueLogsAsc.length,
     sampleDemoLogsCount,
   };
+}
+
+export interface HighlightBadgeItem {
+  kind: 'chain' | 'special';
+  id: string;
+  chainId?: string;
+  specialId?: string;
+  group: BadgeGroupId | 'special';
+  title: string;
+  milestoneLabel: string;
+  target?: number;
+  level: number;
+  isExtended?: boolean;
+  visualGrade: number;
+  unlockedDate?: string;
+  badge?: AchievementBadge;
+  special?: SpecialBadgeEvaluation;
+  chain?: ChainEvaluationSummary;
+}
+
+/**
+ * Selects up to 3 unlocked featured achievements for Profile ("THÀNH TÍCH NỔI BẬT").
+ * Strictly excludes locked items, keeps diverse groups, allows at most 1 special slot,
+ * and prioritizes highest visual grade -> most recent verified date.
+ */
+export function selectFeaturedAchievements(
+  summary: AchievementSummary,
+  limit = 3
+): HighlightBadgeItem[] {
+  const chainCandidates: HighlightBadgeItem[] = summary.chains
+    .filter(c => c.highestUnlockedLevel > 0 && c.currentBadge.unlocked)
+    .map(c => ({
+      kind: 'chain' as const,
+      id: c.currentBadge.id,
+      chainId: c.config.id,
+      group: c.group,
+      title: c.title,
+      milestoneLabel: `${c.currentBadge.target} ${c.unitLabel}`,
+      target: c.currentBadge.target,
+      level: c.currentBadge.level,
+      isExtended: c.currentBadge.isExtended,
+      visualGrade: c.currentBadge.visualGrade ?? Math.min(6, c.currentBadge.level),
+      unlockedDate: c.currentBadge.unlockedDate,
+      badge: c.currentBadge,
+      chain: c,
+    }))
+    .sort((a, b) => {
+      if (b.visualGrade !== a.visualGrade) return b.visualGrade - a.visualGrade;
+      const dateCmp = String(b.unlockedDate || '').localeCompare(String(a.unlockedDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      if ((b.target || 0) !== (a.target || 0)) return (b.target || 0) - (a.target || 0);
+      return a.id.localeCompare(b.id);
+    });
+
+  const specialCandidates: HighlightBadgeItem[] = summary.specialBadges
+    .filter(s => s.unlocked)
+    .map(s => ({
+      kind: 'special' as const,
+      id: s.id,
+      specialId: s.id,
+      group: 'special' as const,
+      title: s.title,
+      milestoneLabel: '',
+      level: 1,
+      visualGrade: s.visualGrade ?? 5,
+      unlockedDate: s.unlockedDate,
+      special: s,
+    }))
+    .sort((a, b) => {
+      if (b.visualGrade !== a.visualGrade) return b.visualGrade - a.visualGrade;
+      return String(b.unlockedDate || '').localeCompare(String(a.unlockedDate || ''));
+    });
+
+  const picked: HighlightBadgeItem[] = [];
+  const usedGroups = new Set<string>();
+  const usedIds = new Set<string>();
+
+  // Pass 1: diversify groups across chain achievements (leave room for 1 special if specials exist)
+  const chainCap = specialCandidates.length > 0 ? Math.max(2, limit - 1) : limit;
+  for (const item of chainCandidates) {
+    if (picked.length >= chainCap) break;
+    if (usedGroups.has(item.group)) continue;
+    picked.push(item);
+    usedGroups.add(item.group);
+    usedIds.add(item.id);
+  }
+
+  // Optional 1 slot for top unlocked special badge
+  if (specialCandidates.length > 0 && picked.length < limit) {
+    const topSpec = specialCandidates[0];
+    picked.push(topSpec);
+    usedIds.add(topSpec.id);
+  }
+
+  // Fill remaining slots with top unlocked chains if fewer than limit
+  for (const item of chainCandidates) {
+    if (picked.length >= limit) break;
+    if (usedIds.has(item.id)) continue;
+    picked.push(item);
+    usedIds.add(item.id);
+  }
+
+  for (const item of specialCandidates) {
+    if (picked.length >= limit) break;
+    if (usedIds.has(item.id)) continue;
+    picked.push(item);
+    usedIds.add(item.id);
+  }
+
+  return picked;
+}
+
+/**
+ * Selects verified unlocked achievements earned within calendar `year` ("Dấu ấn trong năm").
+ * Coalesces multiple tiers of the same chain unlocked in that year to the highest milestone,
+ * strictly ignoring undated/backfilled records lacking a verified date in `year`.
+ */
+export function selectYearHighlightBadges(
+  summary: AchievementSummary,
+  year: number,
+  limit = 3
+): { allInYear: HighlightBadgeItem[]; topInYear: HighlightBadgeItem[] } {
+  const yearPrefix = `${year}-`;
+  const byChainInYear = new Map<string, HighlightBadgeItem>();
+
+  for (const chain of summary.chains) {
+    for (const tier of chain.tiers) {
+      if (!tier.unlocked || !tier.unlockedDate || !tier.unlockedDate.startsWith(yearPrefix)) {
+        continue;
+      }
+      const existing = byChainInYear.get(chain.config.id);
+      if (!existing || tier.level > existing.level) {
+        byChainInYear.set(chain.config.id, {
+          kind: 'chain',
+          id: tier.id,
+          chainId: chain.config.id,
+          group: chain.group,
+          title: chain.title,
+          milestoneLabel: `${tier.target} ${chain.unitLabel}`,
+          target: tier.target,
+          level: tier.level,
+          isExtended: tier.isExtended,
+          visualGrade: tier.visualGrade ?? Math.min(6, tier.level),
+          unlockedDate: tier.unlockedDate,
+          badge: tier,
+          chain,
+        });
+      }
+    }
+  }
+
+  const specialInYear: HighlightBadgeItem[] = summary.specialBadges
+    .filter(s => s.unlocked && Boolean(s.unlockedDate) && s.unlockedDate!.startsWith(yearPrefix))
+    .map(s => ({
+      kind: 'special' as const,
+      id: s.id,
+      specialId: s.id,
+      group: 'special' as const,
+      title: s.title,
+      milestoneLabel: '',
+      level: 1,
+      visualGrade: s.visualGrade ?? 5,
+      unlockedDate: s.unlockedDate,
+      special: s,
+    }));
+
+  const allInYear = [...Array.from(byChainInYear.values()), ...specialInYear].sort((a, b) => {
+    if (b.visualGrade !== a.visualGrade) return b.visualGrade - a.visualGrade;
+    const dateCmp = String(b.unlockedDate || '').localeCompare(String(a.unlockedDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return a.id.localeCompare(b.id);
+  });
+
+  return {
+    allInYear,
+    topInYear: allInYear.slice(0, limit),
+  };
+}
+
+export function formatDurationHoursMinutes(
+  totalSeconds: number,
+  language: Language = 'vi'
+): string {
+  const safe = Math.max(0, Math.round(Number(totalSeconds) || 0));
+  const totalMinutes = Math.round(safe / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (language === 'vi') {
+    if (hours === 0) return `${minutes}p`;
+    return `${hours}g ${minutes}p`;
+  }
+  if (hours === 0) return `${minutes}m`;
+  return `${hours}h ${minutes}m`;
+}
+
+export interface PeriodKpiStats {
+  startDate: string;
+  endDateExclusive: string;
+  daysLogged: number;
+  workoutDurationSeconds: number;
+  workoutDurationFormatted: string;
+  workoutSessionsCount: number;
+  homeCookedMealsCount: number;
+  workoutCaloTotal: number | null;
+  workoutCaloStatus: 'complete' | 'partial' | 'missing' | 'none';
+  workoutCaloMissingCount: number;
+  balancedMacroDaysCount: number;
+  balancedMacroDaysConfigured: boolean;
+}
+
+export function computePeriodKpiStats(options: {
+  logs: DailyLog[];
+  startDate: string;
+  endDateExclusive: string;
+  goals?: Partial<UserGoals> | null;
+  goalHistory?: GoalHistoryRecord[];
+  hasExplicitGoals?: boolean;
+  language?: Language;
+  todayStr?: string;
+  excludeDemoSamples?: boolean;
+}): PeriodKpiStats {
+  const {
+    logs,
+    startDate,
+    endDateExclusive,
+    goals,
+    goalHistory: providedHistory,
+    hasExplicitGoals,
+    language = 'vi',
+    todayStr = getLocalTodayDateStr(),
+    excludeDemoSamples = false,
+  } = options;
+
+  const goalHistory =
+    providedHistory ?? (typeof localStorage !== 'undefined' ? getGoalHistory() : []);
+  const hasExplicit =
+    hasExplicitGoals ??
+    (Boolean(goals?.isConfigured) ||
+      Boolean(goals && (goals.caloInMin !== undefined || goals.proteinMin !== undefined || goals.targetProtein)) ||
+      (typeof localStorage !== 'undefined' ? hasExplicitSavedGoals() : false));
+  const fallbackGoals = hasExplicit ? goals : null;
+
+  // Deduplicate active logs by local calendar date
+  const byDate = new Map<string, DailyLog>();
+  for (const log of logs || []) {
+    if (!log || typeof log !== 'object' || log.deletedAt) continue;
+    if (excludeDemoSamples && isGenuineDemoSampleLog(log)) continue;
+    const date = String(log.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (date < startDate || date >= endDateExclusive) continue;
+
+    const existing = byDate.get(date);
+    if (!existing) {
+      byDate.set(date, log);
+    } else {
+      const existingTs = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      const candidateTs = log.updatedAt ? new Date(log.updatedAt).getTime() : 0;
+      if (candidateTs >= existingTs) {
+        byDate.set(date, log);
+      }
+    }
+  }
+
+  const periodLogsAsc = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+  // 1 & 3. Workout Duration & Workout Calories (deduplicated across sources)
+  const dedupedWorkouts = extractDeduplicatedWorkouts(periodLogsAsc);
+  const workoutDurationSeconds = dedupedWorkouts.reduce((sum, w) => sum + w.durationSeconds, 0);
+
+  let recordedCaloTotal = 0;
+  let recordedCaloSessions = 0;
+  let missingCaloSessions = 0;
+  for (const w of dedupedWorkouts) {
+    if (typeof w.calories === 'number' && Number.isFinite(w.calories) && w.calories > 0) {
+      recordedCaloTotal += w.calories;
+      recordedCaloSessions += 1;
+    } else if (w.durationSeconds > 0) {
+      missingCaloSessions += 1;
+    }
+  }
+
+  let workoutCaloStatus: PeriodKpiStats['workoutCaloStatus'] = 'none';
+  let workoutCaloTotal: number | null = 0;
+  if (dedupedWorkouts.length === 0) {
+    workoutCaloStatus = 'none';
+    workoutCaloTotal = 0;
+  } else if (recordedCaloSessions === 0 && missingCaloSessions > 0) {
+    workoutCaloStatus = 'missing';
+    workoutCaloTotal = null;
+  } else if (recordedCaloSessions > 0 && missingCaloSessions > 0) {
+    workoutCaloStatus = 'partial';
+    workoutCaloTotal = recordedCaloTotal;
+  } else {
+    workoutCaloStatus = 'complete';
+    workoutCaloTotal = recordedCaloTotal;
+  }
+
+  // 2. Home-cooked meals (distinct mealGroupId/id with >= 1 home-cooked item; standalone saved recipes excluded)
+  const seenHomeMealKeys = new Set<string>();
+  for (const log of periodLogsAsc) {
+    if (!Array.isArray(log.meals)) continue;
+    for (const meal of log.meals) {
+      if (!meal || !meal.id) continue;
+      if (!isMealHomeCooked(meal)) continue;
+      const key = `${log.date}::${meal.mealGroupId || meal.id}`;
+      seenHomeMealKeys.add(key);
+    }
+  }
+
+  // 4. Days meeting all 4 macro targets on closed days using date-effective goals (non-retroactive)
+  let balancedMacroDaysCount = 0;
+  let anyMacroConfigFound = hasMacroRangesConfigured(fallbackGoals) ||
+    goalHistory.some(r => hasMacroRangesConfigured(r.goals));
+
+  for (const log of periodLogsAsc) {
+    if (log.date >= todayStr) continue;
+    if (!hasCompleteNutritionMetrics(log)) continue;
+    const g = resolveGoalsForDateStrict(log.date, fallbackGoals, goalHistory);
+    if (!g || !hasMacroRangesConfigured(g)) continue;
+    anyMacroConfigFound = true;
+    const okProtein =
+      log.protein >= (g.proteinMin as number) && log.protein <= (g.proteinMax as number);
+    const okCarbs =
+      log.carbs >= (g.carbsMin as number) && log.carbs <= (g.carbsMax as number);
+    const okFats = log.fats >= (g.fatsMin as number) && log.fats <= (g.fatsMax as number);
+    const okFiber =
+      log.fiber >= (g.fiberMin as number) &&
+      (g.fiberMax === undefined || g.fiberMax === null || log.fiber <= g.fiberMax);
+
+    if (okProtein && okCarbs && okFats && okFiber) {
+      balancedMacroDaysCount += 1;
+    }
+  }
+
+  return {
+    startDate,
+    endDateExclusive,
+    daysLogged: periodLogsAsc.length,
+    workoutDurationSeconds,
+    workoutDurationFormatted: formatDurationHoursMinutes(workoutDurationSeconds, language),
+    workoutSessionsCount: dedupedWorkouts.length,
+    homeCookedMealsCount: seenHomeMealKeys.size,
+    workoutCaloTotal,
+    workoutCaloStatus,
+    workoutCaloMissingCount: missingCaloSessions,
+    balancedMacroDaysCount,
+    balancedMacroDaysConfigured: anyMacroConfigFound,
+  };
+}
+
+export type PersonalRecordKey =
+  | 'home_cooked'
+  | 'balanced_macros'
+  | 'workout_variety'
+  | 'complete_days';
+
+export interface PersonalMonthlyRecord {
+  key: PersonalRecordKey;
+  labelVi: string;
+  labelEn: string;
+  value: number;
+  unitVi: string;
+  unitEn: string;
+  monthKey: string; // 'YYYY-MM'
+  monthLabelVi: string; // e.g. 'Tháng 8/2026'
+  monthLabelEn: string; // e.g. 'Aug 2026'
+}
+
+function formatMonthKeyDisplay(monthKey: string): { vi: string; en: string } {
+  const [y, mStr] = monthKey.split('-');
+  const m = Number(mStr);
+  const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return {
+    vi: `Tháng ${m}/${y}`,
+    en: `${enMonths[Math.max(0, Math.min(11, m - 1))]} ${y}`,
+  };
+}
+
+/**
+ * Computes the 4 lifetime monthly personal records across all real user history:
+ * 1. Most home-cooked meals in a calendar month
+ * 2. Most closed days hitting all 4 macro targets in a calendar month (non-retroactive)
+ * 3. Most distinct normalized activity types in a calendar month
+ * 4. Most closed Complete ("Trọn vẹn") days in a calendar month
+ * Zero/unconfigured records are omitted (returned as null). Ties pick the latest month.
+ */
+export function computePersonalMonthlyRecords(options: {
+  logs: DailyLog[];
+  goals?: Partial<UserGoals> | null;
+  goalHistory?: GoalHistoryRecord[];
+  hasExplicitGoals?: boolean;
+  todayStr?: string;
+}): PersonalMonthlyRecord[] {
+  const {
+    logs,
+    goals,
+    goalHistory: providedHistory,
+    hasExplicitGoals,
+    todayStr = getLocalTodayDateStr(),
+  } = options;
+
+  const { validLogsAsc } = filterUniqueValidDailyLogs(logs);
+  if (validLogsAsc.length === 0) return [];
+
+  const goalHistory =
+    providedHistory ?? (typeof localStorage !== 'undefined' ? getGoalHistory() : []);
+  const hasExplicit =
+    hasExplicitGoals ??
+    (Boolean(goals?.isConfigured) ||
+      Boolean(goals && (goals.caloInMin !== undefined || goals.proteinMin !== undefined || goals.targetProtein)) ||
+      (typeof localStorage !== 'undefined' ? hasExplicitSavedGoals() : false));
+  const fallbackGoals = hasExplicit ? goals : null;
+
+  const logsByMonth = new Map<string, DailyLog[]>();
+  for (const log of validLogsAsc) {
+    const monthKey = log.date.slice(0, 7);
+    const list = logsByMonth.get(monthKey) || [];
+    list.push(log);
+    logsByMonth.set(monthKey, list);
+  }
+
+  let bestHome: { monthKey: string; value: number } | null = null;
+  let bestBalanced: { monthKey: string; value: number } | null = null;
+  let bestVariety: { monthKey: string; value: number } | null = null;
+  let bestComplete: { monthKey: string; value: number } | null = null;
+
+  // Sort months ascending so `>=` cleanly resolves ties in favor of the latest calendar month
+  const sortedMonths = Array.from(logsByMonth.keys()).sort();
+
+  for (const monthKey of sortedMonths) {
+    const monthLogs = logsByMonth.get(monthKey)!;
+
+    // 1. Home-cooked meals
+    const monthHomeKeys = new Set<string>();
+    for (const log of monthLogs) {
+      if (!Array.isArray(log.meals)) continue;
+      for (const meal of log.meals) {
+        if (!meal || !meal.id || !isMealHomeCooked(meal)) continue;
+        monthHomeKeys.add(meal.mealGroupId || meal.id);
+      }
+    }
+    if (monthHomeKeys.size > 0 && (!bestHome || monthHomeKeys.size >= bestHome.value)) {
+      bestHome = { monthKey, value: monthHomeKeys.size };
+    }
+
+    // 2 & 4. Closed days: balanced macros + complete data day
+    let balancedCount = 0;
+    let completeCount = 0;
+    for (const log of monthLogs) {
+      if (log.date >= todayStr) continue;
+      if (evaluateDayDataStatus(log, todayStr).code === 'complete') {
+        completeCount += 1;
+      }
+      if (hasCompleteNutritionMetrics(log)) {
+        const g = resolveGoalsForDateStrict(log.date, fallbackGoals, goalHistory);
+        if (g && hasMacroRangesConfigured(g)) {
+          const okProtein =
+            log.protein >= (g.proteinMin as number) && log.protein <= (g.proteinMax as number);
+          const okCarbs =
+            log.carbs >= (g.carbsMin as number) && log.carbs <= (g.carbsMax as number);
+          const okFats = log.fats >= (g.fatsMin as number) && log.fats <= (g.fatsMax as number);
+          const okFiber =
+            log.fiber >= (g.fiberMin as number) &&
+            (g.fiberMax === undefined || g.fiberMax === null || log.fiber <= g.fiberMax);
+          if (okProtein && okCarbs && okFats && okFiber) {
+            balancedCount += 1;
+          }
+        }
+      }
+    }
+    if (balancedCount > 0 && (!bestBalanced || balancedCount >= bestBalanced.value)) {
+      bestBalanced = { monthKey, value: balancedCount };
+    }
+    if (completeCount > 0 && (!bestComplete || completeCount >= bestComplete.value)) {
+      bestComplete = { monthKey, value: completeCount };
+    }
+
+    // 3. Distinct normalized workout activity types in month
+    const monthWorkouts = extractDeduplicatedWorkouts(monthLogs);
+    const monthTypes = new Set<NormalizedActivityCode>();
+    for (const w of monthWorkouts) {
+      const codes = w.sportCodes.length > 0 ? w.sportCodes : w.sportCode ? [w.sportCode] : [];
+      for (const c of codes) monthTypes.add(c);
+    }
+    if (monthTypes.size > 0 && (!bestVariety || monthTypes.size >= bestVariety.value)) {
+      bestVariety = { monthKey, value: monthTypes.size };
+    }
+  }
+
+  const results: PersonalMonthlyRecord[] = [];
+  if (bestHome) {
+    const lbl = formatMonthKeyDisplay(bestHome.monthKey);
+    results.push({
+      key: 'home_cooked',
+      labelVi: 'Tự nấu nhiều nhất',
+      labelEn: 'Home-cooked meals',
+      value: bestHome.value,
+      unitVi: 'bữa',
+      unitEn: 'meals',
+      monthKey: bestHome.monthKey,
+      monthLabelVi: lbl.vi,
+      monthLabelEn: lbl.en,
+    });
+  }
+  if (bestBalanced) {
+    const lbl = formatMonthKeyDisplay(bestBalanced.monthKey);
+    results.push({
+      key: 'balanced_macros',
+      labelVi: 'Cân đối 4 chất',
+      labelEn: 'Balanced macros',
+      value: bestBalanced.value,
+      unitVi: 'ngày',
+      unitEn: 'days',
+      monthKey: bestBalanced.monthKey,
+      monthLabelVi: lbl.vi,
+      monthLabelEn: lbl.en,
+    });
+  }
+  if (bestVariety) {
+    const lbl = formatMonthKeyDisplay(bestVariety.monthKey);
+    results.push({
+      key: 'workout_variety',
+      labelVi: 'Đa dạng vận động',
+      labelEn: 'Activity variety',
+      value: bestVariety.value,
+      unitVi: 'bộ môn',
+      unitEn: 'sports',
+      monthKey: bestVariety.monthKey,
+      monthLabelVi: lbl.vi,
+      monthLabelEn: lbl.en,
+    });
+  }
+  if (bestComplete) {
+    const lbl = formatMonthKeyDisplay(bestComplete.monthKey);
+    results.push({
+      key: 'complete_days',
+      labelVi: 'Dữ liệu trọn vẹn',
+      labelEn: 'Complete days',
+      value: bestComplete.value,
+      unitVi: 'ngày',
+      unitEn: 'days',
+      monthKey: bestComplete.monthKey,
+      monthLabelVi: lbl.vi,
+      monthLabelEn: lbl.en,
+    });
+  }
+
+  return results;
 }

@@ -3,6 +3,7 @@ import { User, Camera, Calendar, UserCheck, Scale, Ruler, Sparkles, Database, Do
 import { UserProfile, DailyLog, Language, UserGoals } from '../../types/health';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { BadgesShowcase } from '../achievements/BadgesShowcase';
+import { AchievementSummary } from '../../utils/achievementBadges';
 import { FoodLibraryManagerModal } from '../meals/FoodLibraryManagerModal';
 import { WeightGoalHistoryCard } from './WeightGoalHistoryCard';
 import { getCustomFoods } from '../../data/foodDatabase';
@@ -73,6 +74,7 @@ interface ProfileViewProps {
   onOpenWhoopSync?: () => void;
   whoopConnected?: boolean;
   whoopUser?: WhoopUser | null;
+  achievementSummary?: AchievementSummary;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -90,6 +92,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenWhoopSync,
   whoopConnected = false,
   whoopUser,
+  achievementSummary,
 }) => {
   const t = getTranslation(language);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -424,6 +427,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         goals={goals || DEFAULT_GOALS}
         onSaveGoals={onSaveGoals}
         language={language}
+        summaryOverride={achievementSummary}
       />
 
       {/* Cloud Sync Section */}

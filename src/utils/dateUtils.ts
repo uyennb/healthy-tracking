@@ -11,11 +11,15 @@ import {
   startOfYear, 
   endOfYear,
   subDays,
+  addDays,
+  addWeeks,
+  addMonths,
+  addYears,
   startOfDay,
   endOfDay,
 } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
-import { DailyLog, PeriodType, ChartGranularity, CustomDateRange, AggregatedData, Language, UserGoals, GoalHistoryRecord } from '../types/health';
+import { DailyLog, PeriodType, ChartsPeriodMode, ChartGranularity, CustomDateRange, AggregatedData, Language, UserGoals, GoalHistoryRecord } from '../types/health';
 import { isGenuineDemoSampleLog } from './syncEngine';
 
 /**
@@ -85,6 +89,109 @@ export function filterLogsByPeriod(
       return false;
     }
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
+export interface CalendarPeriodBounds {
+  mode: ChartsPeriodMode;
+  offset: number;
+  startDate: string; // 'YYYY-MM-DD' inclusive
+  endDateExclusive: string; // 'YYYY-MM-DD' exclusive
+  endDateInclusive: string; // 'YYYY-MM-DD' inclusive
+  year: number;
+  monthKey: string; // 'YYYY-MM'
+  labelVi: string;
+  labelEn: string;
+}
+
+/**
+ * Computes exact local calendar bounds `[startDate, endDateExclusive)` for Charts
+ * week (Mon-Sun), month, and year modes with prev/next offset stepping.
+ */
+export function getCalendarPeriodBounds(
+  mode: ChartsPeriodMode,
+  offset = 0,
+  refDate: Date = new Date()
+): CalendarPeriodBounds {
+  if (mode === 'week') {
+    const shifted = addWeeks(refDate, offset);
+    const startDt = startOfWeek(shifted, { weekStartsOn: 1 });
+    const endIncDt = addDays(startDt, 6);
+    const endExcDt = addDays(startDt, 7);
+    const startDate = format(startDt, 'yyyy-MM-dd');
+    const endDateInclusive = format(endIncDt, 'yyyy-MM-dd');
+    const endDateExclusive = format(endExcDt, 'yyyy-MM-dd');
+    const sameYear = startDt.getFullYear() === endIncDt.getFullYear();
+    const labelVi = sameYear
+      ? `Tuần ${format(startDt, 'dd/MM')} – ${format(endIncDt, 'dd/MM/yyyy')}`
+      : `Tuần ${format(startDt, 'dd/MM/yyyy')} – ${format(endIncDt, 'dd/MM/yyyy')}`;
+    const labelEn = sameYear
+      ? `${format(startDt, 'dd MMM')} – ${format(endIncDt, 'dd MMM yyyy')}`
+      : `${format(startDt, 'dd MMM yyyy')} – ${format(endIncDt, 'dd MMM yyyy')}`;
+    return {
+      mode,
+      offset,
+      startDate,
+      endDateExclusive,
+      endDateInclusive,
+      year: endIncDt.getFullYear(),
+      monthKey: format(endIncDt, 'yyyy-MM'),
+      labelVi,
+      labelEn,
+    };
+  }
+
+  if (mode === 'month') {
+    const shifted = addMonths(refDate, offset);
+    const startDt = startOfMonth(shifted);
+    const endIncDt = endOfMonth(shifted);
+    const endExcDt = startOfMonth(addMonths(startDt, 1));
+    const startDate = format(startDt, 'yyyy-MM-dd');
+    const endDateInclusive = format(endIncDt, 'yyyy-MM-dd');
+    const endDateExclusive = format(endExcDt, 'yyyy-MM-dd');
+    return {
+      mode,
+      offset,
+      startDate,
+      endDateExclusive,
+      endDateInclusive,
+      year: startDt.getFullYear(),
+      monthKey: format(startDt, 'yyyy-MM'),
+      labelVi: `Tháng ${format(startDt, 'MM/yyyy')}`,
+      labelEn: format(startDt, 'MMMM yyyy'),
+    };
+  }
+
+  const shifted = addYears(refDate, offset);
+  const startDt = startOfYear(shifted);
+  const endIncDt = endOfYear(shifted);
+  const endExcDt = startOfYear(addYears(startDt, 1));
+  return {
+    mode: 'year',
+    offset,
+    startDate: format(startDt, 'yyyy-MM-dd'),
+    endDateExclusive: format(endExcDt, 'yyyy-MM-dd'),
+    endDateInclusive: format(endIncDt, 'yyyy-MM-dd'),
+    year: startDt.getFullYear(),
+    monthKey: format(startDt, 'yyyy-MM'),
+    labelVi: `Năm ${format(startDt, 'yyyy')}`,
+    labelEn: format(startDt, 'yyyy'),
+  };
+}
+
+/**
+ * Filters logs strictly within `[startDate, endDateExclusive)` (newest first, matching filterLogsByPeriod).
+ */
+export function filterLogsByDateRange(
+  logs: DailyLog[],
+  startDate: string,
+  endDateExclusive: string
+): DailyLog[] {
+  const safeLogs = (Array.isArray(logs) ? logs : []).filter(
+    l => l && typeof l === 'object' && l.date && typeof l.date === 'string' && !l.deletedAt
+  );
+  return safeLogs
+    .filter(l => l.date >= startDate && l.date < endDateExclusive)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
 function normalizeWorkoutSecVal(val: number): number {
@@ -218,6 +325,10 @@ export function processChartData(
             bucketKey = format(ws, 'yyyy-MM-dd');
             bucketLabel = `${format(ws, 'dd/MM')}`;
             bucketDateStr = bucketKey;
+          } else if (granularity === 'year') {
+            bucketKey = format(dObj, 'yyyy');
+            bucketLabel = bucketKey;
+            bucketDateStr = `${bucketKey}-01-01`;
           } else {
             bucketKey = format(dObj, 'yyyy-MM');
             bucketLabel = format(dObj, 'MM/yyyy');

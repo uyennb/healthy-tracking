@@ -49,8 +49,84 @@ export interface BadgeChainConfig {
   criteriaDetailVi: string;
   criteriaDetailEn: string;
   targets: readonly number[];
+  extendedTargets?: readonly number[];
+  continuationStep?: number;
+  maxCap?: number;
   requiresClosedDay: boolean;
   requiresGoalsConfig?: boolean;
+}
+
+export interface GeneratedChainTarget {
+  target: number;
+  level: number;
+  isExtended: boolean;
+}
+
+/**
+ * Generates finite ordered milestones for a badge chain:
+ * - Always includes all base tiers (`cfg.targets`).
+ * - Appends extended tiers & finite continuation steps only up to the greater of
+ *   current progress or highest previously unlocked extended threshold, PLUS at most
+ *   the first unachieved milestone strictly above that value (so Next Milestone exists
+ *   cleanly without pre-generating infinite arrays).
+ */
+export function buildChainTargetList(
+  cfg: BadgeChainConfig,
+  currentValue: number,
+  persistedExtendedTargets: number[] = []
+): GeneratedChainTarget[] {
+  const result: GeneratedChainTarget[] = cfg.targets.map((target, idx) => ({
+    target,
+    level: idx + 1,
+    isExtended: false,
+  }));
+
+  const baseMax = cfg.targets[cfg.targets.length - 1] ?? 0;
+  const maxPersistedExt =
+    persistedExtendedTargets.length > 0 ? Math.max(...persistedExtendedTargets) : 0;
+  const watermark = Math.max(currentValue, maxPersistedExt);
+
+  const extTargets = cfg.extendedTargets || [];
+  if (extTargets.length === 0 && !cfg.continuationStep) {
+    return result;
+  }
+
+  let nextLevel = cfg.targets.length + 1;
+  let reachedCeiling = watermark < baseMax && maxPersistedExt <= baseMax;
+
+  if (reachedCeiling) {
+    // User hasn't finished base tiers yet — still no extended tiers needed yet unless already persisted
+    return result;
+  }
+
+  for (const target of extTargets) {
+    if (cfg.maxCap !== undefined && target > cfg.maxCap) break;
+    result.push({ target, level: nextLevel, isExtended: true });
+    nextLevel += 1;
+    if (target > watermark) {
+      return result;
+    }
+  }
+
+  const lastFixed = extTargets.length > 0 ? extTargets[extTargets.length - 1] : baseMax;
+  if (cfg.maxCap !== undefined && lastFixed >= cfg.maxCap) {
+    return result;
+  }
+
+  if (cfg.continuationStep && cfg.continuationStep > 0) {
+    let cur = lastFixed + cfg.continuationStep;
+    let guard = 0;
+    while (guard < 200) {
+      if (cfg.maxCap !== undefined && cur > cfg.maxCap) break;
+      result.push({ target: cur, level: nextLevel, isExtended: true });
+      nextLevel += 1;
+      if (cur > watermark) break;
+      cur += cfg.continuationStep;
+      guard += 1;
+    }
+  }
+
+  return result;
 }
 
 export interface SpecialBadgeConfig {
@@ -120,6 +196,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Each completed day with valid nutrition logs where calorie intake stays within your personal target range and protein meets your daily goal.',
     targets: [3, 7, 14, 21, 30],
+    extendedTargets: [50, 100, 200, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: true,
     requiresGoalsConfig: true,
   },
@@ -140,6 +218,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Completed day where valid Protein, Carbs, Fats, and Fiber values all meet your configured personal bounds (fiber upper limit applies only if configured).',
     targets: [3, 7, 14, 30, 60],
+    extendedTargets: [100, 200, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: true,
     requiresGoalsConfig: true,
   },
@@ -160,6 +240,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Each completed day with valid protein data reaching the protein target effective for that date (+1/day max).',
     targets: [5, 14, 30, 60, 90, 120],
+    extendedTargets: [180, 250, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: true,
     requiresGoalsConfig: true,
   },
@@ -182,6 +264,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Distinct days with at least one valid nutrition entry. Cumulative over time; rests never reset your count.',
     targets: [10, 21, 30, 60, 90, 180],
+    extendedTargets: [250, 365, 500, 750, 1000, 2000],
+    continuationStep: 500,
     requiresClosedDay: false,
   },
   {
@@ -201,6 +285,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Completed day with valid full nutrition metrics and valid full-day TDEE from WHOOP or manual log (rest days included).',
     targets: [3, 7, 14, 30, 60, 120],
+    extendedTargets: [180, 250, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: true,
   },
   {
@@ -220,6 +306,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Each completed Monday–Sunday week with valid nutrition logs on at least 5 distinct days counts as 1 week.',
     targets: [1, 2, 4, 8, 12, 24],
+    extendedTargets: [36, 52, 78, 104, 156, 260],
+    continuationStep: 52,
     requiresClosedDay: true,
   },
 
@@ -241,6 +329,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Total valid completed workout sessions (positive duration, deduplicated across sources). No minimum duration or kcal rule.',
     targets: [1, 3, 5, 10, 20, 35],
+    extendedTargets: [50, 75, 100, 150, 200, 300, 500, 750, 1000],
+    continuationStep: 250,
     requiresClosedDay: false,
   },
   {
@@ -260,6 +350,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Distinct days with at least one valid activity session. Multiple sessions on one day count once.',
     targets: [3, 7, 14, 30, 60, 100],
+    extendedTargets: [150, 200, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: false,
   },
   {
@@ -279,6 +371,7 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Distinct normalized activity categories experienced across valid workouts (e.g., Running & Outdoor Running map to one type).',
     targets: [2, 3, 5, 8, 10],
+    maxCap: 10,
     requiresClosedDay: false,
   },
   {
@@ -298,6 +391,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Cumulative duration across deduplicated valid sessions summed from exact seconds/minutes (5 hours = 300 min).',
     targets: [5, 10, 25, 50, 100],
+    extendedTargets: [150, 250, 500, 750, 1000],
+    continuationStep: 250,
     requiresClosedDay: false,
   },
 
@@ -319,6 +414,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Recorded meals in daily logs containing at least one home-cooked item (counted by meal ID; saving recipes alone does not count).',
     targets: [1, 5, 15, 30, 60, 100],
+    extendedTargets: [150, 250, 365, 500, 1000],
+    continuationStep: 500,
     requiresClosedDay: false,
   },
   {
@@ -338,6 +435,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     criteriaDetailEn:
       'Valid custom dishes and personal recipes saved in your library (deduplicated by stable ID; built-in catalog items excluded).',
     targets: [5, 10, 20, 35, 50, 100],
+    extendedTargets: [150, 200, 300, 500],
+    maxCap: 500,
     requiresClosedDay: false,
   },
 ];

@@ -18,7 +18,15 @@ import { useModalIsolationLock, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModal
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
-import { DailyLog, PeriodType, ChartGranularity, DisplayMode, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
+import { DailyLog, PeriodType, ChartsPeriodMode, ChartGranularity, DisplayMode, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
+import { ChartsPeriodSummary } from './components/charts/ChartsPeriodSummary';
+import { AchievementModals, SelectedDetailState } from './components/achievements/AchievementModals';
+import {
+  computePeriodKpiStats,
+  evaluateBadges,
+  selectYearHighlightBadges,
+  HighlightBadgeItem,
+} from './utils/achievementBadges';
 import {
   getStoredLogs,
   getAllStoredLogsWithTombstones,
@@ -48,8 +56,11 @@ import {
   recordAnalystCompletedMonthEvent,
 } from './utils/storageUtils';
 import {
+  filterLogsByDateRange,
   filterLogsByPeriod,
   findLatestCompletedMonthWithData,
+  getCalendarPeriodBounds,
+  getLocalTodayDateStr,
   processChartData,
 } from './utils/dateUtils';
 import { checkForAppUpdate, forceReloadApp } from './utils/appUpdate';
@@ -147,8 +158,27 @@ export function App() {
     };
   }, []);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('bar');
-  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>('day');
+  const [chartsPeriodMode, setChartsPeriodMode] = useState<ChartsPeriodMode>(() => {
+    try {
+      const saved = localStorage.getItem('nutrifit_charts_period_mode_v1');
+      if (saved === 'week' || saved === 'month' || saved === 'year') return saved;
+    } catch {}
+    return 'month';
+  });
+  const [chartsPeriodOffset, setChartsPeriodOffset] = useState<number>(0);
+  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>(() => {
+    try {
+      const saved = localStorage.getItem('nutrifit_charts_period_mode_v1');
+      if (saved === 'year') return 'month';
+    } catch {}
+    return 'day';
+  });
   const [showChartTrend, setShowChartTrend] = useState<boolean>(false);
+  const [chartsAllModalState, setChartsAllModalState] = useState<{
+    open: boolean;
+    year: number | null;
+  }>({ open: false, year: null });
+  const [chartsSelectedDetail, setChartsSelectedDetail] = useState<SelectedDetailState>(null);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState<boolean>(false);
@@ -465,9 +495,91 @@ export function App() {
 
   const goalHistory = useMemo(() => getGoalHistory(), [goals]);
 
+  const chartsBounds = useMemo(
+    () => getCalendarPeriodBounds(chartsPeriodMode, chartsPeriodOffset),
+    [chartsPeriodMode, chartsPeriodOffset]
+  );
+
+  const chartsPeriodLogs = useMemo(
+    () => filterLogsByDateRange(logs, chartsBounds.startDate, chartsBounds.endDateExclusive),
+    [logs, chartsBounds]
+  );
+
   const chartData = useMemo(() => {
-    return processChartData(filteredLogs, chartGranularity, goals, goalHistory);
-  }, [filteredLogs, chartGranularity, goals, goalHistory]);
+    return processChartData(chartsPeriodLogs, chartGranularity, goals, goalHistory);
+  }, [chartsPeriodLogs, chartGranularity, goals, goalHistory]);
+
+  const chartsKpiStats = useMemo(
+    () =>
+      computePeriodKpiStats({
+        logs,
+        startDate: chartsBounds.startDate,
+        endDateExclusive: chartsBounds.endDateExclusive,
+        goals,
+        goalHistory,
+        language,
+      }),
+    [logs, chartsBounds, goals, goalHistory, language]
+  );
+
+  const achievementSummary = useMemo(
+    () =>
+      evaluateBadges({
+        logs,
+        profile,
+        goals,
+        goalHistory,
+        language,
+      }),
+    [logs, profile, goals, goalHistory, language]
+  );
+
+  const yearHighlights = useMemo(
+    () => selectYearHighlightBadges(achievementSummary, chartsBounds.year, 3),
+    [achievementSummary, chartsBounds.year]
+  );
+
+  const handleChangeChartsPeriodMode = (nextMode: ChartsPeriodMode) => {
+    setChartsPeriodMode(nextMode);
+    setChartsPeriodOffset(0);
+    setChartGranularity(nextMode === 'year' ? 'month' : 'day');
+    try {
+      localStorage.setItem('nutrifit_charts_period_mode_v1', nextMode);
+    } catch {}
+  };
+
+  const latestChartsDataHint = useMemo(() => {
+    if (chartsKpiStats.daysLogged > 0) return null;
+    const activeSorted = (logs || [])
+      .filter(l => l && !l.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(l.date))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const latest = activeSorted[0];
+    if (!latest) return null;
+
+    const latestDate = new Date(`${latest.date}T12:00:00`);
+    const now = new Date();
+    let targetOffset = 0;
+    if (chartsPeriodMode === 'year') {
+      targetOffset = latestDate.getFullYear() - now.getFullYear();
+    } else if (chartsPeriodMode === 'month') {
+      targetOffset =
+        (latestDate.getFullYear() - now.getFullYear()) * 12 +
+        (latestDate.getMonth() - now.getMonth());
+    } else {
+      const targetBounds = getCalendarPeriodBounds('week', 0, latestDate);
+      const curBounds = getCalendarPeriodBounds('week', 0, now);
+      const diffMs =
+        new Date(`${targetBounds.startDate}T12:00:00`).getTime() -
+        new Date(`${curBounds.startDate}T12:00:00`).getTime();
+      targetOffset = Math.round(diffMs / (7 * 86400000));
+    }
+    if (targetOffset === chartsPeriodOffset) return null;
+    const targetBounds = getCalendarPeriodBounds(chartsPeriodMode, targetOffset);
+    return {
+      label: language === 'vi' ? `Xem ${targetBounds.labelVi}` : `Go to ${targetBounds.labelEn}`,
+      onJump: () => setChartsPeriodOffset(targetOffset),
+    };
+  }, [chartsKpiStats.daysLogged, logs, chartsPeriodMode, chartsPeriodOffset, language]);
 
   const completedMonthReport = useMemo(
     () => findLatestCompletedMonthWithData(logs),
@@ -475,20 +587,32 @@ export function App() {
   );
 
   useEffect(() => {
-    if (
-      activeTab !== 'charts' ||
-      chartGranularity !== 'month' ||
-      !completedMonthReport ||
-      completedMonthReport.daysCount <= 0
-    ) {
-      return;
-    }
+    if (activeTab !== 'charts') return;
+    const todayMonthKey = getLocalTodayDateStr().slice(0, 7);
+    const viewedCompletedMonthKey =
+      chartsPeriodMode === 'month' &&
+      chartsBounds.monthKey < todayMonthKey &&
+      chartsKpiStats.daysLogged > 0
+        ? chartsBounds.monthKey
+        : chartGranularity === 'month' && completedMonthReport && completedMonthReport.daysCount > 0
+        ? completedMonthReport.monthKey
+        : null;
+
+    if (!viewedCompletedMonthKey) return;
     // Wait briefly so casual horizontal swipes passing over Charts don't trigger Analyst falsely
     const timer = window.setTimeout(() => {
-      recordAnalystCompletedMonthEvent(completedMonthReport.monthKey);
+      recordAnalystCompletedMonthEvent(viewedCompletedMonthKey);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [activeTab, chartGranularity, completedMonthReport]);
+  }, [activeTab, chartsPeriodMode, chartsBounds.monthKey, chartsKpiStats.daysLogged, chartGranularity, completedMonthReport]);
+
+  const handleInspectChartHighlight = (item: HighlightBadgeItem) => {
+    if (item.kind === 'chain' && item.chainId) {
+      setChartsSelectedDetail({ kind: 'chain', chainId: item.chainId, level: item.level });
+    } else {
+      setChartsSelectedDetail({ kind: 'special', specialId: item.specialId || item.id });
+    }
+  };
 
   const handleSelectChartDate = (dateStr: string) => {
     if (chartGranularity !== 'day') return;
@@ -1038,6 +1162,7 @@ export function App() {
           onOpenWhoopSync={() => setIsWhoopModalOpen(true)}
           whoopConnected={whoopConnected}
           whoopUser={whoopUser}
+          achievementSummary={achievementSummary}
         />
       );
     }
@@ -1087,11 +1212,17 @@ export function App() {
     if (tab === 'charts') {
       return (
         <>
-          <PeriodFilter
-            period={period}
-            onChangePeriod={setPeriod}
-            customRange={customRange}
-            onChangeCustomRange={setCustomRange}
+          <ChartsPeriodSummary
+            mode={chartsPeriodMode}
+            onChangeMode={handleChangeChartsPeriodMode}
+            bounds={chartsBounds}
+            onStepPeriod={delta => setChartsPeriodOffset(prev => prev + delta)}
+            onResetCurrent={() => setChartsPeriodOffset(0)}
+            latestDataHint={latestChartsDataHint}
+            kpiStats={chartsKpiStats}
+            yearHighlights={yearHighlights}
+            onInspectHighlight={handleInspectChartHighlight}
+            onViewAllYearHighlights={yr => setChartsAllModalState({ open: true, year: yr })}
             language={language}
           />
 
@@ -1103,6 +1234,7 @@ export function App() {
                   { id: 'day', label: language === 'vi' ? 'Ngày' : 'Day' },
                   { id: 'week', label: language === 'vi' ? 'Tuần' : 'Week' },
                   { id: 'month', label: language === 'vi' ? 'Tháng' : 'Month' },
+                  { id: 'year', label: language === 'vi' ? 'Năm' : 'Year' },
                 ] as const
               ).map(g => (
                 <button
@@ -1161,23 +1293,6 @@ export function App() {
           </div>
 
           <div className="space-y-4">
-            {chartGranularity === 'month' && completedMonthReport && (
-              <div className="glass-card rounded-2xl p-3.5 border border-amber-500/25 flex items-center justify-between gap-3 tabular-nums">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-[#FACC15]">
-                    {language === 'vi'
-                      ? `Tổng kết tháng ${completedMonthReport.monthKey.split('-').reverse().join('/')}`
-                      : `Month Summary (${completedMonthReport.monthKey})`}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    {language === 'vi'
-                      ? `${completedMonthReport.daysCount} ngày có dữ liệu · TB nạp ${completedMonthReport.avgCaloIn.toLocaleString('vi-VN')} kcal · Tập ${completedMonthReport.totalWorkoutHours}h`
-                      : `${completedMonthReport.daysCount} logged days · Avg In ${completedMonthReport.avgCaloIn.toLocaleString('en-US')} kcal · ${completedMonthReport.totalWorkoutHours}h active`}
-                  </p>
-                </div>
-              </div>
-            )}
-
             {/* Render All 3 Charts */}
             <NutritionChart
               data={chartData}
@@ -1503,6 +1618,21 @@ export function App() {
         logs={logs}
         profile={profile}
         language={language}
+      />
+
+      {/* Year Highlights / Detail Modals triggered from Charts tab */}
+      <AchievementModals
+        summary={achievementSummary}
+        profile={profile}
+        goals={goals}
+        onSaveGoals={handleSaveGoals}
+        language={language}
+        showAllModal={chartsAllModalState.open}
+        onCloseAllModal={() => setChartsAllModalState({ open: false, year: null })}
+        selectedDetail={chartsSelectedDetail}
+        onSelectDetail={setChartsSelectedDetail}
+        yearFilter={chartsAllModalState.year}
+        onClearYearFilter={() => setChartsAllModalState(prev => ({ ...prev, year: null }))}
       />
     </div>
   );

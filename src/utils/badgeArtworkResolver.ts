@@ -188,9 +188,23 @@ export function resolveChainBadgeArtwork(params: {
 
   const level1Entry = entry.levels.find(l => l.level === 1) ?? entry.levels[0];
   const level1Src = level1Entry ? toPublicBadgeUrl(level1Entry.asset) : groupLockedSrc;
+  const highestManifestEntry = entry.levels[entry.levels.length - 1] ?? level1Entry;
+  const highestManifestLevel = highestManifestEntry?.level ?? entry.levels.length;
   const exactLevel = entry.levels.find(l => l.level === level);
 
   if (!exactLevel) {
+    // Extended milestones (> base tier count) deliberately reuse the chain's highest base Optical Glass artwork
+    if (level > highestManifestLevel && highestManifestEntry) {
+      return {
+        src: toPublicBadgeUrl(highestManifestEntry.asset),
+        fallbackSrc: level1Src,
+        lockedSrc: groupLockedSrc,
+        isLocked: false,
+        assetKey,
+        visualGrade: highestManifestEntry.visualGrade,
+      };
+    }
+
     const clamped =
       entry.levels.filter(l => l.level <= level).slice(-1)[0] ?? level1Entry;
     const msg = `Level ${level} missing for chain "${chainId}" (${assetKey}); using closest unlocked tier ${clamped?.level ?? 'none'}`;

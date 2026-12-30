@@ -23,8 +23,12 @@ export interface PersistedAchievementUnlock {
   id: string;
   chainId?: string;
   level?: number;
+  target?: number;
+  isExtended?: boolean;
   unlockedAt: string;
+  recordedAt?: string;
   achievedDate?: string;
+  unlockOrigin?: 'live' | 'backfill';
 }
 
 export interface LegacyArchivedBadgeRecord {
@@ -942,10 +946,14 @@ export function exportLogsToJSON(logs: DailyLog[]): void {
 export function exportFullBackup(logs: DailyLog[], profile: UserProfile): void {
   const backupObj = {
     app: 'NutriFit',
-    version: '4.0',
+    version: '4.1',
     exportDate: new Date().toISOString(),
     logs,
     profile,
+    goals: hasExplicitSavedGoals() ? getStoredGoals() : undefined,
+    goalHistory: getGoalHistory(),
+    weightHistory: getWeightHistory(),
+    achievementState: getStoredAchievementState(),
   };
   const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupObj, null, 2));
   const downloadAnchor = document.createElement('a');
@@ -956,17 +964,127 @@ export function exportFullBackup(logs: DailyLog[], profile: UserProfile): void {
   downloadAnchor.remove();
 }
 
-export function importFullBackup(jsonStr: string): { logs?: DailyLog[]; profile?: UserProfile } | null {
+export interface ImportedBackupPayload {
+  logs?: DailyLog[];
+  profile?: UserProfile;
+  goals?: UserGoals;
+  goalHistory?: GoalHistoryRecord[];
+  weightHistory?: WeightRecord[];
+  achievementState?: AchievementPersistedState;
+}
+
+export function applyRestoredBackupMetadata(imported: ImportedBackupPayload): void {
+  if (typeof localStorage === 'undefined' || !imported) return;
+  try {
+    if (imported.goals && typeof imported.goals === 'object') {
+      const normalizedGoals: UserGoals = {
+        ...DEFAULT_GOALS,
+        ...imported.goals,
+        caloInMin: parseOptionalBound(imported.goals.caloInMin),
+        caloInMax: parseOptionalBound(imported.goals.caloInMax),
+        proteinMin: parseOptionalBound(imported.goals.proteinMin),
+        proteinMax: parseOptionalBound(imported.goals.proteinMax),
+        carbsMin: parseOptionalBound(imported.goals.carbsMin),
+        carbsMax: parseOptionalBound(imported.goals.carbsMax),
+        fatsMin: parseOptionalBound(imported.goals.fatsMin),
+        fatsMax: parseOptionalBound(imported.goals.fatsMax),
+        fiberMin: parseOptionalBound(imported.goals.fiberMin),
+        fiberMax: parseOptionalBound(imported.goals.fiberMax),
+        isConfigured: imported.goals.isConfigured !== false,
+      };
+      localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(normalizedGoals));
+    }
+
+    if (Array.isArray(imported.goalHistory) && imported.goalHistory.length > 0) {
+      const existing = getGoalHistory();
+      const byDate = new Map<string, GoalHistoryRecord>();
+      for (const r of [...existing, ...imported.goalHistory]) {
+        if (!r || typeof r.effectiveFrom !== 'string' || !r.goals) continue;
+        const prev = byDate.get(r.effectiveFrom);
+        if (!prev || String(r.createdAt || '').localeCompare(String(prev.createdAt || '')) >= 0) {
+          byDate.set(r.effectiveFrom, r);
+        }
+      }
+      const merged = Array.from(byDate.values()).sort((a, b) =>
+        b.effectiveFrom.localeCompare(a.effectiveFrom)
+      );
+      localStorage.setItem(GOAL_HISTORY_KEY, JSON.stringify(merged));
+    }
+
+    if (Array.isArray(imported.weightHistory) && imported.weightHistory.length > 0) {
+      const existing = getWeightHistory();
+      const byId = new Map<string, WeightRecord>();
+      for (const w of [...existing, ...imported.weightHistory]) {
+        if (!w || !w.id || !Number.isFinite(w.weight)) continue;
+        byId.set(w.id, w);
+      }
+      const mergedWeights = Array.from(byId.values()).sort((a, b) => b.date.localeCompare(a.date));
+      localStorage.setItem(WEIGHT_HISTORY_KEY, JSON.stringify(mergedWeights));
+    }
+
+    if (imported.achievementState && typeof imported.achievementState === 'object') {
+      const current = getStoredAchievementState();
+      const mergedUnlocks: Record<string, PersistedAchievementUnlock> = {
+        ...current.unlocks,
+      };
+      const incomingUnlocks = imported.achievementState.unlocks || {};
+      for (const [id, rec] of Object.entries(incomingUnlocks)) {
+        if (!rec || !rec.id) continue;
+        const existingRec = mergedUnlocks[id];
+        if (!existingRec) {
+          mergedUnlocks[id] = { ...rec };
+        } else {
+          // Prefer verified achievedDate if missing locally
+          mergedUnlocks[id] = {
+            ...existingRec,
+            achievedDate: existingRec.achievedDate ?? rec.achievedDate,
+            unlockOrigin: existingRec.unlockOrigin ?? rec.unlockOrigin,
+          };
+        }
+      }
+      saveAchievementState({
+        schemaVersion: 2,
+        migratedFromLegacyAt:
+          current.migratedFromLegacyAt || imported.achievementState.migratedFromLegacyAt,
+        legacyArchivedBadges:
+          current.legacyArchivedBadges.length > 0
+            ? current.legacyArchivedBadges
+            : Array.isArray(imported.achievementState.legacyArchivedBadges)
+            ? imported.achievementState.legacyArchivedBadges
+            : [],
+        unlocks: mergedUnlocks,
+        events: {
+          ...imported.achievementState.events,
+          ...current.events,
+        },
+      });
+    }
+  } catch (err) {
+    console.error('Error applying backup metadata:', err);
+  }
+}
+
+export function importFullBackup(jsonStr: string): ImportedBackupPayload | null {
   try {
     const parsed = JSON.parse(jsonStr);
     let logs: DailyLog[] = [];
     let profile: UserProfile | undefined = undefined;
+    let goals: UserGoals | undefined = undefined;
+    let goalHistory: GoalHistoryRecord[] | undefined = undefined;
+    let weightHistory: WeightRecord[] | undefined = undefined;
+    let achievementState: AchievementPersistedState | undefined = undefined;
 
     if (Array.isArray(parsed)) {
       logs = parsed;
     } else if (parsed && Array.isArray(parsed.logs)) {
       logs = parsed.logs;
       if (parsed.profile) profile = parsed.profile;
+      if (parsed.goals && typeof parsed.goals === 'object') goals = parsed.goals;
+      if (Array.isArray(parsed.goalHistory)) goalHistory = parsed.goalHistory;
+      if (Array.isArray(parsed.weightHistory)) weightHistory = parsed.weightHistory;
+      if (parsed.achievementState && typeof parsed.achievementState === 'object') {
+        achievementState = parsed.achievementState;
+      }
     }
 
     if (logs && logs.length > 0) {
@@ -975,7 +1093,7 @@ export function importFullBackup(jsonStr: string): { logs?: DailyLog[]; profile?
         timestampConfidence: 'authoritative',
         updatedAt: new Date().toISOString(),
       })).filter((l): l is DailyLog => l !== null);
-      return { logs: sanitized, profile };
+      return { logs: sanitized, profile, goals, goalHistory, weightHistory, achievementState };
     }
     return null;
   } catch (err) {

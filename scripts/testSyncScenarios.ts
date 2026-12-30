@@ -47,8 +47,10 @@ import {
   getStoredAchievementState,
   saveAchievementState,
   recordAnalystCompletedMonthEvent,
+  importFullBackup,
+  applyRestoredBackupMetadata,
 } from '../src/utils/storageUtils';
-import { exportHealthReportToExcel } from '../src/utils/excelExport';
+import { exportHealthReportToExcel, buildHealthReportWorkbook } from '../src/utils/excelExport';
 import {
   normalizeActivitySourceRecord,
   mergeExternalSessions,
@@ -57,12 +59,21 @@ import {
   calculateSummary,
   evaluateDayDataStatus,
   findLatestCompletedMonthWithData,
+  getCalendarPeriodBounds,
   hasCompleteEnergyBalanceData,
   processChartData,
 } from '../src/utils/dateUtils';
 import { estimateRealtimeTdee } from '../src/utils/tdeeUtils';
 import { BADGE_CHAINS, SPECIAL_BADGES } from '../src/config/achievementsConfig';
-import { evaluateBadges } from '../src/utils/achievementBadges';
+import {
+  evaluateBadges,
+  computePeriodKpiStats,
+  computePersonalMonthlyRecords,
+  selectFeaturedAchievements,
+  selectYearHighlightBadges,
+} from '../src/utils/achievementBadges';
+import { auditBadgeManifestAlignment, resolveChainBadgeArtwork } from '../src/utils/badgeArtworkResolver';
+import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import {
   applyMealEditToLog,
   applyMealDeleteFromLog,
@@ -2223,7 +2234,323 @@ async function runAllTests() {
     console.log(`✅ Scenario P3 PASSED! (${vietnamese105Keywords.length} common keywords covered, ${BUILTIN_FOOD_DATABASE.length} total foods)\n`);
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1 + P2 + P3) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario P4: Long-Term Milestones, Charts Period KPIs, Year Highlights, Personal Monthly Records, Excel 5-Sheet & Backup Compatibility
+  {
+    console.log('Testing Scenario P4: Extended Milestones, Charts Period KPIs, Year Highlights, Monthly Records, Excel & Backup...');
+
+    // ACH-01: Catalog & manifest alignment (12 chains / 68 base levels / 11 special = 79 base + 5 group locked)
+    const audit = auditBadgeManifestAlignment();
+    assert.strictEqual(audit.valid, true, `Manifest audit must pass: ${audit.errors.join('; ')}`);
+    assert.strictEqual(BADGE_CHAINS.length, 12);
+    assert.strictEqual(BADGE_CHAINS.reduce((s, c) => s + c.targets.length, 0), 68);
+    assert.strictEqual(SPECIAL_BADGES.length, 11);
+
+    // ACH-02 & ACH-03 & ACH-04: Extended milestone generation, cap rules, visualGrade ceiling, no premature "Completed"
+    const extWorkoutLogs = Array.from({ length: 52 }, (_, i) => {
+      const dt = new Date(Date.UTC(2026, 0, 1 + i));
+      const iso = dt.toISOString().slice(0, 10);
+      return {
+        id: `ext-wo-${i}`,
+        date: iso,
+        caloIn: 1450,
+        caloOut: 1850,
+        protein: 110,
+        carbs: 140,
+        fats: 48,
+        fiber: 22,
+        workoutDuration: 10800, // 3h/session -> 52 * 3 = 156h total (>= 150h extended tier!)
+        workoutCalo: 350,
+        workouts: [
+          {
+            id: `w-ext-${i}`,
+            sportName: i % 2 === 0 ? 'Running' : 'Cycling',
+            durationSeconds: 10800,
+            calories: 350,
+            source: 'whoop' as const,
+            completed: true,
+            startedAt: `${iso}T07:00:00Z`,
+          },
+        ],
+      };
+    });
+
+    const emptyPersisted = { schemaVersion: 2 as const, legacyArchivedBadges: [], unlocks: {}, events: {} };
+
+    const extSum = evaluateBadges({
+      logs: extWorkoutLogs,
+      persistedState: emptyPersisted,
+      customFoods: [],
+      language: 'vi',
+      todayStr: '2026-12-30',
+      persistState: false,
+    });
+    assert.strictEqual(extSum.totalCount, 79, 'ACH-03: Base collection denominator fixed at 79');
+    assert.ok(extSum.unlockedBaseCount <= 79, 'unlockedBaseCount capped at base 79');
+    assert.ok(extSum.unlockedExtendedCount >= 2, 'In-the-groove 50 + Long-distance 150 extended unlocked');
+
+    const groove = extSum.chains.find(c => c.config.id === 'in-the-groove')!;
+    assert.strictEqual(groove.currentValue, 52);
+    assert.strictEqual(groove.highestUnlockedMilestone, 50, 'ACH-02: Vào guồng 52 unlocks extended milestone 50');
+    assert.strictEqual(groove.baseUnlockedCount, 6, 'Base 6 levels unlocked');
+    assert.strictEqual(groove.extendedUnlockedCount, 1, '1 extended tier (50) unlocked');
+    assert.strictEqual(groove.nextTier?.target, 75, 'Next target points to 75');
+    assert.strictEqual(groove.isCompleted, false, 'ACH-02: Must NOT mark open-ended chain completed');
+    const grooveExtArtwork = resolveChainBadgeArtwork({
+      chainId: 'in-the-groove',
+      group: 'workout',
+      level: groove.highestUnlockedLevel,
+      unlocked: true,
+    });
+    assert.strictEqual(grooveExtArtwork.mappingError, undefined, 'Extended artwork resolves cleanly without error');
+    assert.strictEqual(grooveExtArtwork.visualGrade, 6, 'ACH-02: Reuses max base grade (6), never grade 7+');
+
+    const longDist = extSum.chains.find(c => c.config.id === 'long-distance')!;
+    assert.strictEqual(longDist.highestUnlockedMilestone, 150, 'ACH-04: Đường dài 156h unlocks extended 150h');
+    assert.strictEqual(longDist.nextTier?.target, 250);
+    assert.ok(longDist.currentBadge.unlockedDate?.startsWith('2026-'), 'ACH-04: Verified 150h unlock date populated');
+
+    // Special Elite unlocks from reaching base max (6/6) even when extended continues
+    assert.strictEqual(extSum.specialBadges.find(s => s.id === 'special-elite')?.unlocked, true, 'ACH-03: special-elite unlocks at base tier max');
+
+    // Finite cap checks: versatile-mover capped at 10, flavor-library capped at 500
+    const all10Sports = ['Running', 'Cycling', 'Yoga', 'Swimming', 'Walking', 'Strength Trainer', 'Dance', 'Badminton', 'Pilates', 'Hiking'];
+    const capSum = evaluateBadges({
+      logs: all10Sports.map((sport, i) => ({
+        id: `sp-${i}`,
+        date: `2026-06-${String(1 + i).padStart(2, '0')}`,
+        caloIn: 1400, caloOut: 1800, protein: 100, carbs: 140, fats: 45, fiber: 20,
+        workoutDuration: 1800, workoutCalo: 150,
+        workouts: [{ id: `ws-${i}`, sportName: sport, durationSeconds: 1800, calories: 150, source: 'manual' as const, completed: true }],
+      })),
+      customFoods: Array.from({ length: 500 }, (_, i) => ({
+        id: `cf-cap-${i}`, name: `Dish ${i}`, category: 'dish' as const, servingLabel: '1 srv', servingGrams: 100,
+        caloriesPer100g: 150, proteinPer100g: 15, carbsPer100g: 15, fatsPer100g: 4, fiberPer100g: 2, isCustom: true,
+      })),
+      persistedState: emptyPersisted,
+      language: 'vi',
+      todayStr: '2026-12-30',
+      persistState: false,
+    });
+    assert.strictEqual(capSum.chains.find(c => c.config.id === 'versatile-mover')?.isCompleted, true, 'versatile-mover finishes at 10');
+    assert.strictEqual(capSum.chains.find(c => c.config.id === 'versatile-mover')?.nextTier, null);
+    assert.strictEqual(capSum.chains.find(c => c.config.id === 'flavor-library')?.highestUnlockedMilestone, 500);
+    assert.strictEqual(capSum.chains.find(c => c.config.id === 'flavor-library')?.isCompleted, true, 'flavor-library caps cleanly at 500');
+    assert.strictEqual(capSum.chains.find(c => c.config.id === 'flavor-library')?.nextTier, null);
+
+    // ACH-05 & ACH-06 & YEAR-01: Backfill undated items NOT falsely attributed to current year 2026
+    const mixedYearLogs = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        id: `y25-${i}`,
+        date: `2025-11-${String(10 + i).padStart(2, '0')}`,
+        caloIn: 1400, caloOut: 1800, protein: 100, carbs: 140, fats: 48, fiber: 22,
+        workoutDuration: 1800, workoutCalo: 150,
+        workouts: [{ id: `yw-${i}`, sportName: 'Running', durationSeconds: 1800, calories: 150, source: 'manual' as const, completed: true }],
+      })),
+      {
+        id: 'y26-1',
+        date: '2026-08-15',
+        caloIn: 1500, caloOut: 1850, protein: 110, carbs: 150, fats: 50, fiber: 22,
+        workoutDuration: 2400, workoutCalo: 220,
+        workouts: [{ id: `yw-26-1`, sportName: 'Cycling', durationSeconds: 2400, calories: 220, source: 'manual' as const, completed: true }],
+      },
+    ];
+    const backfillSum = evaluateBadges({
+      logs: mixedYearLogs,
+      customFoods: Array.from({ length: 6 }, (_, i) => ({
+        id: `bf-cf-${i}`, name: `Old Recipe ${i}`, category: 'dish' as const, servingLabel: '1', servingGrams: 100,
+        caloriesPer100g: 120, proteinPer100g: 10, carbsPer100g: 15, fatsPer100g: 2, fiberPer100g: 2,
+        isCustom: true, isRecipe: true, isHomeCooked: true,
+      })),
+      isBackfill: true,
+      persistedState: emptyPersisted,
+      language: 'vi',
+      todayStr: '2026-12-30',
+      persistState: false,
+    });
+    const y2026Highlights = selectYearHighlightBadges(backfillSum, 2026, 3);
+    assert.ok(!y2026Highlights.allInYear.some(h => h.chainId === 'flavor-library'), 'ACH-06/YEAR-01: Undated backfilled custom library NOT placed in 2026');
+    assert.ok(!y2026Highlights.allInYear.some(h => h.chainId === 'daily-mark'), 'YEAR-01: 2025 daily-mark stays out of 2026');
+    const y2025Highlights = selectYearHighlightBadges(backfillSum, 2025, 3);
+    assert.ok(y2025Highlights.allInYear.some(h => h.chainId === 'daily-mark'), 'YEAR-01: 2025 unlock appears in 2025 highlights');
+
+    // PROFILE-01: Select max 3 featured unlocked items (never locked)
+    const featured = selectFeaturedAchievements(backfillSum, 3);
+    assert.ok(featured.length > 0 && featured.length <= 3, 'PROFILE-01: Max 3 featured items');
+    assert.strictEqual(
+      selectFeaturedAchievements(
+        evaluateBadges({
+          logs: DEMO_SAMPLE_LOGS,
+          persistedState: emptyPersisted,
+          customFoods: [],
+          todayStr: '2026-12-30',
+          persistState: false,
+        }),
+        3
+      ).length,
+      0,
+      'PROFILE-01: Zero locked/fake items on demo data'
+    );
+
+    // CHART-01..06: Period bounds, dedup workout, missing workout kcal, home-cooked distinct meals, non-retroactive balanced macros
+    const wkBounds = getCalendarPeriodBounds('week', 0, new Date(2026, 7, 19)); // Wed Aug 19 2026 -> Mon Aug 17 - Sun Aug 23
+    assert.strictEqual(wkBounds.startDate, '2026-08-17');
+    assert.strictEqual(wkBounds.endDateExclusive, '2026-08-24');
+    const prevWkBounds = getCalendarPeriodBounds('week', -1, new Date(2026, 7, 19));
+    assert.strictEqual(prevWkBounds.startDate, '2026-08-10');
+
+    const chartGoalsV2 = {
+      targetCaloIn: 1400, targetCaloOut: 1800, targetProtein: 100, targetCarbs: 140, targetFats: 48, targetFiber: 20, targetWorkoutMinutes: 45,
+      proteinMin: 90, proteinMax: 130, carbsMin: 110, carbsMax: 160, fatsMin: 35, fatsMax: 60, fiberMin: 18, isConfigured: true,
+    };
+    const chartGoalHist = [{ id: 'gh-aug20', effectiveFrom: '2026-08-20', goals: chartGoalsV2, createdAt: '2026-08-20T00:00:00Z' }];
+
+    const chartLogs = [
+      // Aug 19 (before goal effectiveFrom 2026-08-20 -> must NOT count toward balanced macros!)
+      {
+        id: 'c1', date: '2026-08-19', caloIn: 1400, caloOut: 1800, protein: 100, carbs: 140, fats: 48, fiber: 22,
+        workoutDuration: 3600, workoutCalo: 0, // missing kcal despite 1h duration!
+        workouts: [{ id: 'cw1', sportName: 'Running', durationSeconds: 3600, calories: 0, source: 'manual' as const, completed: true }],
+        meals: [
+          { id: 'cm1', mealGroupId: 'meal-grp-1', name: 'Gà nướng', method: 'recipe' as const, isHomeCooked: true, calories: 400, protein: 40, carbs: 10, fats: 10, fiber: 2, createdAt: '2026-08-19T12:00:00Z' },
+          { id: 'cm2', mealGroupId: 'meal-grp-1', name: 'Cơm gạo lứt', method: 'recipe' as const, isHomeCooked: true, calories: 200, protein: 5, carbs: 42, fats: 2, fiber: 3, createdAt: '2026-08-19T12:00:00Z' },
+        ],
+      },
+      // Aug 20 (on effectiveFrom -> counts!) with cross-source duplicate session ID & 1 home meal
+      {
+        id: 'c2', date: '2026-08-20', caloIn: 1450, caloOut: 1850, protein: 105, carbs: 135, fats: 46, fiber: 20,
+        workoutDuration: 1800, workoutCalo: 250,
+        workouts: [
+          { id: 'dup-sess-1', sportName: 'Cycling', durationSeconds: 1800, calories: 250, source: 'whoop' as const, completed: true, startedAt: '2026-08-20T07:00:00Z' },
+          { id: 'dup-sess-1', sportName: 'Cycling', durationSeconds: 1800, calories: 250, source: 'manual' as const, completed: true, startedAt: '2026-08-20T07:00:00Z' },
+        ],
+        meals: [
+          { id: 'cm3', name: 'Cá hồi', method: 'recipe' as const, isHomeCooked: true, calories: 500, protein: 45, carbs: 5, fats: 25, fiber: 0, createdAt: '2026-08-20T19:00:00Z' },
+        ],
+      },
+    ];
+
+    const missingKcalOnlyKpi = computePeriodKpiStats({
+      logs: [chartLogs[0]],
+      startDate: '2026-08-17',
+      endDateExclusive: '2026-08-24',
+      goals: chartGoalsV2,
+      goalHistory: chartGoalHist,
+      todayStr: '2026-12-30',
+    });
+    assert.strictEqual(missingKcalOnlyKpi.workoutCaloStatus, 'missing', 'CHART-04: Duration-only workout with 0/missing kcal reports missing, never infers kcal or uses TDEE');
+    assert.strictEqual(missingKcalOnlyKpi.workoutCaloTotal, null);
+    assert.strictEqual(missingKcalOnlyKpi.balancedMacroDaysCount, 0, 'CHART-05: Aug 19 before Aug 20 goal effectiveFrom does NOT count');
+
+    const weekKpi = computePeriodKpiStats({
+      logs: chartLogs,
+      startDate: '2026-08-17',
+      endDateExclusive: '2026-08-24',
+      goals: chartGoalsV2,
+      goalHistory: chartGoalHist,
+      todayStr: '2026-12-30',
+    });
+    assert.strictEqual(weekKpi.workoutDurationSeconds, 5400, 'CHART-02: 3600 + 1800 (deduped) = 5400s');
+    assert.strictEqual(weekKpi.workoutDurationFormatted, '1g 30p');
+    assert.strictEqual(weekKpi.homeCookedMealsCount, 2, 'CHART-03: 2 items in grp-1 = 1 meal + Aug 20 meal = 2 meals');
+    assert.strictEqual(weekKpi.workoutCaloStatus, 'partial', 'CHART-04: 1 missing + 1 recorded = partial');
+    assert.strictEqual(weekKpi.workoutCaloTotal, 250, 'CHART-04: Only actual workout kcal summed (250)');
+    assert.strictEqual(weekKpi.balancedMacroDaysCount, 1, 'CHART-05: Only Aug 20 meets effective goals');
+
+    // REC-01..03: Lifetime Monthly Personal Records with tie -> latest month + normalized sports + unconfigured omitted
+    const recLogs = [
+      // June 2026: 1 complete day, 2 sports ('Running', 'Indoor Running' normalize to 1 -> + Cycling = 2), 1 home meal
+      {
+        id: 'r-jun-1', date: '2026-06-10', caloIn: 1400, caloOut: 1800, protein: 100, carbs: 140, fats: 48, fiber: 22,
+        tdeeSource: 'whoop' as const, workoutDuration: 3600, workoutCalo: 300,
+        workouts: [
+          { id: 'rw1', sportName: 'Running', durationSeconds: 1800, calories: 150, source: 'whoop' as const, completed: true },
+          { id: 'rw2', sportName: 'Chạy bộ', durationSeconds: 1800, calories: 150, source: 'manual' as const, completed: true },
+        ],
+        meals: [{ id: 'rm1', name: 'Món A', method: 'recipe' as const, isHomeCooked: true, calories: 400, protein: 30, carbs: 40, fats: 10, fiber: 3, createdAt: '2026-06-10T12:00:00Z' }],
+      },
+      // Sept 2026: ties 1 home meal & 1 complete day -> tie MUST pick Sept 2026 (latest month!), and 2 distinct sports
+      {
+        id: 'r-sep-1', date: '2026-09-05', caloIn: 1420, caloOut: 1820, protein: 105, carbs: 138, fats: 47, fiber: 21,
+        tdeeSource: 'manual' as const, workoutDuration: 3600, workoutCalo: 280,
+        workouts: [
+          { id: 'rw3', sportName: 'Running', durationSeconds: 1800, calories: 140, source: 'manual' as const, completed: true },
+          { id: 'rw4', sportName: 'Yoga', durationSeconds: 1800, calories: 140, source: 'manual' as const, completed: true },
+        ],
+        meals: [{ id: 'rm2', name: 'Món B', method: 'recipe' as const, isHomeCooked: true, calories: 420, protein: 32, carbs: 42, fats: 11, fiber: 4, createdAt: '2026-09-05T12:00:00Z' }],
+      },
+    ];
+    const monthlyRecords = computePersonalMonthlyRecords({
+      logs: recLogs,
+      goals: chartGoalsV2,
+      goalHistory: [{ id: 'gh-r', effectiveFrom: '2026-09-01', goals: chartGoalsV2, createdAt: '2026-09-01T00:00:00Z' }],
+      todayStr: '2026-12-30',
+    });
+    assert.strictEqual(monthlyRecords.find(r => r.key === 'home_cooked')?.monthKey, '2026-09', 'REC-02: Tie selects latest calendar month');
+    assert.strictEqual(monthlyRecords.find(r => r.key === 'workout_variety')?.value, 2, 'REC-02: Normalized running variants don\'t double-count in June; Sept has Running+Yoga = 2');
+    assert.strictEqual(monthlyRecords.find(r => r.key === 'balanced_macros')?.monthKey, '2026-09', 'REC-03: Non-retroactive balanced macros ignores June');
+
+    // EXPORT-01: Multi-sheet workbook generation + verification
+    const { workbook } = await buildHealthReportWorkbook(extWorkoutLogs, DEMO_DEFAULT_PROFILE, 'vi', {
+      selectedYear: 2026,
+      goals: chartGoalsV2,
+      goalHistory: [{ id: 'gh-e', effectiveFrom: '2026-01-01', goals: chartGoalsV2, createdAt: '2026-01-01T00:00:00Z' }],
+      todayStr: '2026-12-30',
+    });
+    const sheetNames = workbook.worksheets.map((ws: any) => ws.name);
+    assert.deepStrictEqual(
+      sheetNames,
+      ['Health Summary', 'Detailed Data', 'Tổng kết năm', 'Thành tích', 'Kỷ lục cá nhân'],
+      'EXPORT-01: Preserves original 2 sheets and adds 3 aligned summary/achievement/record sheets'
+    );
+    const xlsxBuf = await workbook.xlsx.writeBuffer();
+    assert.ok(xlsxBuf && xlsxBuf.byteLength > 5000, 'EXPORT-01: Valid non-empty .xlsx buffer');
+    const reloadedWb = new (ExcelJS as any).Workbook();
+    await reloadedWb.xlsx.load(xlsxBuf);
+    assert.strictEqual(reloadedWb.worksheets.length, 5, 'EXPORT-01: Reloaded workbook parses cleanly with all 5 sheets');
+
+    // BACKUP-01: Legacy backup v4.0 + new backup v4.1 compatibility
+    const oldBackupJson = JSON.stringify({
+      app: 'NutriFit',
+      version: '4.0',
+      exportDate: '2026-08-23T00:00:00Z',
+      logs: [chartLogs[1]],
+      profile: DEMO_DEFAULT_PROFILE,
+    });
+    const parsedOld = importFullBackup(oldBackupJson);
+    assert.ok(parsedOld && parsedOld.logs && parsedOld.logs.length === 1, 'BACKUP-01: Old v4.0 backup restores cleanly');
+
+    const newBackupJson = JSON.stringify({
+      app: 'NutriFit',
+      version: '4.1',
+      exportDate: '2026-12-30T00:00:00Z',
+      logs: [chartLogs[1]],
+      profile: DEMO_DEFAULT_PROFILE,
+      goals: chartGoalsV2,
+      goalHistory: chartGoalHist,
+      achievementState: {
+        schemaVersion: 2,
+        migratedFromLegacyAt: '2026-08-20T00:00:00Z',
+        legacyArchivedBadges: [],
+        unlocks: {
+          'in-the-groove-50': { id: 'in-the-groove-50', chainId: 'in-the-groove', level: 7, target: 50, isExtended: true, unlockedAt: '2026-08-20T12:00:00Z', achievedDate: '2026-08-20', unlockOrigin: 'live' },
+        },
+        events: {},
+      },
+    });
+    const parsedNew = importFullBackup(newBackupJson);
+    assert.ok(parsedNew?.achievementState?.unlocks['in-the-groove-50'], 'BACKUP-01: Extended unlock survives v4.1 round-trip');
+    const idempotentRoundTrip = evaluateBadges({
+      logs: parsedNew!.logs!,
+      persistedState: parsedNew!.achievementState,
+      todayStr: '2026-12-30',
+      persistState: false,
+    });
+    assert.strictEqual(idempotentRoundTrip.chains.find(c => c.config.id === 'in-the-groove')?.extendedUnlockedCount, 1, 'BACKUP-01: Re-evaluating restored v4.1 preserves extended unlock without duplication');
+
+    console.log('✅ Scenario P4 (24 Acceptance Criteria: ACH, CHART, YEAR, PROFILE, REC, EXPORT, BACKUP) PASSED!\n');
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1 + P2 + P3 + P4) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

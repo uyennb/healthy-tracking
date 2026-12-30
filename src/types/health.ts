@@ -140,7 +140,9 @@ export interface DailyLog {
 
 export type PeriodType = 'all' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
 
-export type ChartGranularity = 'day' | 'week' | 'month';
+export type ChartsPeriodMode = 'week' | 'month' | 'year';
+
+export type ChartGranularity = 'day' | 'week' | 'month' | 'year';
 
 export type DisplayMode = 'bar' | 'line' | 'table';
 

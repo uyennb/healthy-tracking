@@ -1,14 +1,42 @@
 // @ts-ignore
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
-import { DailyLog, UserProfile, Language } from '../types/health';
+import {
+  DailyLog,
+  GoalHistoryRecord,
+  Language,
+  UserGoals,
+  UserProfile,
+} from '../types/health';
 import {
   calculateSummary,
   formatWorkoutDurationHMS,
   breakSeconds,
   findLatestCompletedMonthWithData,
+  getCalendarPeriodBounds,
+  getLocalTodayDateStr,
 } from './dateUtils';
-import { recordAnalystCompletedMonthEvent } from './storageUtils';
+import {
+  AchievementPersistedState,
+  getGoalHistory,
+  getStoredGoals,
+  hasExplicitSavedGoals,
+  recordAnalystCompletedMonthEvent,
+} from './storageUtils';
+import {
+  computePeriodKpiStats,
+  computePersonalMonthlyRecords,
+  evaluateBadges,
+} from './achievementBadges';
 import { format, parseISO } from 'date-fns';
+
+export interface ExcelExportOptions {
+  selectedYear?: number;
+  goals?: Partial<UserGoals> | null;
+  goalHistory?: GoalHistoryRecord[];
+  persistedState?: AchievementPersistedState;
+  hasExplicitGoals?: boolean;
+  todayStr?: string;
+}
 
 function formatDurationHmsFull(totalSecondsVal: number): string {
   const { hours, minutes, seconds } = breakSeconds(totalSecondsVal || 0);
@@ -17,13 +45,14 @@ function formatDurationHmsFull(totalSecondsVal: number): string {
 }
 
 /**
- * Export health data to a professionally formatted Excel (.xlsx) report
+ * Builds the complete multi-sheet ExcelJS workbook (shared by browser export & verification tests).
  */
-export async function exportHealthReportToExcel(
+export async function buildHealthReportWorkbook(
   logs: DailyLog[],
   profile?: UserProfile,
-  language: Language = 'vi'
-): Promise<void> {
+  language: Language = 'vi',
+  options?: ExcelExportOptions
+) {
   const isVi = language === 'vi';
   const safeLogs = logs || [];
   const summary = calculateSummary(safeLogs);
@@ -398,6 +427,384 @@ export async function exportHealthReportToExcel(
 
     row.height = 22;
   });
+
+  // Resolve shared goals/history/today contexts cleanly (browser-safe and unit-test safe)
+  const effectiveTodayStr = options?.todayStr ?? getLocalTodayDateStr(now);
+  const effectiveGoals =
+    options?.goals !== undefined
+      ? options.goals
+      : typeof localStorage !== 'undefined' && hasExplicitSavedGoals()
+      ? getStoredGoals()
+      : null;
+  const effectiveGoalHistory =
+    options?.goalHistory ??
+    (typeof localStorage !== 'undefined' ? getGoalHistory() : []);
+  const effectiveHasExplicitGoals =
+    options?.hasExplicitGoals ?? Boolean(effectiveGoals || effectiveGoalHistory.length > 0);
+
+  const activeYears = safeLogs
+    .filter(l => l && !l.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(l.date))
+    .map(l => Number(l.date.slice(0, 4)))
+    .filter(y => Number.isFinite(y));
+  const targetYear =
+    options?.selectedYear ??
+    (activeYears.length > 0 ? Math.max(...activeYears) : now.getFullYear());
+
+  // ---------------------------------------------------------
+  // SHEET 3: Tổng kết năm (4 KPIs + monthly breakdown)
+  // ---------------------------------------------------------
+  const yearlySheetName = isVi ? 'Tổng kết năm' : 'Yearly Summary';
+  const yearlySheet = workbook.addWorksheet(yearlySheetName, {
+    views: [{ showGridLines: true }],
+  });
+  yearlySheet.columns = [
+    { width: 22 },
+    { width: 22 },
+    { width: 16 },
+    { width: 20 },
+    { width: 26 },
+  ];
+
+  yearlySheet.mergeCells('A1:E1');
+  const yBanner = yearlySheet.getCell('A1');
+  yBanner.value = isVi
+    ? `TỔNG KẾT NĂM ${targetYear} (4 CHỈ SỐ CHÍNH)`
+    : `${targetYear} YEARLY SUMMARY (4 CORE KPIS)`;
+  yBanner.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  yBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+  yBanner.alignment = { vertical: 'middle', horizontal: 'center' };
+  yearlySheet.getRow(1).height = 30;
+
+  const yearBounds = getCalendarPeriodBounds('year', 0, new Date(targetYear, 0, 15));
+  const yearKpi = computePeriodKpiStats({
+    logs: safeLogs,
+    startDate: yearBounds.startDate,
+    endDateExclusive: yearBounds.endDateExclusive,
+    goals: effectiveGoals,
+    goalHistory: effectiveGoalHistory,
+    hasExplicitGoals: effectiveHasExplicitGoals,
+    language,
+    todayStr: effectiveTodayStr,
+  });
+
+  const yKpiHeaderRow = yearlySheet.getRow(3);
+  yKpiHeaderRow.values = [
+    isVi ? 'Kỳ' : 'Period',
+    isVi ? 'Thời gian vận động' : 'Activity Time',
+    isVi ? 'Bữa tự nấu' : 'Home Cooked',
+    isVi ? 'Calo tập luyện (kcal)' : 'Workout Burn (kcal)',
+    isVi ? 'Ngày cân đối 4 nhóm chất' : 'Balanced Macro Days',
+  ];
+  for (let c = 1; c <= 5; c++) {
+    const cell = yKpiHeaderRow.getCell(c);
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+  }
+  yKpiHeaderRow.height = 24;
+
+  const formatKpiRow = (label: string, kpi: ReturnType<typeof computePeriodKpiStats>) => [
+    label,
+    kpi.workoutDurationFormatted,
+    kpi.homeCookedMealsCount,
+    kpi.workoutCaloStatus === 'missing' || kpi.workoutCaloTotal === null
+      ? isVi
+        ? 'Thiếu dữ liệu'
+        : 'Missing data'
+      : kpi.workoutCaloStatus === 'partial'
+      ? `${kpi.workoutCaloTotal} (${isVi ? `thiếu ${kpi.workoutCaloMissingCount}` : `missing ${kpi.workoutCaloMissingCount}`})`
+      : kpi.workoutCaloTotal,
+    !kpi.balancedMacroDaysConfigured
+      ? isVi
+        ? 'Chưa thiết lập'
+        : 'Unconfigured'
+      : kpi.balancedMacroDaysCount,
+  ];
+
+  const yTotalRow = yearlySheet.getRow(4);
+  yTotalRow.values = formatKpiRow(
+    isVi ? `Cả năm ${targetYear}` : `Full Year ${targetYear}`,
+    yearKpi
+  );
+  for (let c = 1; c <= 5; c++) {
+    const cell = yTotalRow.getCell(c);
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF0F766E' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCCFBF1' } };
+    cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+  }
+  yTotalRow.height = 24;
+
+  for (let monthIdx = 0; monthIdx < 12; monthIdx += 1) {
+    const mBounds = getCalendarPeriodBounds('month', 0, new Date(targetYear, monthIdx, 15));
+    const mKpi = computePeriodKpiStats({
+      logs: safeLogs,
+      startDate: mBounds.startDate,
+      endDateExclusive: mBounds.endDateExclusive,
+      goals: effectiveGoals,
+      goalHistory: effectiveGoalHistory,
+      hasExplicitGoals: effectiveHasExplicitGoals,
+      language,
+      todayStr: effectiveTodayStr,
+    });
+    const mRow = yearlySheet.getRow(5 + monthIdx);
+    mRow.values = formatKpiRow(
+      isVi ? mBounds.labelVi : mBounds.labelEn,
+      mKpi
+    );
+    const bg = monthIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    for (let c = 1; c <= 5; c++) {
+      const cell = mRow.getCell(c);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+      cell.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
+      cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+    }
+    mRow.height = 20;
+  }
+
+  // ---------------------------------------------------------
+  // SHEET 4: Thành tích (Base + Extended + Special, no fake dates)
+  // ---------------------------------------------------------
+  const badgeSummary = evaluateBadges({
+    logs: safeLogs,
+    profile,
+    goals: effectiveGoals,
+    goalHistory: effectiveGoalHistory,
+    persistedState: options?.persistedState,
+    language,
+    todayStr: effectiveTodayStr,
+    persistState: false,
+    hasExplicitGoals: effectiveHasExplicitGoals,
+  });
+
+  const achSheetName = isVi ? 'Thành tích' : 'Achievements';
+  const achSheet = workbook.addWorksheet(achSheetName, {
+    views: [{ state: 'frozen', xSplit: 0, ySplit: 2, showGridLines: true }],
+  });
+  achSheet.columns = [
+    { width: 16 },
+    { width: 28 },
+    { width: 22 },
+    { width: 20 },
+    { width: 20 },
+    { width: 20 },
+    { width: 16 },
+  ];
+
+  achSheet.mergeCells('A1:G1');
+  const achBanner = achSheet.getCell('A1');
+  const achCountsText =
+    badgeSummary.unlockedExtendedCount > 0
+      ? `${badgeSummary.unlockedBaseCount}/${badgeSummary.totalCount} ${isVi ? 'mốc gốc' : 'base'} · +${badgeSummary.unlockedExtendedCount} ${isVi ? 'mốc mở rộng' : 'extended'}`
+      : `${badgeSummary.unlockedBaseCount}/${badgeSummary.totalCount} ${isVi ? 'mốc gốc' : 'base'}`;
+  achBanner.value = isVi
+    ? `THÀNH TÍCH & HUY HIỆU (${achCountsText})`
+    : `ACHIEVEMENTS & MILESTONES (${achCountsText})`;
+  achBanner.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  achBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+  achBanner.alignment = { vertical: 'middle', horizontal: 'center' };
+  achSheet.getRow(1).height = 30;
+
+  const achHeader = achSheet.getRow(2);
+  achHeader.values = [
+    isVi ? 'Loại' : 'Type',
+    isVi ? 'Tên chuỗi / Huy hiệu' : 'Chain / Badge Title',
+    isVi ? 'Mốc đã mở cao nhất' : 'Highest Unlocked',
+    isVi ? 'Tiến độ thực tế' : 'Actual Progress',
+    isVi ? 'Mốc kế tiếp' : 'Next Milestone',
+    isVi ? 'Ngày đạt xác thực' : 'Verified Date',
+    'Visual Grade',
+  ];
+  for (let c = 1; c <= 7; c++) {
+    const cell = achHeader.getCell(c);
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.alignment = { vertical: 'middle', horizontal: c === 2 ? 'left' : 'center' };
+  }
+  achHeader.height = 24;
+
+  const achRows: Array<[string, string, string, string, string, string, string]> = [];
+  for (const chain of badgeSummary.chains) {
+    const highestStr =
+      chain.highestUnlockedLevel > 0
+        ? `${chain.highestUnlockedMilestone} ${chain.unitLabel}`
+        : isVi
+        ? 'Chưa mở'
+        : 'Locked';
+    const progressStr = `${chain.currentDisplayValue} ${chain.unitLabel}`;
+    const nextStr = chain.isCompleted
+      ? isVi
+        ? 'Hoàn thành'
+        : 'Completed'
+      : chain.nextTier
+      ? `${chain.nextTier.target} ${chain.unitLabel}`
+      : '—';
+    const verifiedDateStr = chain.currentBadge?.unlocked && chain.currentBadge.unlockedDate
+      ? chain.currentBadge.unlockedDate.split('-').reverse().join('/')
+      : chain.currentBadge?.unlocked
+      ? isVi
+        ? 'Ghi nhận cũ'
+        : 'Backfilled'
+      : '—';
+    const gradeStr =
+      chain.highestUnlockedLevel > 0
+        ? `${isVi ? 'Cấp' : 'Grade'} ${chain.currentBadge.visualGrade ?? Math.min(6, chain.highestUnlockedLevel)}`
+        : '—';
+
+    achRows.push([
+      isVi ? 'Cơ bản' : 'Base',
+      chain.title,
+      highestStr,
+      progressStr,
+      nextStr,
+      verifiedDateStr,
+      gradeStr,
+    ]);
+
+    for (const ext of chain.extendedTiers.filter(t => t.unlocked)) {
+      achRows.push([
+        isVi ? 'Mở rộng' : 'Extended',
+        `${chain.title} (${ext.target} ${chain.unitLabel})`,
+        `${ext.target} ${chain.unitLabel}`,
+        progressStr,
+        chain.nextTier ? `${chain.nextTier.target} ${chain.unitLabel}` : '—',
+        ext.unlockedDate
+          ? ext.unlockedDate.split('-').reverse().join('/')
+          : isVi
+          ? 'Ghi nhận cũ'
+          : 'Backfilled',
+        `${isVi ? 'Cấp' : 'Grade'} ${ext.visualGrade ?? chain.maxBaseLevel}`,
+      ]);
+    }
+  }
+
+  for (const spec of badgeSummary.specialBadges) {
+    achRows.push([
+      isVi ? 'Đặc biệt' : 'Special',
+      spec.title,
+      spec.unlocked ? (isVi ? 'Đã mở' : 'Unlocked') : isVi ? 'Chưa mở' : 'Locked',
+      spec.unlocked ? '1/1' : '0/1',
+      '—',
+      spec.unlocked && spec.unlockedDate
+        ? spec.unlockedDate.split('-').reverse().join('/')
+        : spec.unlocked
+        ? isVi
+          ? 'Ghi nhận cũ'
+          : 'Backfilled'
+        : '—',
+      spec.unlocked ? `${isVi ? 'Cấp' : 'Grade'} ${spec.visualGrade ?? 5}` : '—',
+    ]);
+  }
+
+  achRows.forEach((vals, idx) => {
+    const r = achSheet.getRow(3 + idx);
+    r.values = vals;
+    const bg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    for (let c = 1; c <= 7; c++) {
+      const cell = r.getCell(c);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+      cell.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
+      cell.alignment = { vertical: 'middle', horizontal: c === 2 ? 'left' : 'center' };
+    }
+    r.height = 20;
+  });
+
+  // ---------------------------------------------------------
+  // SHEET 5: Kỷ lục cá nhân (Lifetime monthly bests)
+  // ---------------------------------------------------------
+  const records = computePersonalMonthlyRecords({
+    logs: safeLogs,
+    goals: effectiveGoals,
+    goalHistory: effectiveGoalHistory,
+    hasExplicitGoals: effectiveHasExplicitGoals,
+    todayStr: effectiveTodayStr,
+  });
+
+  const recSheetName = isVi ? 'Kỷ lục cá nhân' : 'Personal Records';
+  const recSheet = workbook.addWorksheet(recSheetName, {
+    views: [{ showGridLines: true }],
+  });
+  recSheet.columns = [
+    { width: 30 },
+    { width: 16 },
+    { width: 16 },
+    { width: 22 },
+  ];
+
+  recSheet.mergeCells('A1:D1');
+  const recBanner = recSheet.getCell('A1');
+  recBanner.value = isVi ? 'KỶ LỤC CÁ NHÂN THEO THÁNG' : 'LIFETIME MONTHLY PERSONAL RECORDS';
+  recBanner.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  recBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+  recBanner.alignment = { vertical: 'middle', horizontal: 'center' };
+  recSheet.getRow(1).height = 30;
+
+  const recHeader = recSheet.getRow(2);
+  recHeader.values = [
+    isVi ? 'Tên kỷ lục' : 'Record',
+    isVi ? 'Giá trị' : 'Value',
+    isVi ? 'Đơn vị' : 'Unit',
+    isVi ? 'Tháng / Năm' : 'Month / Year',
+  ];
+  for (let c = 1; c <= 4; c++) {
+    const cell = recHeader.getCell(c);
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+  }
+  recHeader.height = 24;
+
+  if (records.length === 0) {
+    const emptyRow = recSheet.getRow(3);
+    emptyRow.values = [
+      isVi ? 'Chưa có kỷ lục hợp lệ từ dữ liệu thực tế' : 'No lifetime records yet',
+      '—',
+      '—',
+      '—',
+    ];
+    emptyRow.height = 22;
+  } else {
+    records.forEach((rec, idx) => {
+      const r = recSheet.getRow(3 + idx);
+      r.values = [
+        isVi ? rec.labelVi : rec.labelEn,
+        rec.value,
+        isVi ? rec.unitVi : rec.unitEn,
+        isVi ? rec.monthLabelVi : rec.monthLabelEn,
+      ];
+      const bg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+      for (let c = 1; c <= 4; c++) {
+        const cell = r.getCell(c);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+        cell.font = { name: 'Arial', size: 9.5, color: { argb: 'FF334155' } };
+        cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+      }
+      r.getCell(2).numFmt = '#,##0';
+      r.height = 22;
+    });
+  }
+
+  return { workbook, dateExportStr };
+}
+
+/**
+ * Export health data to a professionally formatted Excel (.xlsx) report
+ */
+export async function exportHealthReportToExcel(
+  logs: DailyLog[],
+  profile?: UserProfile,
+  language: Language = 'vi',
+  options?: ExcelExportOptions
+): Promise<void> {
+  const safeLogs = logs || [];
+  const { workbook, dateExportStr } = await buildHealthReportWorkbook(
+    safeLogs,
+    profile,
+    language,
+    options
+  );
 
   // Export to buffer & trigger browser download or mobile share
   const buffer = await workbook.xlsx.writeBuffer();

@@ -25,6 +25,7 @@ import { Language, DailyLog, UserProfile, SyncStatus } from '../../types/health'
 import {
   exportFullBackup,
   importFullBackup,
+  applyRestoredBackupMetadata,
   getAllStoredLogsWithTombstones,
   getStoredSyncToken,
   saveSyncToken,
@@ -790,6 +791,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
                         if (imported && imported.logs && imported.logs.length > 0) {
                           saveLogsWithTombstones(imported.logs);
                           if (imported.profile) saveProfile(imported.profile);
+                          applyRestoredBackupMetadata(imported);
                           if (gdriveConnected) {
                             const nextProfile = imported.profile || profile;
                             onGoogleDriveSynced({
