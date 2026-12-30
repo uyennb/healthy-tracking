@@ -14,7 +14,18 @@ import {
   X,
   RotateCcw,
 } from 'lucide-react';
-import { addDays, format, parseISO } from 'date-fns';
+import {
+  addDays,
+  addMonths,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameMonth,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+  eachDayOfInterval,
+} from 'date-fns';
 import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
 import { DEFAULT_GOALS, hasExplicitSavedGoals } from '../../utils/storageUtils';
 import {
@@ -454,6 +465,242 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   return createPortal(modalNode, document.body);
 };
 
+export type DayBalanceDotStatus = 'deficit' | 'surplus' | 'none';
+
+export function getDayBalanceStatus(
+  dateStr: string,
+  log: DailyLog | undefined,
+  todayStr: string,
+  profile?: UserProfile,
+  now: Date = new Date()
+): {
+  status: DayBalanceDotStatus;
+  net: number | null;
+  effectiveCaloOut: number;
+  isEstTdee: boolean;
+} {
+  const dIsToday = dateStr === todayStr;
+  const savedCaloOut = Number(log?.caloOut) || 0;
+  const liveTdee =
+    dIsToday && savedCaloOut <= 0 && profile
+      ? estimateRealtimeTdee(profile, log?.workoutCalo || 0, now).realtimeTdee
+      : 0;
+  const effectiveCaloOut = savedCaloOut > 0 ? savedCaloOut : liveTdee;
+  const isEstTdee = dIsToday && savedCaloOut <= 0 && effectiveCaloOut > 0;
+  const hasNutrition = hasRecordedNutrition(log);
+
+  if (!hasNutrition || effectiveCaloOut <= 0) {
+    return { status: 'none', net: null, effectiveCaloOut, isEstTdee };
+  }
+
+  const net = (Number(log?.caloIn) || 0) - effectiveCaloOut;
+  return {
+    status: net <= 0 ? 'deficit' : 'surplus',
+    net,
+    effectiveCaloOut,
+    isEstTdee,
+  };
+}
+
+interface OverviewCalendarModalProps {
+  selectedDate: string;
+  todayStr: string;
+  logs: DailyLog[];
+  profile?: UserProfile;
+  now: Date;
+  language: Language;
+  onSelectDate: (dateStr: string) => void;
+  onClose: () => void;
+}
+
+const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
+  selectedDate,
+  todayStr,
+  logs,
+  profile,
+  now,
+  language,
+  onSelectDate,
+  onClose,
+}) => {
+  const isVI = language === 'vi';
+  const [viewMonth, setViewMonth] = useState<Date>(() => {
+    try {
+      return startOfMonth(parseISO(selectedDate));
+    } catch {
+      return startOfMonth(new Date());
+    }
+  });
+  const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({ onClose });
+
+  const currentMonthStart = startOfMonth(parseISO(todayStr));
+  const canGoNextMonth = viewMonth < currentMonthStart;
+
+  const logsByDate = React.useMemo(() => {
+    const map = new Map<string, DailyLog>();
+    for (const l of logs) {
+      if (l && !l.deletedAt && l.date) {
+        map.set(l.date, l);
+      }
+    }
+    return map;
+  }, [logs]);
+
+  const calendarDays = React.useMemo(() => {
+    const start = startOfWeek(startOfMonth(viewMonth), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(viewMonth), { weekStartsOn: 1 });
+    return eachDayOfInterval({ start, end });
+  }, [viewMonth]);
+
+  const weekHeaders = isVI
+    ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+    : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  const monthTitle = isVI
+    ? `Tháng ${format(viewMonth, 'MM / yyyy')}`
+    : format(viewMonth, 'MMMM yyyy');
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={scrollContainerRef}
+        {...touchHandlers}
+        style={sheetStyle}
+        className="glass-card rounded-3xl w-full max-w-sm shadow-2xl overflow-y-auto overflow-x-hidden max-h-[88vh] p-4 space-y-3.5 animate-sheetUp will-change-transform"
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-white/[0.08]">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setViewMonth(prev => addMonths(prev, -1))}
+              className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
+              aria-label={isVI ? 'Tháng trước' : 'Previous month'}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white px-1.5 min-w-[126px] text-center">
+              {monthTitle}
+            </h3>
+            <button
+              type="button"
+              disabled={!canGoNextMonth}
+              onClick={() => setViewMonth(prev => addMonths(prev, 1))}
+              className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95 disabled:opacity-30"
+              aria-label={isVI ? 'Tháng sau' : 'Next month'}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full glass-btn text-slate-500 dark:text-slate-300"
+            aria-label={isVI ? 'Đóng lịch' : 'Close calendar'}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Weekday headers */}
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {weekHeaders.map(w => (
+            <span
+              key={w}
+              className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-1"
+            >
+              {w}
+            </span>
+          ))}
+        </div>
+
+        {/* Days grid */}
+        <div className="grid grid-cols-7 gap-1 tabular-nums">
+          {calendarDays.map(day => {
+            const dStr = format(day, 'yyyy-MM-dd');
+            const inMonth = isSameMonth(day, viewMonth);
+            const isFuture = dStr > todayStr;
+            const isSelected = dStr === selectedDate;
+            const isToday = dStr === todayStr;
+            const dayLog = logsByDate.get(dStr);
+            const { status } = isFuture
+              ? { status: 'none' as DayBalanceDotStatus }
+              : getDayBalanceStatus(dStr, dayLog, todayStr, profile, now);
+
+            return (
+              <button
+                key={dStr}
+                type="button"
+                disabled={isFuture}
+                onClick={() => onSelectDate(dStr)}
+                data-calendar-date={dStr}
+                data-balance-status={status}
+                className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 border transition text-xs font-medium ${
+                  isFuture
+                    ? 'opacity-25 border-transparent cursor-not-allowed text-slate-400 dark:text-slate-600'
+                    : isSelected
+                    ? 'border-amber-500/75 bg-amber-500/18 text-amber-700 dark:text-[#FACC15] font-semibold'
+                    : isToday
+                    ? 'border-slate-300/80 dark:border-white/25 bg-slate-900/[0.03] dark:bg-white/[0.05] text-slate-900 dark:text-white'
+                    : inMonth
+                    ? 'border-transparent hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100'
+                    : 'border-transparent text-slate-400 dark:text-slate-500 opacity-45 hover:opacity-75'
+                }`}
+              >
+                <span className="leading-none">{format(day, 'd')}</span>
+                <span className="h-1.5 flex items-center justify-center">
+                  {status === 'deficit' && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-[#22C55E] dark:bg-[#4ADE80] shadow-[0_0_6px_rgba(74,222,128,0.7)]"
+                      aria-label={isVI ? 'Thâm hụt' : 'Deficit'}
+                    />
+                  )}
+                  {status === 'surplus' && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-[#FB7185] shadow-[0_0_6px_rgba(251,113,133,0.7)]"
+                      aria-label={isVI ? 'Dư thừa' : 'Surplus'}
+                    />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Footer Legend + Quick Today */}
+        <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#22C55E] dark:bg-[#4ADE80]" />
+              <span>{isVI ? 'Thâm hụt' : 'Deficit'}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-500 dark:bg-[#FB7185]" />
+              <span>{isVI ? 'Dư thừa' : 'Surplus'}</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onSelectDate(todayStr)}
+            className="px-2.5 py-1 rounded-lg glass-btn text-[11px] font-semibold text-amber-600 dark:text-[#FACC15]"
+          >
+            {isVI ? 'Hôm nay' : 'Today'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
 export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   logs,
   profile,
@@ -485,6 +732,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   };
   const [showMealsModal, setShowMealsModal] = useState<boolean>(false);
   const [showGoalsModal, setShowGoalsModal] = useState<boolean>(false);
+  const [showCalendarModal, setShowCalendarModal] = useState<boolean>(false);
   const [now, setNow] = useState<Date>(() => new Date());
 
   // 1:1 Interactive Horizontal Day Carousel State
@@ -621,14 +869,9 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     const wCal = dLog?.workoutCalo || 0;
 
     const dLiveTdee = estimateRealtimeTdee(profile, wCal, now);
-    const dSavedCaloOut = dLog?.caloOut || 0;
-    const dIsEstTdee = dIsToday && dSavedCaloOut <= 0;
-    const dCaloOut =
-      dSavedCaloOut > 0
-        ? dSavedCaloOut
-        : dIsToday
-        ? dLiveTdee.realtimeTdee
-        : 0;
+    const dayBalance = getDayBalanceStatus(dateStr, dLog, todayStr, profile, now);
+    const dIsEstTdee = dayBalance.isEstTdee;
+    const dCaloOut = dayBalance.effectiveCaloOut;
 
     const dCaloIn = dLog?.caloIn || 0;
     const dProtein = dLog?.protein || 0;
@@ -640,9 +883,9 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
     const dHasAny = Boolean(dLog);
     const dHasNutrition = hasRecordedNutrition(dLog);
     const dHasSavedTdee = hasRecordedTdee(dLog);
-    const dHasValid = dHasNutrition && dCaloOut > 0;
-    const dNet = dCaloIn - dCaloOut;
-    const dIsDeficit = dNet <= 0;
+    const dHasValid = dayBalance.status !== 'none';
+    const dNet = dayBalance.net ?? dCaloIn - dCaloOut;
+    const dIsDeficit = dayBalance.status === 'deficit' || dNet <= 0;
     const dTdeeSourceLabel = dIsEstTdee
       ? isVI ? 'Tạm tính' : 'Estimated'
       : dLog?.whoopSyncedAt || dLog?.tdeeSource === 'whoop'
@@ -770,27 +1013,15 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             )}
 
             {!isPreviewPane && (
-              <label
-                className="relative p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95 cursor-pointer flex items-center justify-center"
-                title={isVI ? 'Chọn ngày trên lịch' : 'Pick date from calendar'}
+              <button
+                type="button"
+                onClick={() => setShowCalendarModal(true)}
+                className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95 flex items-center justify-center"
+                title={isVI ? 'Lịch theo dõi' : 'Calendar'}
+                aria-label={isVI ? 'Mở lịch theo dõi' : 'Open calendar'}
               >
                 <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
-                <input
-                  type="date"
-                  value={dateStr}
-                  max={todayStr}
-                  onChange={e => {
-                    const val = e.target.value;
-                    if (!val || val === selectedDate) return;
-                    const safeVal = val > todayStr ? todayStr : val;
-                    const w = viewportRef.current?.offsetWidth || cardWidth || 360;
-                    const dir = safeVal < selectedDate ? 1 : -1;
-                    commitSlideToDate(safeVal, dir * (w + CARD_GAP));
-                  }}
-                  aria-label={isVI ? 'Chọn ngày theo lịch' : 'Calendar date picker'}
-                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                />
-              </label>
+              </button>
             )}
 
             <div className="flex items-center rounded-xl bg-slate-900/[0.04] dark:bg-white/[0.05] p-0.5">
@@ -1189,6 +1420,27 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
           language={language}
           onSave={onSaveGoals}
           onClose={() => setShowGoalsModal(false)}
+        />
+      )}
+
+      {/* Overview Calendar Picker with Deficit (green) / Surplus (red) Dots */}
+      {showCalendarModal && (
+        <OverviewCalendarModal
+          selectedDate={selectedDate}
+          todayStr={todayStr}
+          logs={logs}
+          profile={profile}
+          now={now}
+          language={language}
+          onSelectDate={pickedDate => {
+            setShowCalendarModal(false);
+            if (!pickedDate || pickedDate === selectedDate) return;
+            const safeVal = pickedDate > todayStr ? todayStr : pickedDate;
+            const w = viewportRef.current?.offsetWidth || cardWidth || 360;
+            const dir = safeVal < selectedDate ? 1 : -1;
+            commitSlideToDate(safeVal, dir * (w + CARD_GAP));
+          }}
+          onClose={() => setShowCalendarModal(false)}
         />
       )}
     </>
