@@ -23,7 +23,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRefreshApp,
 }) => {
   return (
-    <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#12161D]/80 backdrop-blur-2xl border-b border-slate-200/80 dark:border-white/[0.08] px-4 py-2.5 transition-colors">
+    <header className="sticky top-0 z-30 bg-gradient-to-b from-[#F4F6FA] via-[#F4F6FA]/95 to-[#F4F6FA]/82 dark:from-[#12161D] dark:via-[#12161D]/95 dark:to-[#12161D]/82 backdrop-blur-2xl px-4 pt-[calc(env(safe-area-inset-top,0px)+0.55rem)] pb-2 transition-colors">
       <div className="app-header-container max-w-4xl mx-auto flex items-center justify-between gap-2">
         {/* Brand Lockup matching Home Screen Icon: 12-lobe Gold Scallop + Ombre Flame with Crisp White Outline */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -78,13 +78,13 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Minimalist Utility Controls */}
-        <div className="flex items-center gap-2">
+        {/* Minimalist Utility Controls (frameless to avoid visual box clutter) */}
+        <div className="flex items-center gap-1">
           {/* Theme Switcher */}
           <button
             type="button"
             onClick={onToggleTheme}
-            className="p-2 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
+            className="p-2 rounded-full text-slate-600 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] active:scale-95 transition"
             title={
               theme === 'dark'
                 ? language === 'vi'
@@ -96,9 +96,9 @@ export const Header: React.FC<HeaderProps> = ({
             }
           >
             {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-[#FACC15]" strokeWidth={1.7} />
+              <Sun className="w-4 h-4 text-[#FACC15]" strokeWidth={1.8} />
             ) : (
-              <Moon className="w-4 h-4 text-amber-600" strokeWidth={1.7} />
+              <Moon className="w-4 h-4 text-amber-600" strokeWidth={1.8} />
             )}
           </button>
 
@@ -108,14 +108,14 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onRefreshApp}
               disabled={isCheckingUpdate}
-              className={`flex items-center gap-1.5 text-xs font-medium p-2 rounded-xl active:scale-95 ${
+              className={`flex items-center gap-1.5 text-xs font-medium p-2 rounded-full active:scale-95 transition ${
                 hasAppUpdate
                   ? 'glass-btn-primary px-3'
-                  : 'glass-btn text-slate-600 dark:text-slate-200'
+                  : 'text-slate-600 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]'
               }`}
               title={language === 'vi' ? 'Kiểm tra bản mới' : 'Check updates'}
             >
-              <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} strokeWidth={1.7} />
+              <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} strokeWidth={1.8} />
               {hasAppUpdate && (
                 <span className="font-semibold whitespace-nowrap">
                   {language === 'vi' ? 'Cập nhật' : 'Update'}
@@ -124,10 +124,10 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Language Toggle Pill — keeps flag */}
+          {/* Language Toggle Pill — keeps flag, minimal soft surface without heavy frame */}
           <button
             onClick={() => onChangeLanguage(language === 'vi' ? 'en' : 'vi')}
-            className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl glass-btn text-slate-700 dark:text-slate-200 active:scale-95"
+            className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.07] hover:bg-slate-900/[0.09] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-200 active:scale-95 transition"
             title="Ngôn ngữ / Language"
           >
             <span>{language === 'vi' ? '🇻🇳 VI' : '🇬🇧 EN'}</span>
