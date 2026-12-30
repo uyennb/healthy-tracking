@@ -1,6 +1,13 @@
-import { DailyLog } from '../types/health';
-import { getAllStoredLogsWithTombstones, getDeviceId, saveLogsWithTombstones, getStoredLogs } from '../utils/storageUtils';
+import { DailyLog, WorkoutSession } from '../types/health';
+import {
+  getAllStoredLogsWithTombstones,
+  getDeviceId,
+  saveLogsWithTombstones,
+  getStoredLogs,
+  recordConnectedSyncEvent,
+} from '../utils/storageUtils';
 import { sanitizeLog } from '../utils/syncEngine';
+import { mergeExternalSessions } from './activitySourceAdapter';
 
 const WHOOP_CONNECTED_KEY = 'nutrifit_whoop_connected_v1';
 const WHOOP_USER_KEY = 'nutrifit_whoop_user_v1';
@@ -19,6 +26,7 @@ export interface WhoopDailyMetrics {
   workoutCalo: number; // kcal
   workoutCount: number;
   sports: string[];
+  workouts?: WorkoutSession[];
 }
 
 export interface WhoopStatus {
@@ -246,24 +254,55 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
     if (existing && existing.deletedAt) continue; // Respect tombstones
 
     const sportHint = wDay.sports.length > 0 ? wDay.sports.join(', ') : '';
+    const incomingWorkouts: WorkoutSession[] = Array.isArray(wDay.workouts)
+      ? wDay.workouts
+      : wDay.workoutDuration > 0
+      ? [
+          {
+            id: `whoop-agg-${wDay.date}`,
+            sportName: sportHint || 'Workout',
+            durationSeconds: wDay.workoutDuration,
+            calories: wDay.workoutCalo,
+            source: 'whoop',
+            completed: true,
+          },
+        ]
+      : [];
 
     if (existing) {
+      const mergedWorkouts =
+        incomingWorkouts.length > 0
+          ? mergeExternalSessions(existing.workouts || [], incomingWorkouts)
+          : existing.workouts;
       const nextCaloOut = wDay.caloOut > 0 ? wDay.caloOut : existing.caloOut;
-      const nextWorkoutDuration = wDay.workoutDuration > 0 || wDay.workoutCount > 0 ? wDay.workoutDuration : existing.workoutDuration;
-      const nextWorkoutCalo = wDay.workoutCalo > 0 || wDay.workoutCount > 0 ? wDay.workoutCalo : existing.workoutCalo;
+      const nextWorkoutDuration =
+        mergedWorkouts && mergedWorkouts.length > 0
+          ? mergedWorkouts.reduce((s, w) => s + (w.durationSeconds || 0), 0)
+          : wDay.workoutDuration > 0 || wDay.workoutCount > 0
+          ? wDay.workoutDuration
+          : existing.workoutDuration;
+      const nextWorkoutCalo =
+        mergedWorkouts && mergedWorkouts.length > 0
+          ? mergedWorkouts.reduce((s, w) => s + (w.calories || 0), 0)
+          : wDay.workoutCalo > 0 || wDay.workoutCount > 0
+          ? wDay.workoutCalo
+          : existing.workoutCalo;
       const nextNote = existing.note || (sportHint ? `WHOOP: ${sportHint}` : '');
 
       const changed =
         nextCaloOut !== existing.caloOut ||
         nextWorkoutDuration !== existing.workoutDuration ||
-        nextWorkoutCalo !== existing.workoutCalo;
+        nextWorkoutCalo !== existing.workoutCalo ||
+        JSON.stringify(mergedWorkouts) !== JSON.stringify(existing.workouts);
 
       if (changed) {
         const updated = sanitizeLog({
           ...existing,
           caloOut: nextCaloOut,
+          tdeeSource: wDay.caloOut > 0 ? 'whoop' : existing.tdeeSource,
           workoutDuration: nextWorkoutDuration,
           workoutCalo: nextWorkoutCalo,
+          workouts: mergedWorkouts,
           note: nextNote,
           whoopSyncedAt: nowIso,
           updatedAt: nowIso,
@@ -286,7 +325,9 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
         fiber: 0,
         workoutDuration: wDay.workoutDuration,
         workoutCalo: wDay.workoutCalo,
+        workouts: incomingWorkouts.length > 0 ? incomingWorkouts : undefined,
         caloOut: wDay.caloOut,
+        tdeeSource: wDay.caloOut > 0 ? 'whoop' : undefined,
         note: sportHint ? `WHOOP: ${sportHint}` : 'WHOOP Sync',
         whoopSyncedAt: nowIso,
         createdAt: nowIso,
@@ -303,6 +344,9 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
   }
 
   saveLogsWithTombstones(Array.from(map.values()));
+  if (whoopDays.some(d => d.caloOut > 0 || d.workoutDuration > 0 || (d.workouts && d.workouts.length > 0))) {
+    recordConnectedSyncEvent('whoop', nowIso);
+  }
   return {
     activeLogs: getStoredLogs(),
     updatedCount,

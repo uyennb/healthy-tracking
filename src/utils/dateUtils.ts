@@ -338,6 +338,203 @@ export function hasRecordedWorkout(
   );
 }
 
+export function getLocalTodayDateStr(refDate: Date = new Date()): string {
+  const y = refDate.getFullYear();
+  const m = String(refDate.getMonth() + 1).padStart(2, '0');
+  const d = String(refDate.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Checks whether all nutrition fields on a DailyLog are finite, valid, and complete
+ * (does not treat missing/NaN values or incomplete meals as zero).
+ */
+export function hasCompleteNutritionMetrics(
+  log?: Pick<DailyLog, 'caloIn' | 'protein' | 'carbs' | 'fats' | 'fiber' | 'meals'> | null
+): boolean {
+  if (!log || !hasRecordedNutrition(log)) return false;
+  const nums = [log.caloIn, log.protein, log.carbs, log.fats, log.fiber];
+  if (nums.some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) {
+    return false;
+  }
+  if (Array.isArray(log.meals)) {
+    for (const m of log.meals) {
+      if (!m || m.hasMissingNutrition) return false;
+      const mNums = [m.calories, m.protein, m.carbs, m.fats, m.fiber];
+      if (mNums.some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Checks whether the log has a real full-day TDEE (not daytime estimated TDEE or workout-only).
+ */
+export function hasFullDayTdee(
+  log?: Pick<DailyLog, 'caloOut' | 'tdeeSource' | 'whoopSyncedAt'> | null
+): boolean {
+  if (!log) return false;
+  const tdee = Number(log.caloOut);
+  if (!Number.isFinite(tdee) || tdee <= 0) return false;
+  if (log.tdeeSource === 'estimated') return false;
+  return true;
+}
+
+export type DayDataStatusCode =
+  | 'complete'
+  | 'missing_nutrition'
+  | 'missing_tdee'
+  | 'missing_both'
+  | 'in_progress';
+
+export interface DayDataStatusResult {
+  code: DayDataStatusCode;
+  isClosedDay: boolean;
+  hasValidNutrition: boolean;
+  hasValidFullDayTdee: boolean;
+  missingItemsVi: string[];
+  missingItemsEn: string[];
+  labelVi: string;
+  labelEn: string;
+}
+
+export function evaluateDayDataStatus(
+  log: DailyLog | null | undefined,
+  todayLocalStr: string = getLocalTodayDateStr()
+): DayDataStatusResult {
+  const isClosedDay = Boolean(log?.date && log.date < todayLocalStr);
+  const hasValidNutrition = hasCompleteNutritionMetrics(log);
+  const hasValidFullDayTdee = hasFullDayTdee(log);
+
+  const missingItemsVi: string[] = [];
+  const missingItemsEn: string[] = [];
+  if (!hasValidNutrition) {
+    missingItemsVi.push('Dinh dưỡng (calo & 4 nhóm chất)');
+    missingItemsEn.push('Nutrition (calories & 4 macros)');
+  }
+  if (!hasValidFullDayTdee) {
+    missingItemsVi.push('TDEE cả ngày');
+    missingItemsEn.push('Full-day TDEE');
+  }
+
+  if (!isClosedDay) {
+    return {
+      code: 'in_progress',
+      isClosedDay: false,
+      hasValidNutrition,
+      hasValidFullDayTdee,
+      missingItemsVi,
+      missingItemsEn,
+      labelVi: 'Đang ghi nhận',
+      labelEn: 'In progress',
+    };
+  }
+
+  if (hasValidNutrition && hasValidFullDayTdee) {
+    return {
+      code: 'complete',
+      isClosedDay: true,
+      hasValidNutrition: true,
+      hasValidFullDayTdee: true,
+      missingItemsVi: [],
+      missingItemsEn: [],
+      labelVi: 'Đủ dữ liệu',
+      labelEn: 'Complete',
+    };
+  }
+
+  if (!hasValidNutrition && !hasValidFullDayTdee) {
+    return {
+      code: 'missing_both',
+      isClosedDay: true,
+      hasValidNutrition: false,
+      hasValidFullDayTdee: false,
+      missingItemsVi,
+      missingItemsEn,
+      labelVi: 'Thiếu dữ liệu',
+      labelEn: 'Incomplete',
+    };
+  }
+
+  if (!hasValidNutrition) {
+    return {
+      code: 'missing_nutrition',
+      isClosedDay: true,
+      hasValidNutrition: false,
+      hasValidFullDayTdee: true,
+      missingItemsVi,
+      missingItemsEn,
+      labelVi: 'Thiếu dinh dưỡng',
+      labelEn: 'Missing nutrition',
+    };
+  }
+
+  return {
+    code: 'missing_tdee',
+    isClosedDay: true,
+    hasValidNutrition: true,
+    hasValidFullDayTdee: false,
+    missingItemsVi,
+    missingItemsEn,
+    labelVi: 'Thiếu TDEE',
+    labelEn: 'Missing TDEE',
+  };
+}
+
+export interface CompletedMonthReportSummary {
+  monthKey: string; // 'YYYY-MM'
+  daysCount: number;
+  validCaloriesDays: number;
+  avgCaloIn: number;
+  avgCaloOut: number;
+  totalWorkoutHours: number;
+}
+
+/**
+ * Finds the most recent completed calendar month (monthKey < todayLocalStr.slice(0, 7))
+ * containing real user records (excludes deleted & synthetic sample logs).
+ */
+export function findLatestCompletedMonthWithData(
+  logs: DailyLog[],
+  todayLocalStr: string = getLocalTodayDateStr()
+): CompletedMonthReportSummary | null {
+  const currentMonthKey = todayLocalStr.slice(0, 7);
+  const byMonth = new Map<string, DailyLog[]>();
+
+  for (const log of logs || []) {
+    if (!log || log.deletedAt || log.timestampConfidence === 'sample') continue;
+    if (!log.date || !/^\d{4}-\d{2}-\d{2}$/.test(log.date)) continue;
+    const monthKey = log.date.slice(0, 7);
+    if (monthKey >= currentMonthKey) continue; // Current or future unfinished month excluded
+
+    const hasRealRecord =
+      hasRecordedNutrition(log) ||
+      hasFullDayTdee(log) ||
+      (Number(log.workoutDuration) || 0) > 0;
+    if (!hasRealRecord) continue;
+
+    const list = byMonth.get(monthKey) || [];
+    list.push(log);
+    byMonth.set(monthKey, list);
+  }
+
+  if (byMonth.size === 0) return null;
+  const latestMonth = Array.from(byMonth.keys()).sort().pop()!;
+  const monthLogs = byMonth.get(latestMonth)!;
+  const s = calculateSummary(monthLogs);
+
+  return {
+    monthKey: latestMonth,
+    daysCount: monthLogs.length,
+    validCaloriesDays: s.validCaloInDays,
+    avgCaloIn: s.avgCaloIn,
+    avgCaloOut: s.avgCaloOut,
+    totalWorkoutHours: Math.round((s.totalWorkoutDuration / 3600) * 10) / 10,
+  };
+}
+
 /**
  * A day can only be included in calorie balance / deficit statistics when BOTH
  * nutrition intake (caloIn > 0) and TDEE expenditure (caloOut > 0) are recorded.

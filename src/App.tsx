@@ -44,8 +44,13 @@ import {
   saveSyncToken,
   getLastSyncTime,
   saveLastSyncTime,
+  recordAnalystCompletedMonthEvent,
 } from './utils/storageUtils';
-import { filterLogsByPeriod, processChartData } from './utils/dateUtils';
+import {
+  filterLogsByPeriod,
+  findLatestCompletedMonthWithData,
+  processChartData,
+} from './utils/dateUtils';
 import { checkForAppUpdate, forceReloadApp } from './utils/appUpdate';
 import { ThemeMode, getStoredTheme, saveTheme, applyThemeToDocument } from './utils/themeUtils';
 import { getTranslation } from './utils/i18n';
@@ -462,6 +467,17 @@ export function App() {
   const chartData = useMemo(() => {
     return processChartData(filteredLogs, chartGranularity, goals, goalHistory);
   }, [filteredLogs, chartGranularity, goals, goalHistory]);
+
+  const completedMonthReport = useMemo(
+    () => findLatestCompletedMonthWithData(logs),
+    [logs]
+  );
+
+  useEffect(() => {
+    if (activeTab === 'charts' && chartGranularity === 'month' && completedMonthReport) {
+      recordAnalystCompletedMonthEvent(completedMonthReport.monthKey);
+    }
+  }, [activeTab, chartGranularity, completedMonthReport]);
 
   const handleSelectChartDate = (dateStr: string) => {
     if (chartGranularity !== 'day') return;
@@ -976,6 +992,7 @@ export function App() {
           logs={logs}
           goals={goals}
           onSaveProfile={handleSaveProfile}
+          onSaveGoals={handleSaveGoals}
           language={language}
           onChangeLanguage={handleChangeLanguage}
           onOpenDataManagement={() => setIsDataModalOpen(true)}
@@ -1109,6 +1126,23 @@ export function App() {
           </div>
 
           <div className="space-y-4">
+            {chartGranularity === 'month' && completedMonthReport && (
+              <div className="glass-card rounded-2xl p-3.5 border border-amber-500/25 flex items-center justify-between gap-3 tabular-nums">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-[#FACC15]">
+                    {language === 'vi'
+                      ? `Tổng kết tháng ${completedMonthReport.monthKey.split('-').reverse().join('/')}`
+                      : `Month Summary (${completedMonthReport.monthKey})`}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    {language === 'vi'
+                      ? `${completedMonthReport.daysCount} ngày có dữ liệu · TB nạp ${completedMonthReport.avgCaloIn.toLocaleString('vi-VN')} kcal · Tập ${completedMonthReport.totalWorkoutHours}h`
+                      : `${completedMonthReport.daysCount} logged days · Avg In ${completedMonthReport.avgCaloIn.toLocaleString('en-US')} kcal · ${completedMonthReport.totalWorkoutHours}h active`}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Render All 3 Charts */}
             <NutritionChart
               data={chartData}

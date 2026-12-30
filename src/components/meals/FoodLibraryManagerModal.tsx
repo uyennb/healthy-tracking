@@ -46,6 +46,7 @@ interface EditFoodDraft {
   fats: string;
   fiber: string;
   isRecipe?: boolean;
+  isHomeCooked?: boolean;
   recipeServings?: string;
   recipeYieldGrams?: string;
 }
@@ -119,6 +120,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
       fats: '',
       fiber: '',
       isRecipe: false,
+      isHomeCooked: false,
     });
   };
 
@@ -136,6 +138,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
       fats: String(m.fats),
       fiber: String(m.fiber),
       isRecipe: food.isRecipe,
+      isHomeCooked: typeof food.isHomeCooked === 'boolean' ? food.isHomeCooked : Boolean(food.isRecipe),
       recipeServings: food.recipeServings ? String(food.recipeServings) : '1',
       recipeYieldGrams: food.recipeYieldGrams ? String(food.recipeYieldGrams) : '',
     });
@@ -165,6 +168,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
         fatsPer100g: fPer100,
         fiberPer100g: fibPer100,
         source: editingFood.source || 'manual',
+        isHomeCooked: Boolean(draft.isHomeCooked),
         recipeServings: draft.isRecipe ? Math.max(1, parseDecimalNumber(draft.recipeServings || '1')) : editingFood.recipeServings,
         recipeYieldGrams: draft.isRecipe && parseDecimalNumber(draft.recipeYieldGrams || '') > 0
           ? Math.round(parseDecimalNumber(draft.recipeYieldGrams || ''))
@@ -175,6 +179,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
         name: draft.name.trim(),
         category: 'dish',
         source: 'manual',
+        isHomeCooked: Boolean(draft.isHomeCooked),
         servingLabel: draft.servingLabel.trim() || `1 phần (${Math.round(grams)}g)`,
         servingGrams: Math.round(grams),
         caloriesPer100g: kcalPer100,
@@ -374,6 +379,17 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                   </div>
                 </div>
               )}
+
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.isHomeCooked)}
+                  onChange={e => setDraft({ ...draft, isHomeCooked: e.target.checked })}
+                  className="rounded border-slate-300 text-amber-500"
+                />
+                <ChefHat className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
+                <span>{isVI ? 'Món tự nấu tại nhà (Bếp trưởng)' : 'Homemade dish (Head Chef)'}</span>
+              </label>
 
               <button
                 type="submit"

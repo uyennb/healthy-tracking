@@ -1,954 +1,999 @@
-import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { DailyLog, Language, UserGoals, UserProfile } from '../types/health';
-import { formatWorkoutDurationHMS, hasCompleteEnergyBalanceData, hasRecordedNutrition } from './dateUtils';
+import { addDays, differenceInCalendarDays, format, isLeapYear, parseISO, startOfWeek } from 'date-fns';
+import {
+  DailyLog,
+  FoodItem,
+  GoalHistoryRecord,
+  Language,
+  MealEntry,
+  UserGoals,
+  UserProfile,
+  WorkoutSession,
+} from '../types/health';
+import {
+  ACTIVITY_LABELS,
+  BADGE_CHAINS,
+  BadgeChainConfig,
+  BadgeGroupId,
+  BadgeIconKey,
+  NormalizedActivityCode,
+  SPECIAL_BADGES,
+  normalizeActivityType,
+} from '../config/achievementsConfig';
+import {
+  evaluateDayDataStatus,
+  getLocalTodayDateStr,
+  hasCompleteNutritionMetrics,
+  hasRecordedNutrition,
+} from './dateUtils';
 import { getCustomFoods } from '../data/foodDatabase';
+import {
+  AchievementPersistedState,
+  DEFAULT_GOALS,
+  getGoalHistory,
+  getStoredAchievementState,
+  hasExplicitSavedGoals,
+  resolveGoalsForDateStrict,
+  saveAchievementState,
+} from './storageUtils';
 import { WhoopBadgeShape, WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 
-export type BadgeIconKey =
-  | 'chef-hat'
-  | 'utensils'
-  | 'flame'
-  | 'trophy'
-  | 'sunrise'
-  | 'sprout'
-  | 'sun'
-  | 'compass'
-  | 'shield'
-  | 'gem'
-  | 'mountain'
-  | 'orbit'
-  | 'star'
-  | 'crown'
-  | 'zap'
-  | 'award'
-  | 'bolt'
-  | 'cloud-lightning'
-  | 'target'
-  | 'diamond'
-  | 'rocket'
-  | 'pyramid'
-  | 'castle'
-  | 'dumbbell'
-  | 'footprints'
-  | 'bike'
-  | 'biceps-flexed'
-  | 'person-standing'
-  | 'sword'
-  | 'swords'
-  | 'anchor'
-  | 'ship'
-  | 'plane'
-  | 'medal'
-  | 'activity'
-  | 'heart-pulse'
-  | 'gauge'
-  | 'battery-charging'
-  | 'wind'
-  | 'waves'
-  | 'tornado'
-  | 'atom'
-  | 'sparkles'
-  | 'timer'
-  | 'watch'
-  | 'flashlight'
-  | 'lightbulb'
-  | 'crosshair'
-  | 'aperture'
-  | 'wand-sparkles'
-  | 'egg'
-  | 'fish'
-  | 'beef'
-  | 'salad'
-  | 'apple'
-  | 'wheat'
-  | 'cherry'
-  | 'nut'
-  | 'calendar'
-  | 'clock'
-  | 'hourglass'
-  | 'milestone'
-  | 'route'
-  | 'map-pin'
-  | 'flag'
-  | 'binoculars'
-  | 'telescope'
-  | 'earth'
-  | 'globe'
-  | 'infinity'
-  // Endless perpetual reserve icons
-  | 'cat'
-  | 'dog'
-  | 'turtle'
-  | 'rabbit'
-  | 'paw-print'
-  | 'feather'
-  | 'flower'
-  | 'clover'
-  | 'trees'
-  | 'leaf'
-  | 'palmtree'
-  | 'landmark'
-  | 'hexagon'
-  | 'octagon'
-  | 'pentagon'
-  | 'tent'
-  | 'backpack'
-  | 'key'
-  | 'dna'
-  | 'brain'
-  | 'radar'
-  | 'satellite'
-  | 'sunset'
-  | 'snowflake'
-  | 'hammer'
-  | 'pickaxe'
-  | 'ribbon'
-  | 'badge'
-  | 'thumbs-up'
-  | 'party-popper';
-
-export type BadgeCategory = 'streak' | 'deficit' | 'workout' | 'longterm';
-
-export const CATEGORY_SHAPE_MAP: Record<BadgeCategory, WhoopBadgeShape> = {
-  streak: 'scallop',
-  deficit: 'hexagon',
-  workout: 'octagon',
-  longterm: 'shield',
-};
+export type { BadgeIconKey, BadgeGroupId, NormalizedActivityCode };
+export type BadgeCategory = BadgeGroupId;
 
 export interface AchievementBadge {
   id: string;
   trackId: string;
   level: number;
-  category: BadgeCategory;
+  maxLevel: number;
+  target: number;
+  currentValue: number;
+  category: BadgeGroupId;
   shape: WhoopBadgeShape;
   tone: WhoopBadgeTone;
   iconKey: BadgeIconKey;
   title: string;
   subtitle: string;
+  criteriaDetail: string;
+  unitLabel: string;
   heroMetric: string;
   unlocked: boolean;
+  achievedInLiveData: boolean;
   progressPct: number;
   progressLabel: string;
   unlockedDate?: string;
-  repeatable?: boolean;
-  repeatCount?: number;
-  capped?: boolean;
+  unlockedAt?: string;
+  needsConfig?: boolean;
+  configHint?: string;
 }
 
-export interface NotableStatRecord {
+export interface ChainEvaluationSummary {
+  config: BadgeChainConfig;
+  group: BadgeGroupId;
+  title: string;
+  shortDesc: string;
+  criteriaDetail: string;
+  unitLabel: string;
+  currentValue: number;
+  currentDisplayValue: string;
+  highestUnlockedLevel: number;
+  maxLevel: number;
+  isCompleted: boolean;
+  needsConfig: boolean;
+  configHint?: string;
+  currentBadge: AchievementBadge;
+  nextTier: AchievementBadge | null;
+  tiers: AchievementBadge[];
+  extraContext?: string;
+}
+
+export interface SpecialBadgeEvaluation {
   id: string;
-  label: string;
-  valueLabel: string;
-  date?: string;
-  tone: WhoopBadgeTone;
   shape: WhoopBadgeShape;
+  tone: WhoopBadgeTone;
   iconKey: BadgeIconKey;
+  title: string;
+  hint: string;
+  conditionText: string;
+  unlocked: boolean;
+  unlockedDate?: string;
+  unlockedAt?: string;
+  achievedInLiveData: boolean;
 }
 
 export interface AchievementSummary {
-  currentDeficitStreak: number;
-  bestDeficitStreak: number;
-  currentWorkoutStreak: number;
-  bestWorkoutStreak: number;
-  cumulativeDeficitKcal: number;
-  cumulativeWorkoutCalo: number;
-  totalCompleteDays: number;
-  totalWorkoutDays: number;
-  proteinTargetGrams: number;
-  goalAlignedDays: number;
+  todayLocalStr: string;
+  chains: ChainEvaluationSummary[];
+  badges: AchievementBadge[]; // All 68 chain level badges
+  specialBadges: SpecialBadgeEvaluation[]; // All 11 special badges
+  unlockedChainTiersCount: number; // out of 68
+  totalChainTiersCount: number; // 68
+  unlockedSpecialCount: number; // out of 11
+  totalSpecialCount: number; // 11
+  unlockedCount: number; // total out of 79
+  totalCount: number; // 79
+  unlockedChainsCount: number; // chains with >= 1 tier unlocked (out of 12)
+  totalChainsCount: number; // 12
+  completedChainsCount: number; // chains at max level (out of 12)
+  // Helpful non-redundant summary stats for detail views
+  currentLoggingStreak: number;
+  bestLoggingStreak: number;
+  targetHitDays: number;
+  perfectBalanceDays: number;
+  proteinFoundationDays: number;
+  dailyMarkDays: number;
+  completeDaysCount: number;
+  keepRhythmWeeksCount: number;
+  currentWeekProgressDays: number;
+  totalWorkoutSessions: number;
+  activeDaysCount: number;
+  activityTypes: NormalizedActivityCode[];
+  activityTypeLabels: string[];
+  totalWorkoutSeconds: number;
+  totalWorkoutHours: number;
   homeCookedMealsCount: number;
-  burn300Count: number;
-  unlockedTracksCount: number;
-  totalTracksCount: number;
-  unlockedCount: number;
-  totalCount: number;
-  notableStats: NotableStatRecord[];
-  badges: AchievementBadge[];
+  personalLibraryCount: number;
+  firstValidLogDate?: string;
 }
 
-function buildEndlessTargets(
-  baseTargets: number[],
-  currentVal: number,
-  perpetualStep: number
-): number[] {
-  const targets = [...baseTargets];
-  // Guarantee at least 2 upcoming perpetual milestones beyond the user's current record
-  let guard = 0;
-  while (
-    (targets[targets.length - 1] <= currentVal ||
-      targets.filter(t => t > currentVal).length < 2) &&
-    guard < 50
-  ) {
-    targets.push(targets[targets.length - 1] + perpetualStep);
-    guard += 1;
-  }
-  return targets;
+export interface EvaluateBadgesOptions {
+  logs: DailyLog[];
+  profile?: Partial<UserProfile> | null;
+  goals?: Partial<UserGoals> | null;
+  goalHistory?: GoalHistoryRecord[];
+  customFoods?: FoodItem[];
+  persistedState?: AchievementPersistedState;
+  language?: Language;
+  todayStr?: string;
+  persistState?: boolean;
+  hasExplicitGoals?: boolean;
 }
 
-function computeStreakDates(
-  sortedAscDates: string[],
-  targets: number[]
-): {
-  current: number;
-  best: number;
-  milestoneDates: Record<number, string | undefined>;
-} {
-  const milestoneDates: Record<number, string | undefined> = {};
-  if (sortedAscDates.length === 0) {
-    return { current: 0, best: 0, milestoneDates };
+function getEffectiveProteinTarget(g: UserGoals | null): number | null {
+  if (!g) return null;
+  const val = g.proteinMin !== undefined && g.proteinMin !== null ? g.proteinMin : g.targetProtein;
+  return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : null;
+}
+
+export function hasCalorieTargetConfigured(g?: Partial<UserGoals> | null): boolean {
+  if (!g) return false;
+  return (
+    typeof g.caloInMin === 'number' &&
+    typeof g.caloInMax === 'number' &&
+    Number.isFinite(g.caloInMin) &&
+    Number.isFinite(g.caloInMax) &&
+    g.caloInMin > 0 &&
+    g.caloInMax >= g.caloInMin &&
+    getEffectiveProteinTarget(g as UserGoals) !== null
+  );
+}
+
+export function hasMacroRangesConfigured(g?: Partial<UserGoals> | null): boolean {
+  if (!g) return false;
+  const hasRange = (minVal?: number | null, maxVal?: number | null) =>
+    typeof minVal === 'number' &&
+    typeof maxVal === 'number' &&
+    Number.isFinite(minVal) &&
+    Number.isFinite(maxVal) &&
+    minVal >= 0 &&
+    maxVal >= minVal;
+  const hasFiberMin =
+    typeof g.fiberMin === 'number' && Number.isFinite(g.fiberMin) && g.fiberMin >= 0;
+  const validFiberMax =
+    g.fiberMax === undefined ||
+    g.fiberMax === null ||
+    (typeof g.fiberMax === 'number' &&
+      Number.isFinite(g.fiberMax) &&
+      hasFiberMin &&
+      g.fiberMax >= (g.fiberMin as number));
+
+  return (
+    hasRange(g.proteinMin, g.proteinMax) &&
+    hasRange(g.carbsMin, g.carbsMax) &&
+    hasRange(g.fatsMin, g.fatsMax) &&
+    hasFiberMin &&
+    validFiberMax
+  );
+}
+
+function isMealHomeCooked(meal: MealEntry): boolean {
+  if (typeof meal.isHomeCooked === 'boolean') return meal.isHomeCooked;
+  return meal.method === 'recipe';
+}
+
+function normalizeWorkoutDurationSec(val: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (n <= 300 && Number.isInteger(n)) return n * 60;
+  return Math.round(n);
+}
+
+export interface DeduplicatedWorkoutRecord {
+  id: string;
+  date: string;
+  durationSeconds: number;
+  calories: number;
+  source: NonNullable<WorkoutSession['source']>;
+  sportCode: NormalizedActivityCode | null;
+  startedAt?: string;
+}
+
+function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWorkoutRecord[] {
+  const byId = new Map<string, DeduplicatedWorkoutRecord>();
+  const fuzzyKeys = new Set<string>();
+
+  for (const log of uniqueLogsAsc) {
+    const rawSessions: WorkoutSession[] =
+      Array.isArray(log.workouts) && log.workouts.length > 0
+        ? log.workouts
+        : Number.isFinite(log.workoutDuration) && log.workoutDuration > 0
+        ? [
+            {
+              id: `wo-legacy-${log.date}`,
+              sportName: String(log.note || '')
+                .replace(/^WHOOP:\s*/i, '')
+                .replace(/^Demo:\s*/i, ''),
+              durationSeconds: normalizeWorkoutDurationSec(log.workoutDuration),
+              calories: Math.max(0, Number(log.workoutCalo) || 0),
+              source: log.whoopSyncedAt ? 'whoop' : 'manual',
+              startedAt: log.date,
+              completed: true,
+            },
+          ]
+        : [];
+
+    for (const session of rawSessions) {
+      if (!session || session.completed === false) continue;
+      const dur = normalizeWorkoutDurationSec(session.durationSeconds);
+      if (dur <= 0) continue;
+
+      const id = String(session.id || '').trim();
+      const sportCode = normalizeActivityType(session.sportName, session.sportCode);
+      const source = session.source || 'manual';
+      const calories = Math.max(0, Math.round(Number(session.calories) || 0));
+
+      if (id && byId.has(id)) continue;
+
+      // Cross-source duplicate guard: same date + exact duration + same sport + same startedAt timestamp (or identical external copy without distinct start time)
+      const startBucket =
+        session.startedAt && session.startedAt.length > 10
+          ? String(Math.floor(new Date(session.startedAt).getTime() / 60000))
+          : 'no-ts';
+      const fuzzyKey = `${log.date}|${dur}|${sportCode || 'none'}|${calories}|${startBucket}`;
+      if (fuzzyKeys.has(fuzzyKey)) continue;
+
+      fuzzyKeys.add(fuzzyKey);
+      const finalId = id || `${log.date}-${fuzzyKeys.size}`;
+      byId.set(finalId, {
+        id: finalId,
+        date: log.date,
+        durationSeconds: dur,
+        calories,
+        source,
+        sportCode,
+        startedAt: session.startedAt,
+      });
+    }
   }
 
+  return Array.from(byId.values());
+}
+
+function deduplicateCustomLibraryItems(items: FoodItem[]): FoodItem[] {
+  const validMap = new Map<string, FoodItem>();
+  for (const item of items) {
+    if (!item || !item.isCustom) continue;
+    const name = String(item.name || '').trim();
+    if (!name) continue;
+    const nums = [
+      item.caloriesPer100g,
+      item.proteinPer100g,
+      item.carbsPer100g,
+      item.fatsPer100g,
+      item.fiberPer100g,
+    ];
+    if (nums.some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0)) continue;
+
+    const stableKey = String(item.linkedObjectId || item.id || '').trim();
+    if (!stableKey || validMap.has(stableKey)) continue;
+    validMap.set(stableKey, item);
+  }
+  return Array.from(validMap.values());
+}
+
+function computeCalendarOneYearAnniversary(dateStr: string): string {
+  const [yStr, mStr, dStr] = dateStr.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  const targetYear = y + 1;
+  if (m === 2 && d === 29 && !isLeapYear(new Date(targetYear, 0, 1))) {
+    return `${targetYear}-02-28`;
+  }
+  return `${targetYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function computeIndependentLoggingStreak(datesAsc: string[]): { current: number; best: number } {
+  if (datesAsc.length === 0) return { current: 0, best: 0 };
   let best = 0;
   let run = 0;
-  let prevDate: Date | null = null;
-
-  for (const dStr of sortedAscDates) {
+  let prev: Date | null = null;
+  for (const d of datesAsc) {
     try {
-      const cur = parseISO(dStr);
-      if (prevDate && differenceInCalendarDays(cur, prevDate) === 1) {
+      const cur = parseISO(d);
+      if (prev && differenceInCalendarDays(cur, prev) === 1) {
         run += 1;
       } else {
         run = 1;
       }
       if (run > best) best = run;
-      for (const target of targets) {
-        if (run >= target && !milestoneDates[target]) {
-          milestoneDates[target] = dStr;
-        }
-      }
-      prevDate = cur;
+      prev = cur;
     } catch {
       run = 0;
-      prevDate = null;
+      prev = null;
     }
   }
-
-  return { current: run, best, milestoneDates };
+  return { current: run, best };
 }
 
-function computeCumulativeDates(
-  items: { date: string; delta: number }[],
-  targets: number[]
-): { total: number; milestoneDates: Record<number, string | undefined> } {
-  const milestoneDates: Record<number, string | undefined> = {};
-  let running = 0;
-  for (const item of items) {
-    running += item.delta;
-    for (const t of targets) {
-      if (running >= t && !milestoneDates[t]) {
-        milestoneDates[t] = item.date;
+function filterUniqueValidDailyLogs(logs: DailyLog[]): DailyLog[] {
+  const byDate = new Map<string, DailyLog>();
+  for (const log of logs) {
+    if (!log || typeof log !== 'object') continue;
+    if (log.deletedAt || log.timestampConfidence === 'sample') continue;
+    const date = String(log.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+
+    const existing = byDate.get(date);
+    if (!existing) {
+      byDate.set(date, log);
+    } else {
+      const existingTs = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+      const candidateTs = log.updatedAt ? new Date(log.updatedAt).getTime() : 0;
+      if (candidateTs >= existingTs) {
+        byDate.set(date, log);
       }
     }
   }
-  return { total: Math.max(0, Math.round(running)), milestoneDates };
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-interface TrackTierSpec {
-  trackId: string;
-  category: BadgeCategory;
-  currentValue: number;
-  targets: number[];
-  tones: WhoopBadgeTone[];
-  icons: BadgeIconKey[];
-  milestoneDates: Record<number, string | undefined>;
-  repeatable?: boolean;
-  capped?: boolean;
-  makeCopy: (target: number, level: number) => {
-    title: string;
-    subtitle: string;
-    heroMetric: string;
-    progressLabel: string;
+function getMondayWeekRange(dateStr: string): { weekStart: string; weekEnd: string } {
+  const dt = parseISO(dateStr);
+  const ws = startOfWeek(dt, { weekStartsOn: 1 });
+  const we = addDays(ws, 6);
+  return {
+    weekStart: format(ws, 'yyyy-MM-dd'),
+    weekEnd: format(we, 'yyyy-MM-dd'),
   };
 }
 
-const PERPETUAL_RESERVE_ICONS: BadgeIconKey[] = [
-  'cat',
-  'dog',
-  'turtle',
-  'rabbit',
-  'paw-print',
-  'feather',
-  'landmark',
-  'hexagon',
-  'octagon',
-  'pentagon',
-  'dna',
-  'brain',
-  'radar',
-  'satellite',
-  'sunset',
-  'snowflake',
-  'hammer',
-  'pickaxe',
-  'badge',
-  'thumbs-up',
-  'party-popper',
-  'utensils',
-  'flower',
-  'leaf',
-  'clover',
-];
-
-function expandTrackBadges(
-  spec: TrackTierSpec,
-  usedIcons: Set<BadgeIconKey>,
-  reserveOffset = 0
-): AchievementBadge[] {
-  return spec.targets.map((target, idx) => {
-    const level = idx + 1;
-    const unlocked = spec.currentValue >= target;
-    const copy = spec.makeCopy(target, level);
-    const tone = spec.tones[idx % spec.tones.length];
-
-    let chosenIcon = spec.icons[idx];
-    if (!chosenIcon || usedIcons.has(chosenIcon)) {
-      const rotatedReserve = [
-        ...PERPETUAL_RESERVE_ICONS.slice(reserveOffset % PERPETUAL_RESERVE_ICONS.length),
-        ...PERPETUAL_RESERVE_ICONS.slice(0, reserveOffset % PERPETUAL_RESERVE_ICONS.length),
-      ];
-      chosenIcon =
-        rotatedReserve.find(ic => !usedIcons.has(ic)) ||
-        spec.icons[idx % spec.icons.length];
-    }
-    usedIcons.add(chosenIcon);
-
-    return {
-      id: `${spec.trackId}-${target}`,
-      trackId: spec.trackId,
-      level,
-      category: spec.category,
-      shape: CATEGORY_SHAPE_MAP[spec.category],
-      tone,
-      iconKey: chosenIcon,
-      title: copy.title,
-      subtitle: copy.subtitle,
-      heroMetric: copy.heroMetric,
-      unlocked,
-      progressPct: Math.min(100, Math.round((spec.currentValue / target) * 100)),
-      progressLabel: copy.progressLabel,
-      unlockedDate: spec.milestoneDates[target],
-      repeatable: spec.repeatable,
-      repeatCount: spec.repeatable ? spec.currentValue : undefined,
-      capped: spec.capped,
-    };
-  });
-}
-
 /**
- * Evaluates healthy, upgradable & repeatable achievement tracks plus Notable Stats
- * from DailyLogs, UserProfile, and user-configured UserGoals.
- * Energy balance avoids competitive deficit escalation and caps deficit streaks at 30 days.
+ * Evaluates the 79-milestone achievement catalog (12 chains / 68 levels + 11 special badges).
+ * Accepts either EvaluateBadgesOptions or legacy positional arguments cleanly.
  */
 export function evaluateBadges(
-  logs: DailyLog[],
-  profile?: Partial<UserProfile> | null,
-  language: Language = 'vi',
-  customFoodsCount?: number,
-  goals?: Partial<UserGoals> | null
+  inputOrLogs: EvaluateBadgesOptions | DailyLog[],
+  legacyProfile?: Partial<UserProfile> | null,
+  legacyLanguage: Language = 'vi',
+  legacyCustomFoodsCount?: number,
+  legacyGoals?: Partial<UserGoals> | null
 ): AchievementSummary {
+  const opts: EvaluateBadgesOptions = Array.isArray(inputOrLogs)
+    ? {
+        logs: inputOrLogs,
+        profile: legacyProfile,
+        language: legacyLanguage,
+        goals: legacyGoals,
+        customFoods:
+          typeof legacyCustomFoodsCount === 'number'
+            ? Array.from({ length: Math.max(0, legacyCustomFoodsCount) }, (_, idx) => ({
+                id: `synthetic-custom-${idx}`,
+                name: `Item ${idx + 1}`,
+                category: 'dish',
+                servingLabel: '1 serving',
+                servingGrams: 100,
+                caloriesPer100g: 100,
+                proteinPer100g: 10,
+                carbsPer100g: 10,
+                fatsPer100g: 2,
+                fiberPer100g: 1,
+                isCustom: true,
+              }))
+            : undefined,
+        persistState: false,
+      }
+    : inputOrLogs;
+
+  const language = opts.language ?? 'vi';
   const isVI = language === 'vi';
-  const fmtNum = (n: number) => Math.round(n).toLocaleString(isVI ? 'vi-VN' : 'en-US');
-  const dayUnit = isVI ? 'ngày' : 'days';
-  const timesUnit = isVI ? 'lần' : 'times';
-  const mealUnit = isVI ? 'bữa' : 'meals';
+  const todayLocalStr = opts.todayStr || getLocalTodayDateStr();
+  const goalHistory = opts.goalHistory ?? (typeof localStorage !== 'undefined' ? getGoalHistory() : []);
+  const hasExplicit =
+    opts.hasExplicitGoals ??
+    (Boolean(opts.goals?.isConfigured) ||
+      Boolean(opts.goals && (opts.goals.caloInMin !== undefined || opts.goals.proteinMin !== undefined || opts.goals.targetProtein)) ||
+      (typeof localStorage !== 'undefined' ? hasExplicitSavedGoals() : false));
+  const fallbackGoals = hasExplicit ? opts.goals : null;
 
-  const activeLogs = logs
-    .filter(l => !l.deletedAt)
-    .slice()
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const rawCustomFoods =
+    opts.customFoods ?? (typeof localStorage !== 'undefined' ? getCustomFoods() : []);
+  const customLibraryItems = deduplicateCustomLibraryItems(rawCustomFoods);
 
-  const completeLogs = activeLogs.filter(l => hasCompleteEnergyBalanceData(l));
-  const nutritionLogs = activeLogs.filter(l => hasRecordedNutrition(l));
-  const deficitDays = completeLogs.filter(l => l.caloIn <= l.caloOut);
-  const workoutDays = activeLogs.filter(l => l.workoutDuration > 0 || l.workoutCalo > 0);
-  const resolvedCustomCount =
-    typeof customFoodsCount === 'number'
-      ? Math.max(0, customFoodsCount)
-      : typeof localStorage !== 'undefined'
-      ? getCustomFoods().length
-      : 0;
+  const persistEnabled =
+    opts.persistState !== undefined ? opts.persistState : typeof localStorage !== 'undefined';
+  const initialState: AchievementPersistedState =
+    opts.persistedState ??
+    (typeof localStorage !== 'undefined'
+      ? getStoredAchievementState()
+      : {
+          schemaVersion: 2,
+          legacyArchivedBadges: [],
+          unlocks: {},
+          events: {},
+        });
 
-  // User-configured goals with healthy defaults
-  const refWeight = profile?.weight && profile.weight > 0 ? profile.weight : 54;
-  const targetCaloIn =
-    goals?.targetCaloIn && goals.targetCaloIn > 0 ? goals.targetCaloIn : 1300;
-  const targetProtein =
-    goals?.targetProtein && goals.targetProtein > 0
-      ? goals.targetProtein
-      : Math.max(80, Math.round(refWeight * 1.5));
-  const targetCarbs =
-    goals?.targetCarbs && goals.targetCarbs > 0 ? goals.targetCarbs : 140;
-  const targetFats =
-    goals?.targetFats && goals.targetFats > 0 ? goals.targetFats : 60;
-  const targetFiber =
-    goals?.targetFiber && goals.targetFiber > 0 ? goals.targetFiber : 20;
-  const targetWorkoutMinutes =
-    goals?.targetWorkoutMinutes && goals.targetWorkoutMinutes > 0
-      ? goals.targetWorkoutMinutes
-      : 45;
+  const nextState: AchievementPersistedState = {
+    schemaVersion: 2,
+    migratedFromLegacyAt: initialState.migratedFromLegacyAt || new Date().toISOString(),
+    legacyArchivedBadges: [...initialState.legacyArchivedBadges],
+    unlocks: { ...initialState.unlocks },
+    events: { ...initialState.events },
+  };
+  let stateDirty = !initialState.migratedFromLegacyAt;
 
-  // 1. Consistent Logging Habit (Upgradable starting at 10 -> 21 -> 30 -> 60 -> 90...)
-  const preliminaryNutritionStreak = computeStreakDates(
-    nutritionLogs.map(l => l.date),
-    []
-  ).best;
-  const nutritionHabitTargets = buildEndlessTargets(
-    [10, 21, 30, 60, 90, 180, 365],
-    preliminaryNutritionStreak,
-    90
+  // Deduplicate & validate logs (local date unique, excludes sample & deleted)
+  const uniqueLogsAsc = filterUniqueValidDailyLogs(opts.logs);
+  const closedLogsAsc = uniqueLogsAsc.filter(l => l.date < todayLocalStr);
+
+  // ================= A. NUTRITION CHAINS (CLOSED DAYS ONLY) =================
+  const targetHitDates: string[] = [];
+  const perfectBalanceDates: string[] = [];
+  const proteinFoundationDates: string[] = [];
+
+  for (const log of closedLogsAsc) {
+    const g = resolveGoalsForDateStrict(log.date, fallbackGoals, goalHistory);
+    if (!g) continue;
+
+    // A3. Nền tảng đạm (only requires valid nutrition record + valid protein & day's protein target)
+    const proteinTarget = getEffectiveProteinTarget(g);
+    if (
+      hasRecordedNutrition(log) &&
+      typeof log.protein === 'number' &&
+      Number.isFinite(log.protein) &&
+      log.protein >= 0 &&
+      proteinTarget !== null &&
+      log.protein >= proteinTarget
+    ) {
+      proteinFoundationDates.push(log.date);
+    }
+
+    // Check completeness of required macros/calories without coercing missing values to 0
+    if (!hasCompleteNutritionMetrics(log)) continue;
+
+    // A1. Chạm đích (Calo within configured [caloInMin, caloInMax] & Protein >= target)
+    if (hasCalorieTargetConfigured(g) && proteinTarget !== null) {
+      if (
+        log.caloIn >= (g.caloInMin as number) &&
+        log.caloIn <= (g.caloInMax as number) &&
+        log.protein >= proteinTarget
+      ) {
+        targetHitDates.push(log.date);
+      }
+    }
+
+    // A2. Cân bằng hoàn hảo (all 4 macros within individually configured inclusive bounds)
+    if (hasMacroRangesConfigured(g)) {
+      const okProtein =
+        log.protein >= (g.proteinMin as number) && log.protein <= (g.proteinMax as number);
+      const okCarbs =
+        log.carbs >= (g.carbsMin as number) && log.carbs <= (g.carbsMax as number);
+      const okFats = log.fats >= (g.fatsMin as number) && log.fats <= (g.fatsMax as number);
+      const okFiber =
+        log.fiber >= (g.fiberMin as number) &&
+        (g.fiberMax === undefined || g.fiberMax === null || log.fiber <= g.fiberMax);
+
+      if (okProtein && okCarbs && okFats && okFiber) {
+        perfectBalanceDates.push(log.date);
+      }
+    }
+  }
+
+  // Check current goal configuration state to guide users when ranges are missing
+  const latestConfiguredGoals =
+    (goalHistory.length > 0 ? goalHistory[0].goals : null) ??
+    (hasExplicit ? (opts.goals as UserGoals) : null);
+
+  const needsCaloTargetConfig = !hasCalorieTargetConfigured(latestConfiguredGoals);
+  const needsMacroRangesConfig = !hasMacroRangesConfigured(latestConfiguredGoals);
+  const needsProteinConfig = getEffectiveProteinTarget(latestConfiguredGoals) === null;
+
+  // ================= B. TRACKING HABITS =================
+  const dailyMarkDates = uniqueLogsAsc
+    .filter(l => {
+      if (!hasRecordedNutrition(l)) return false;
+      const fields = [l.caloIn, l.protein, l.carbs, l.fats, l.fiber];
+      return fields.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+    })
+    .map(l => l.date);
+
+  const loggingStreak = computeIndependentLoggingStreak(dailyMarkDates);
+
+  const completeDayDates = closedLogsAsc
+    .filter(l => evaluateDayDataStatus(l, todayLocalStr).code === 'complete')
+    .map(l => l.date);
+
+  // Giữ nhịp: Monday–Sunday completed weeks with >= 5 distinct dailyMarkDates
+  const weekBuckets = new Map<string, { weekEnd: string; days: Set<string> }>();
+  for (const dStr of dailyMarkDates) {
+    const { weekStart, weekEnd } = getMondayWeekRange(dStr);
+    const cur = weekBuckets.get(weekStart) || { weekEnd, days: new Set<string>() };
+    cur.days.add(dStr);
+    weekBuckets.set(weekStart, cur);
+  }
+  const completedRhythmWeekDates: string[] = [];
+  const sortedWeeks = Array.from(weekBuckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [, info] of sortedWeeks) {
+    if (info.weekEnd < todayLocalStr && info.days.size >= 5) {
+      completedRhythmWeekDates.push(info.weekEnd);
+    }
+  }
+  const currentWeekRange = getMondayWeekRange(todayLocalStr);
+  const currentWeekProgressDays = weekBuckets.get(currentWeekRange.weekStart)?.days.size ?? 0;
+
+  // ================= C. ACTIVITY & WORKOUT =================
+  const dedupedWorkouts = extractDeduplicatedWorkouts(uniqueLogsAsc);
+  const workoutSessionDates = dedupedWorkouts.map(w => w.date);
+
+  const activeDayDateSet = new Set<string>();
+  const activeDayDates: string[] = [];
+  for (const w of dedupedWorkouts) {
+    if (!activeDayDateSet.has(w.date)) {
+      activeDayDateSet.add(w.date);
+      activeDayDates.push(w.date);
+    }
+  }
+
+  const activityTypeSet = new Set<NormalizedActivityCode>();
+  const activityTypeDates: string[] = [];
+  for (const w of dedupedWorkouts) {
+    if (w.sportCode && !activityTypeSet.has(w.sportCode)) {
+      activityTypeSet.add(w.sportCode);
+      activityTypeDates.push(w.date);
+    }
+  }
+  const activityTypes = Array.from(activityTypeSet);
+  const activityTypeLabels = activityTypes.map(code =>
+    isVI ? ACTIVITY_LABELS[code].vi : ACTIVITY_LABELS[code].en
   );
-  const nutritionHabitStreak = computeStreakDates(
-    nutritionLogs.map(l => l.date),
-    nutritionHabitTargets
-  );
 
-  // 2. Balance / Deficit Streak — strictly capped at max 30 days (no unhealthy long-term deficit race)
-  const deficitStreakTargets = [3, 7, 14, 21, 30];
-  const deficitStreak = computeStreakDates(
-    deficitDays.map(l => l.date),
-    deficitStreakTargets
-  );
-  const cappedDeficitBest = Math.min(deficitStreak.best, 30);
+  let totalWorkoutSeconds = 0;
+  const hourMilestonesDate: Record<number, string> = {};
+  for (const w of dedupedWorkouts) {
+    totalWorkoutSeconds += w.durationSeconds;
+    const hoursSoFar = totalWorkoutSeconds / 3600;
+    for (const targetHours of [5, 10, 25, 50, 100]) {
+      if (totalWorkoutSeconds >= targetHours * 3600 && !hourMilestonesDate[targetHours]) {
+        hourMilestonesDate[targetHours] = w.date;
+      }
+    }
+  }
+  const exactWorkoutHours = totalWorkoutSeconds / 3600;
+  const totalWorkoutHours = Math.floor(exactWorkoutHours * 10) / 10;
 
-  // 3. Personal Nutrition Goal Aligned Days (calories within balanced +/-15% around goal & protein >= 90% goal)
-  const goalNutritionDays = nutritionLogs.filter(
+  // ================= D. KITCHEN & FOOD LIBRARY =================
+  const seenMealIds = new Set<string>();
+  const homeCookedMealDates: string[] = [];
+  const foodMealCounts = new Map<string, { mealIds: Set<string>; fifthDate?: string }>();
+
+  for (const log of uniqueLogsAsc) {
+    if (!Array.isArray(log.meals)) continue;
+    for (const meal of log.meals) {
+      if (!meal || !meal.id) continue;
+      if (!seenMealIds.has(meal.id)) {
+        seenMealIds.add(meal.id);
+        if (isMealHomeCooked(meal)) {
+          homeCookedMealDates.push(log.date);
+        }
+      }
+      if (meal.sourceFoodId) {
+        const entry = foodMealCounts.get(meal.sourceFoodId) || {
+          mealIds: new Set<string>(),
+        };
+        if (!entry.mealIds.has(meal.id)) {
+          entry.mealIds.add(meal.id);
+          if (entry.mealIds.size === 5 && !entry.fifthDate) {
+            entry.fifthDate = log.date;
+          }
+          foodMealCounts.set(meal.sourceFoodId, entry);
+        }
+      }
+    }
+  }
+
+  // Evaluate all 12 chains (68 tiers)
+  const metricValuesMap: Record<
+    string,
+    {
+      value: number;
+      displayValue: string;
+      milestoneDateForIndex: (idx: number, target: number) => string | undefined;
+      needsConfig?: boolean;
+      configHint?: string;
+      extraContext?: string;
+    }
+  > = {
+    'target-hit': {
+      value: targetHitDates.length,
+      displayValue: String(targetHitDates.length),
+      milestoneDateForIndex: (_idx, target) => targetHitDates[target - 1],
+      needsConfig: needsCaloTargetConfig,
+      configHint: needsCaloTargetConfig
+        ? isVI
+          ? 'Thiết lập khoảng Calo & Protein trong Mục tiêu cá nhân'
+          : 'Configure Calorie range & Protein in Personal Goals'
+        : undefined,
+    },
+    'perfect-balance': {
+      value: perfectBalanceDates.length,
+      displayValue: String(perfectBalanceDates.length),
+      milestoneDateForIndex: (_idx, target) => perfectBalanceDates[target - 1],
+      needsConfig: needsMacroRangesConfig,
+      configHint: needsMacroRangesConfig
+        ? isVI
+          ? 'Thiết lập khoảng 4 nhóm chất trong Mục tiêu cá nhân'
+          : 'Configure all 4 macro ranges in Personal Goals'
+        : undefined,
+    },
+    'protein-foundation': {
+      value: proteinFoundationDates.length,
+      displayValue: String(proteinFoundationDates.length),
+      milestoneDateForIndex: (_idx, target) => proteinFoundationDates[target - 1],
+      needsConfig: needsProteinConfig,
+      configHint: needsProteinConfig
+        ? isVI
+          ? 'Thiết lập mục tiêu Protein cá nhân'
+          : 'Set your personal protein target'
+        : undefined,
+    },
+    'daily-mark': {
+      value: dailyMarkDates.length,
+      displayValue: String(dailyMarkDates.length),
+      milestoneDateForIndex: (_idx, target) => dailyMarkDates[target - 1],
+    },
+    'complete-day': {
+      value: completeDayDates.length,
+      displayValue: String(completeDayDates.length),
+      milestoneDateForIndex: (_idx, target) => completeDayDates[target - 1],
+    },
+    'keep-rhythm': {
+      value: completedRhythmWeekDates.length,
+      displayValue: String(completedRhythmWeekDates.length),
+      milestoneDateForIndex: (_idx, target) => completedRhythmWeekDates[target - 1],
+      extraContext: isVI
+        ? `Tuần này: ${currentWeekProgressDays}/5 ngày`
+        : `This week: ${currentWeekProgressDays}/5 days`,
+    },
+    'in-the-groove': {
+      value: dedupedWorkouts.length,
+      displayValue: String(dedupedWorkouts.length),
+      milestoneDateForIndex: (_idx, target) => workoutSessionDates[target - 1],
+    },
+    'always-moving': {
+      value: activeDayDates.length,
+      displayValue: String(activeDayDates.length),
+      milestoneDateForIndex: (_idx, target) => activeDayDates[target - 1],
+    },
+    'versatile-mover': {
+      value: activityTypes.length,
+      displayValue: String(activityTypes.length),
+      milestoneDateForIndex: (_idx, target) => activityTypeDates[target - 1],
+      extraContext:
+        activityTypeLabels.length > 0
+          ? activityTypeLabels.join(' · ')
+          : isVI
+          ? 'Chưa ghi nhận loại hoạt động cụ thể'
+          : 'No categorized activities yet',
+    },
+    'long-distance': {
+      value: exactWorkoutHours,
+      displayValue: `${totalWorkoutHours}`,
+      milestoneDateForIndex: (_idx, target) => hourMilestonesDate[target],
+    },
+    'head-chef': {
+      value: homeCookedMealDates.length,
+      displayValue: String(homeCookedMealDates.length),
+      milestoneDateForIndex: (_idx, target) => homeCookedMealDates[target - 1],
+    },
+    'flavor-library': {
+      value: customLibraryItems.length,
+      displayValue: String(customLibraryItems.length),
+      milestoneDateForIndex: () => undefined, // No artificial past date if creation dates aren't tracked cleanly
+    },
+  };
+
+  const nowIso = new Date().toISOString();
+  const chains: ChainEvaluationSummary[] = [];
+  const allBadges: AchievementBadge[] = [];
+
+  for (const cfg of BADGE_CHAINS) {
+    const metric = metricValuesMap[cfg.id];
+    const title = isVI ? cfg.titleVi : cfg.titleEn;
+    const shortDesc = isVI ? cfg.shortDescVi : cfg.shortDescEn;
+    const criteriaDetail = isVI ? cfg.criteriaDetailVi : cfg.criteriaDetailEn;
+    const unitLabel = isVI ? cfg.unitVi : cfg.unitEn;
+    const maxLevel = cfg.targets.length;
+
+    const tiers: AchievementBadge[] = cfg.targets.map((target, idx) => {
+      const level = idx + 1;
+      const tierId = `${cfg.id}-${target}`;
+      const achievedInLiveData = metric.value >= target;
+      const prevUnlock = nextState.unlocks[tierId];
+      const computedDate = achievedInLiveData
+        ? metric.milestoneDateForIndex(idx, target)
+        : undefined;
+
+      if (achievedInLiveData && !prevUnlock) {
+        nextState.unlocks[tierId] = {
+          id: tierId,
+          chainId: cfg.id,
+          level,
+          unlockedAt: nowIso,
+          ...(computedDate ? { achievedDate: computedDate } : {}),
+        };
+        stateDirty = true;
+      }
+
+      const persisted = nextState.unlocks[tierId];
+      const unlocked = achievedInLiveData || Boolean(persisted);
+      const shownValRaw = Math.min(metric.value, target);
+      const shownValDisplay =
+        cfg.id === 'long-distance'
+          ? Math.floor(shownValRaw * 10) / 10
+          : shownValRaw;
+      const progressPct = Math.min(100, Math.round((shownValRaw / target) * 100));
+
+      return {
+        id: tierId,
+        trackId: cfg.id,
+        level,
+        maxLevel,
+        target,
+        currentValue: metric.value,
+        category: cfg.group,
+        shape: cfg.shape,
+        tone: cfg.tone,
+        iconKey: cfg.iconKey,
+        title,
+        subtitle: shortDesc,
+        criteriaDetail,
+        unitLabel,
+        heroMetric: `${target} ${unitLabel.toUpperCase()}`,
+        unlocked,
+        achievedInLiveData,
+        progressPct,
+        progressLabel: `${shownValDisplay}/${target} ${unitLabel}`,
+        unlockedDate: persisted?.achievedDate ?? computedDate,
+        unlockedAt: persisted?.unlockedAt,
+        needsConfig: metric.needsConfig,
+        configHint: metric.configHint,
+      };
+    });
+
+    allBadges.push(...tiers);
+
+    const unlockedTiers = tiers.filter(t => t.unlocked);
+    const highestUnlocked = unlockedTiers.length > 0 ? unlockedTiers[unlockedTiers.length - 1] : null;
+    const nextTier = tiers.find(t => !t.unlocked) || null;
+    const currentBadge = highestUnlocked || tiers[0];
+
+    chains.push({
+      config: cfg,
+      group: cfg.group,
+      title,
+      shortDesc,
+      criteriaDetail,
+      unitLabel,
+      currentValue: metric.value,
+      currentDisplayValue: metric.displayValue,
+      highestUnlockedLevel: highestUnlocked ? highestUnlocked.level : 0,
+      maxLevel,
+      isCompleted: unlockedTiers.length === maxLevel,
+      needsConfig: Boolean(metric.needsConfig),
+      configHint: metric.configHint,
+      currentBadge,
+      nextTier,
+      tiers,
+      extraContext: metric.extraContext,
+    });
+  }
+
+  // ================= 11 SPECIAL BADGES =================
+  const validActivityLogs = uniqueLogsAsc.filter(
     l =>
-      l.caloIn >= targetCaloIn * 0.85 &&
-      l.caloIn <= targetCaloIn * 1.15 &&
-      l.protein >= targetProtein * 0.9
+      hasRecordedNutrition(l) ||
+      (Number.isFinite(l.workoutDuration) && l.workoutDuration > 0) ||
+      (Number.isFinite(l.caloOut) && l.caloOut > 0 && l.tdeeSource !== 'estimated')
   );
-  const goalNutritionTargets = buildEndlessTargets(
-    [1, 3, 7, 14, 21, 30, 60, 90],
-    goalNutritionDays.length,
-    30
-  );
-  const goalNutritionDates: Record<number, string | undefined> = {};
-  for (const t of goalNutritionTargets) {
-    if (goalNutritionDays[t - 1]) goalNutritionDates[t] = goalNutritionDays[t - 1].date;
+  const firstValidLogDate = validActivityLogs[0]?.date;
+
+  // Comeback: >= 7 consecutive full days without valid nutrition before returning
+  let comebackDate: string | undefined;
+  for (let i = 1; i < dailyMarkDates.length; i += 1) {
+    const gap = differenceInCalendarDays(
+      parseISO(dailyMarkDates[i]),
+      parseISO(dailyMarkDates[i - 1])
+    );
+    if (gap >= 8) {
+      comebackDate = dailyMarkDates[i];
+      break;
+    }
   }
 
-  // 4. Macro Goal Harmony Days (hitting all 4 macro targets without overeating > target + 15g)
-  const MACRO_GOAL_OVERAGE_CAP_G = 15;
-  const goalMacroDays = nutritionLogs.filter(
+  // Home kitchen unlock: at least 1 complete valid homemade recipe in library
+  const hasCompleteHomeRecipe = customLibraryItems.some(
+    f =>
+      f.isRecipe === true &&
+      f.isHomeCooked !== false &&
+      Boolean(f.name?.trim()) &&
+      ((Array.isArray(f.recipeIngredients) && f.recipeIngredients.length > 0) ||
+        f.caloriesPer100g >= 0)
+  );
+
+  // Signature dish: same sourceFoodId logged across >= 5 distinct meals
+  let signatureDishDate: string | undefined;
+  for (const entry of foodMealCounts.values()) {
+    if (entry.mealIds.size >= 5) {
+      signatureDishDate = entry.fifthDate;
+      break;
+    }
+  }
+
+  // Analyst: event recorded for a real completed month report
+  const analystEvent = nextState.events.analystCompletedMonth;
+  const hasAnalyst = Boolean(analystEvent?.monthKey);
+
+  // Connected: real data sync from connected device/service (not OAuth connect alone or manual)
+  const realSyncedLog = uniqueLogsAsc.find(
     l =>
-      l.protein >= targetProtein &&
-      l.protein <= targetProtein + MACRO_GOAL_OVERAGE_CAP_G &&
-      l.carbs >= targetCarbs &&
-      l.carbs <= targetCarbs + MACRO_GOAL_OVERAGE_CAP_G &&
-      l.fats >= targetFats &&
-      l.fats <= targetFats + MACRO_GOAL_OVERAGE_CAP_G &&
-      l.fiber >= targetFiber &&
-      l.fiber <= targetFiber + MACRO_GOAL_OVERAGE_CAP_G
+      Boolean(l.whoopSyncedAt) ||
+      l.tdeeSource === 'whoop' ||
+      (Array.isArray(l.workouts) &&
+        l.workouts.some(w => {
+          const src = String(w.source || '');
+          return src === 'whoop' || src === 'garmin' || src === 'apple_health' || src === 'strava';
+        }))
   );
-  const goalMacroTargets = buildEndlessTargets(
-    [1, 3, 7, 14, 30, 60],
-    goalMacroDays.length,
-    30
-  );
-  const goalMacroDates: Record<number, string | undefined> = {};
-  for (const t of goalMacroTargets) {
-    if (goalMacroDays[t - 1]) goalMacroDates[t] = goalMacroDays[t - 1].date;
-  }
+  const connectedEvent = nextState.events.connectedSyncSuccess;
+  const hasConnectedSync = Boolean(connectedEvent || realSyncedLog);
 
-  // 5. Home-Cooked Raw-Ingredient Recipe Meals (encourages cooking with fresh ingredients at home)
-  const recipeMealDatesList: string[] = [];
-  for (const l of activeLogs) {
-    const countOnDay = (l.meals || []).filter(m => m.method === 'recipe').length;
-    for (let i = 0; i < countOnDay; i += 1) {
-      recipeMealDatesList.push(l.date);
-    }
-  }
-  const homeChefTargets = buildEndlessTargets(
-    [1, 5, 15, 30, 60, 100, 180, 365],
-    recipeMealDatesList.length,
-    100
-  );
-  const homeChefDates: Record<number, string | undefined> = {};
-  for (const t of homeChefTargets) {
-    if (recipeMealDatesList[t - 1]) homeChefDates[t] = recipeMealDatesList[t - 1];
-  }
-
-  // 6. Personal Food & Recipe Library — strictly capped at 50 items
-  const libraryTargets = [1, 3, 5, 10, 20, 35, 50];
-
-  // 7. Repeatable Single-Day Workout Burn (>= 300 kcal per day: Lv.1 = 1x, Lv.2 = 3x, Lv.3 = 5x...)
-  const burn300Days = activeLogs.filter(l => (l.workoutCalo || 0) >= 300);
-  const burn300Targets = buildEndlessTargets(
-    [1, 3, 5, 10, 20, 35, 50, 75, 100],
-    burn300Days.length,
-    25
-  );
-  const burn300Dates: Record<number, string | undefined> = {};
-  for (const t of burn300Targets) {
-    if (burn300Days[t - 1]) burn300Dates[t] = burn300Days[t - 1].date;
-  }
-
-  // 8. Repeatable Personal Workout Duration Goal (meeting user's targetWorkoutMinutes)
-  const targetWorkoutSec = targetWorkoutMinutes * 60;
-  const goalWorkoutDays = activeLogs.filter(l => (l.workoutDuration || 0) >= targetWorkoutSec);
-  const goalWorkoutTargets = buildEndlessTargets(
-    [1, 3, 5, 10, 20, 35, 50],
-    goalWorkoutDays.length,
-    25
-  );
-  const goalWorkoutDates: Record<number, string | undefined> = {};
-  for (const t of goalWorkoutTargets) {
-    if (goalWorkoutDays[t - 1]) goalWorkoutDates[t] = goalWorkoutDays[t - 1].date;
-  }
-
-  // 9. Active Training Streak
-  const preliminaryWorkoutStreak = computeStreakDates(
-    workoutDays.map(l => l.date),
-    []
-  ).best;
-  const workoutStreakTargets = buildEndlessTargets(
-    [3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365],
-    preliminaryWorkoutStreak,
-    90
-  );
-  const workoutStreak = computeStreakDates(
-    workoutDays.map(l => l.date),
-    workoutStreakTargets
-  );
-
-  // Neutral summary numbers (not an escalating deficit race)
-  const rawCumulativeDeficit = completeLogs.reduce(
-    (sum, l) => sum + (l.caloOut - l.caloIn),
-    0
-  );
-  const rawCumulativeWorkout = workoutDays.reduce(
-    (sum, l) => sum + (l.workoutCalo || 0),
-    0
-  );
-  const workoutBurnTargets = buildEndlessTargets(
-    [1000, 2500, 5000, 10000, 25000, 50000, 100000, 150000, 250000],
-    rawCumulativeWorkout,
-    100000
-  );
-  const workoutTotals = computeCumulativeDates(
-    workoutDays.map(l => ({ date: l.date, delta: l.workoutCalo || 0 })),
-    workoutBurnTargets
-  );
-
-  // Peak records
-  let maxBurnLog: DailyLog | null = null;
-  let longestWorkoutLog: DailyLog | null = null;
-
-  for (const log of activeLogs) {
-    if (!maxBurnLog || log.workoutCalo > maxBurnLog.workoutCalo) {
-      maxBurnLog = log;
-    }
-    if (!longestWorkoutLog || log.workoutDuration > longestWorkoutLog.workoutDuration) {
-      longestWorkoutLog = log;
+  // One year calendar anniversary from first valid log date (29/02 -> 28/02 on non-leap year)
+  let oneYearUnlockedDate: string | undefined;
+  if (firstValidLogDate) {
+    const anniv = computeCalendarOneYearAnniversary(firstValidLogDate);
+    if (todayLocalStr >= anniv) {
+      oneYearUnlockedDate = anniv;
     }
   }
 
-  const maxSingleBurn = maxBurnLog?.workoutCalo || 0;
-
-  // Protein consistency (using user goal)
-  const proteinGoalDays = activeLogs.filter(l => l.protein >= targetProtein);
-  const proteinTargets = buildEndlessTargets(
-    [5, 14, 30, 60, 90, 120, 180, 365],
-    proteinGoalDays.length,
-    180
+  // Meta badges strictly from the 12 new chains / 68 levels
+  const groupsWithUnlock = new Set(
+    chains.filter(c => c.highestUnlockedLevel > 0).map(c => c.group)
   );
-  const proteinDates: Record<number, string | undefined> = {};
-  for (const t of proteinTargets) {
-    if (proteinGoalDays[t - 1]) proteinDates[t] = proteinGoalDays[t - 1].date;
+  const hasGoldenMoment = groupsWithUnlock.size >= 4;
+  const hasCollector = chains.length === 12 && chains.every(c => c.highestUnlockedLevel >= 1);
+  const hasElite = chains.some(c => c.isCompleted);
+  const unlockedChainTiersCount = allBadges.filter(b => b.unlocked).length;
+  const hasCompleteCollection = unlockedChainTiersCount === allBadges.length && allBadges.length === 68;
+
+  const specialConditionMap: Record<string, { met: boolean; date?: string }> = {
+    'special-first-step': {
+      met: Boolean(firstValidLogDate),
+      date: firstValidLogDate,
+    },
+    'special-comeback': {
+      met: Boolean(comebackDate),
+      date: comebackDate,
+    },
+    'special-home-kitchen': {
+      met: hasCompleteHomeRecipe,
+    },
+    'special-signature-dish': {
+      met: Boolean(signatureDishDate),
+      date: signatureDishDate,
+    },
+    'special-analyst': {
+      met: hasAnalyst,
+      date: analystEvent?.triggeredAt?.slice(0, 10),
+    },
+    'special-connected': {
+      met: hasConnectedSync,
+      date: connectedEvent?.syncedAt?.slice(0, 10) || realSyncedLog?.date,
+    },
+    'special-one-year': {
+      met: Boolean(oneYearUnlockedDate),
+      date: oneYearUnlockedDate,
+    },
+    'special-golden-moment': {
+      met: hasGoldenMoment,
+    },
+    'special-collector': {
+      met: hasCollector,
+    },
+    'special-elite': {
+      met: hasElite,
+    },
+    'special-complete-collection': {
+      met: hasCompleteCollection,
+    },
+  };
+
+  const specialBadges: SpecialBadgeEvaluation[] = SPECIAL_BADGES.map(spec => {
+    const cond = specialConditionMap[spec.id] || { met: false };
+    const prev = nextState.unlocks[spec.id];
+    if (cond.met && !prev) {
+      nextState.unlocks[spec.id] = {
+        id: spec.id,
+        unlockedAt: nowIso,
+        ...(cond.date ? { achievedDate: cond.date } : {}),
+      };
+      stateDirty = true;
+    }
+    const persisted = nextState.unlocks[spec.id];
+    const unlocked = cond.met || Boolean(persisted);
+    return {
+      id: spec.id,
+      shape: spec.shape,
+      tone: spec.tone,
+      iconKey: spec.iconKey,
+      title: isVI ? spec.titleVi : spec.titleEn,
+      hint: isVI ? spec.hintVi : spec.hintEn,
+      conditionText: isVI ? spec.conditionVi : spec.conditionEn,
+      unlocked,
+      unlockedDate: persisted?.achievedDate ?? cond.date,
+      unlockedAt: persisted?.unlockedAt,
+      achievedInLiveData: cond.met,
+    };
+  });
+
+  if (persistEnabled && stateDirty) {
+    saveAchievementState(nextState);
   }
 
-  // Long-term complete days
-  const completeDayTargets = buildEndlessTargets(
-    [7, 14, 30, 60, 90, 120, 180, 270, 365, 500, 730, 1000],
-    completeLogs.length,
-    365
-  );
-  const completeDayDates: Record<number, string | undefined> = {};
-  for (const t of completeDayTargets) {
-    if (completeLogs[t - 1]) completeDayDates[t] = completeLogs[t - 1].date;
-  }
-
-  const usedIcons = new Set<BadgeIconKey>();
-
-  const badges: AchievementBadge[] = [
-    ...expandTrackBadges(
-      {
-        trackId: 'goal-nutrition-days',
-        category: 'deficit',
-        currentValue: goalNutritionDays.length,
-        targets: goalNutritionTargets,
-        tones: ['emerald', 'gold'],
-        icons: ['target', 'crosshair', 'award', 'star', 'gem', 'crown', 'sun', 'mountain'],
-        milestoneDates: goalNutritionDates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Đạt Mục Tiêu Calo & Đạm (${target} ngày)`
-            : `Nutrition Goal (${target}×)`,
-          subtitle: isVI
-            ? `Cấp ${level} · Ăn cân bằng quanh ${fmtNum(targetCaloIn)} kcal & ≥${Math.round(targetProtein * 0.9)}g đạm (${target} lần)`
-            : `Lv.${level} · Balanced ~${fmtNum(targetCaloIn)} kcal & protein goal (${target}×)`,
-          heroMetric: `${target} ${isVI ? 'NGÀY' : 'DAYS'}`,
-          progressLabel: `${Math.min(goalNutritionDays.length, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      0
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'goal-macro-balance',
-        category: 'deficit',
-        currentValue: goalMacroDays.length,
-        targets: goalMacroTargets,
-        tones: ['emerald', 'gold'],
-        icons: ['aperture', 'orbit', 'diamond', 'trophy', 'sparkles', 'rocket'],
-        milestoneDates: goalMacroDates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Cân Bằng 4 Nhóm Chất (${target} ngày)`
-            : `4-Macro Balance (${target}×)`,
-          subtitle: isVI
-            ? `Cấp ${level} · P/C/F/Xơ đạt mục tiêu và ≤ mục tiêu +${MACRO_GOAL_OVERAGE_CAP_G}g (${target} ngày)`
-            : `Lv.${level} · Hit P/C/F/Fiber goals within +${MACRO_GOAL_OVERAGE_CAP_G}g (${target}×)`,
-          heroMetric: `P·C·F × ${target}`,
-          progressLabel: `${Math.min(goalMacroDays.length, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      3
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'deficit-streak',
-        category: 'streak',
-        currentValue: cappedDeficitBest,
-        targets: deficitStreakTargets,
-        tones: ['emerald', 'gold'],
-        icons: ['flame', 'sunrise', 'sprout', 'compass', 'shield'],
-        milestoneDates: deficitStreak.milestoneDates,
-        capped: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Duy Trì Cân Bằng ${target} Ngày`
-            : `${target}-Day Healthy Balance`,
-          subtitle: isVI
-            ? `Cấp ${level} · Duy trì kiểm soát năng lượng lành mạnh (tối đa 30 ngày)`
-            : `Lv.${level} · Steady energy balance (capped at 30 days)`,
-          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
-          progressLabel: `${Math.min(cappedDeficitBest, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      6
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'home-chef',
-        category: 'longterm',
-        currentValue: recipeMealDatesList.length,
-        targets: homeChefTargets,
-        tones: ['gold', 'emerald'],
-        icons: ['chef-hat', 'utensils', 'salad', 'apple', 'wheat', 'cherry', 'nut', 'flower'],
-        milestoneDates: homeChefDates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Bếp Nhà Tự Nấu (${target} bữa)`
-            : `Home-Cooked Chef (${target})`,
-          subtitle: isVI
-            ? `Cấp ${level} · Nấu ${target} bữa từ nguyên liệu thô (mục Tự nấu)`
-            : `Lv.${level} · Cooked ${target} raw-ingredient meals at home`,
-          heroMetric: `${target} ${isVI ? 'BỮA' : 'MEALS'}`,
-          progressLabel: `${Math.min(recipeMealDatesList.length, target)}/${target} ${mealUnit}`,
-        }),
-      },
-      usedIcons,
-      9
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'nutrition-habit',
-        category: 'streak',
-        currentValue: nutritionHabitStreak.best,
-        targets: nutritionHabitTargets,
-        tones: ['emerald', 'gold'],
-        icons: ['lightbulb', 'timer', 'watch', 'calendar', 'clock', 'hourglass', 'milestone'],
-        milestoneDates: nutritionHabitStreak.milestoneDates,
-        makeCopy: (target, level) => ({
-          title: isVI ? `Nhật Ký Đều Đặn ${target} Ngày` : `${target}-Day Logging Habit`,
-          subtitle: isVI
-            ? `Cấp ${level} · Ghi chép dinh dưỡng ${target} ngày liên tiếp`
-            : `Lv.${level} · Logged nutrition ${target} consecutive days`,
-          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
-          progressLabel: `${Math.min(nutritionHabitStreak.best, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      12
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'workout-300-burn',
-        category: 'workout',
-        currentValue: burn300Days.length,
-        targets: burn300Targets,
-        tones: ['gold', 'emerald'],
-        icons: [
-          'zap',
-          'bolt',
-          'cloud-lightning',
-          'flashlight',
-          'activity',
-          'heart-pulse',
-          'gauge',
-          'battery-charging',
-          'tornado',
-        ],
-        milestoneDates: burn300Dates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Đốt ≥300 kcal/Ngày (${target} lần)`
-            : `300+ kcal Burn (${target}×)`,
-          subtitle: isVI
-            ? `Cấp ${level} · Tập luyện đốt ≥ 300 kcal trong 1 ngày (${target} lần)`
-            : `Lv.${level} · Burned ≥ 300 workout kcal in a day (${target}×)`,
-          heroMetric: `300+ × ${target}`,
-          progressLabel: `${Math.min(burn300Days.length, target)}/${target} ${timesUnit}`,
-        }),
-      },
-      usedIcons,
-      15
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'goal-workout-days',
-        category: 'workout',
-        currentValue: goalWorkoutDays.length,
-        targets: goalWorkoutTargets,
-        tones: ['gold', 'emerald'],
-        icons: ['dumbbell', 'footprints', 'bike', 'biceps-flexed', 'person-standing', 'medal', 'sword'],
-        milestoneDates: goalWorkoutDates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? `Đạt Mục Tiêu Tập (${target} lần)`
-            : `Workout Goal (${target}×)`,
-          subtitle: isVI
-            ? `Cấp ${level} · Tập ≥ ${targetWorkoutMinutes} phút theo mục tiêu (${target} lần)`
-            : `Lv.${level} · Trained ≥ ${targetWorkoutMinutes} min target (${target}×)`,
-          heroMetric: `${targetWorkoutMinutes}M × ${target}`,
-          progressLabel: `${Math.min(goalWorkoutDays.length, target)}/${target} ${timesUnit}`,
-        }),
-      },
-      usedIcons,
-      18
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'workout-streak',
-        category: 'workout',
-        currentValue: workoutStreak.best,
-        targets: workoutStreakTargets,
-        tones: ['gold', 'emerald'],
-        icons: [
-          'swords',
-          'anchor',
-          'ship',
-          'plane',
-          'wind',
-          'waves',
-          'atom',
-          'pyramid',
-          'castle',
-          'binoculars',
-          'telescope',
-        ],
-        milestoneDates: workoutStreak.milestoneDates,
-        makeCopy: (target, level) => ({
-          title: isVI ? `Chuỗi Vận Động ${target} Ngày` : `${target}-Day Active Streak`,
-          subtitle: isVI
-            ? `Cấp ${level} · ${target} ngày vận động liên tiếp`
-            : `Lv.${level} · ${target} consecutive active days`,
-          heroMetric: isVI ? `${target} BUỔI` : `${target} DAYS`,
-          progressLabel: `${Math.min(workoutStreak.best, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      20
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'workout-burn',
-        category: 'workout',
-        currentValue: workoutTotals.total,
-        targets: workoutBurnTargets,
-        tones: ['gold', 'emerald'],
-        icons: ['route', 'map-pin', 'flag', 'earth', 'globe', 'infinity', 'dna', 'brain', 'radar'],
-        milestoneDates: workoutTotals.milestoneDates,
-        makeCopy: (target, level) => ({
-          title: isVI ? `Tổng Đốt ${fmtNum(target)} kcal Tập` : `${fmtNum(target)} Workout Burn`,
-          subtitle: isVI
-            ? `Cấp ${level} · Calo tập luyện tích lũy`
-            : `Lv.${level} · Cumulative workout kcal`,
-          heroMetric: `${fmtNum(target)} KCAL`,
-          progressLabel: `${fmtNum(Math.min(workoutTotals.total, target))} / ${fmtNum(target)}`,
-        }),
-      },
-      usedIcons,
-      22
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'library-builder',
-        category: 'longterm',
-        currentValue: resolvedCustomCount,
-        targets: libraryTargets,
-        tones: ['gold', 'emerald'],
-        icons: ['palmtree', 'trees', 'tent', 'backpack', 'key', 'ribbon', 'landmark'],
-        milestoneDates: {},
-        capped: true,
-        makeCopy: (target, level) => ({
-          title: isVI ? `Kho Món Riêng (${target} món)` : `Personal Kitchen (${target})`,
-          subtitle: isVI
-            ? `Cấp ${level} · Tự lưu ${target} món cá nhân (tối đa 50 món)`
-            : `Lv.${level} · Saved ${target} custom foods (max 50)`,
-          heroMetric: isVI ? `${target} MÓN` : `${target} ITEMS`,
-          progressLabel: `${Math.min(resolvedCustomCount, target)}/${target}`,
-        }),
-      },
-      usedIcons,
-      24
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'protein-pro',
-        category: 'longterm',
-        currentValue: proteinGoalDays.length,
-        targets: proteinTargets,
-        tones: ['emerald', 'gold'],
-        icons: ['egg', 'fish', 'beef', 'wand-sparkles', 'satellite', 'clover', 'leaf', 'feather'],
-        milestoneDates: proteinDates,
-        repeatable: true,
-        makeCopy: (target, level) => ({
-          title: isVI ? `Đủ Đạm ${target} Ngày` : `${target}× Protein Target`,
-          subtitle: isVI
-            ? `Cấp ${level} · Đạt ≥ ${targetProtein}g đạm (${target} ngày)`
-            : `Lv.${level} · Hit ≥ ${targetProtein}g protein (${target}×)`,
-          heroMetric: `${targetProtein}G × ${target}`,
-          progressLabel: `${Math.min(proteinGoalDays.length, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      2
-    ),
-    ...expandTrackBadges(
-      {
-        trackId: 'complete-days',
-        category: 'longterm',
-        currentValue: completeLogs.length,
-        targets: completeDayTargets,
-        tones: ['gold', 'emerald'],
-        icons: [
-          'cat',
-          'dog',
-          'turtle',
-          'rabbit',
-          'paw-print',
-          'hexagon',
-          'octagon',
-          'pentagon',
-          'sunset',
-          'snowflake',
-          'hammer',
-          'pickaxe',
-        ],
-        milestoneDates: completeDayDates,
-        makeCopy: (target, level) => ({
-          title: isVI
-            ? target >= 365
-              ? `Đồng Hành ${target} Ngày (${Math.floor(target / 365)} Năm)`
-              : `Ghi Chép Đủ ${target} Ngày`
-            : target >= 365
-            ? `${target} Complete Days (${Math.floor(target / 365)}Y)`
-            : `${target} Complete Days`,
-          subtitle: isVI
-            ? `Cấp ${level} · Đủ dữ liệu Calo & WHOOP TDEE`
-            : `Lv.${level} · Full Nutrition & TDEE tracked`,
-          heroMetric: isVI ? `${target} NGÀY` : `${target} DAYS`,
-          progressLabel: `${Math.min(completeLogs.length, target)}/${target} ${dayUnit}`,
-        }),
-      },
-      usedIcons,
-      5
-    ),
-  ];
-
-  const trackIds = Array.from(new Set(badges.map(b => b.trackId)));
-  const unlockedTracksCount = trackIds.filter(tid =>
-    badges.some(b => b.trackId === tid && b.unlocked)
-  ).length;
-
-  const notableStats: NotableStatRecord[] = [
-    {
-      id: 'goal-aligned-days',
-      label: isVI ? 'Ngày đạt mục tiêu' : 'Goal-Aligned Days',
-      valueLabel: `${goalNutritionDays.length} ${dayUnit}`,
-      date: goalNutritionDays[goalNutritionDays.length - 1]?.date,
-      tone: 'emerald',
-      shape: 'hexagon',
-      iconKey: 'target',
-    },
-    {
-      id: 'home-cooked-meals',
-      label: isVI ? 'Bữa tự nấu bếp nhà' : 'Home-Cooked Meals',
-      valueLabel: `${recipeMealDatesList.length} ${mealUnit}`,
-      date: recipeMealDatesList[recipeMealDatesList.length - 1],
-      tone: 'emerald',
-      shape: 'shield',
-      iconKey: 'chef-hat',
-    },
-    {
-      id: 'peak-workout-burn',
-      label: isVI ? 'Buổi đốt calo cao nhất' : 'Peak Single-Day Burn',
-      valueLabel: `${fmtNum(maxSingleBurn)} kcal`,
-      date: maxBurnLog?.date,
-      tone: 'gold',
-      shape: 'octagon',
-      iconKey: 'activity',
-    },
-    {
-      id: 'longest-workout',
-      label: isVI ? 'Thời gian tập lâu nhất' : 'Longest Session',
-      valueLabel: formatWorkoutDurationHMS(longestWorkoutLog?.workoutDuration || 0),
-      date: longestWorkoutLog?.date,
-      tone: 'gold',
-      shape: 'octagon',
-      iconKey: 'dumbbell',
-    },
-  ];
+  const unlockedSpecialCount = specialBadges.filter(s => s.unlocked).length;
+  const unlockedChainsCount = chains.filter(c => c.highestUnlockedLevel > 0).length;
+  const completedChainsCount = chains.filter(c => c.isCompleted).length;
 
   return {
-    currentDeficitStreak: Math.min(deficitStreak.current, 30),
-    bestDeficitStreak: cappedDeficitBest,
-    currentWorkoutStreak: workoutStreak.current,
-    bestWorkoutStreak: workoutStreak.best,
-    cumulativeDeficitKcal: Math.max(0, Math.round(rawCumulativeDeficit)),
-    cumulativeWorkoutCalo: workoutTotals.total,
-    totalCompleteDays: completeLogs.length,
-    totalWorkoutDays: workoutDays.length,
-    proteinTargetGrams: targetProtein,
-    goalAlignedDays: goalNutritionDays.length,
-    homeCookedMealsCount: recipeMealDatesList.length,
-    burn300Count: burn300Days.length,
-    unlockedTracksCount,
-    totalTracksCount: trackIds.length,
-    unlockedCount: badges.filter(b => b.unlocked).length,
-    totalCount: badges.length,
-    notableStats,
-    badges,
+    todayLocalStr,
+    chains,
+    badges: allBadges,
+    specialBadges,
+    unlockedChainTiersCount,
+    totalChainTiersCount: allBadges.length,
+    unlockedSpecialCount,
+    totalSpecialCount: specialBadges.length,
+    unlockedCount: unlockedChainTiersCount + unlockedSpecialCount,
+    totalCount: allBadges.length + specialBadges.length,
+    unlockedChainsCount,
+    totalChainsCount: chains.length,
+    completedChainsCount,
+    currentLoggingStreak: loggingStreak.current,
+    bestLoggingStreak: loggingStreak.best,
+    targetHitDays: targetHitDates.length,
+    perfectBalanceDays: perfectBalanceDates.length,
+    proteinFoundationDays: proteinFoundationDates.length,
+    dailyMarkDays: dailyMarkDates.length,
+    completeDaysCount: completeDayDates.length,
+    keepRhythmWeeksCount: completedRhythmWeekDates.length,
+    currentWeekProgressDays,
+    totalWorkoutSessions: dedupedWorkouts.length,
+    activeDaysCount: activeDayDates.length,
+    activityTypes,
+    activityTypeLabels,
+    totalWorkoutSeconds,
+    totalWorkoutHours,
+    homeCookedMealsCount: homeCookedMealDates.length,
+    personalLibraryCount: customLibraryItems.length,
+    firstValidLogDate,
   };
 }

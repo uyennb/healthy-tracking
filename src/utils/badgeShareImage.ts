@@ -509,12 +509,11 @@ export async function generateBadgeShareImage(
   ctx.font = '400 28px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.fillText(badge.subtitle, width / 2, 888);
 
-  // Three Real Stats Cards Row
-  const numLoc = isVI ? 'vi-VN' : 'en-US';
+  // Three non-sensitive achievement progress summary cards
   const cards = [
     {
-      label: isVI ? 'NGÀY ĐẠT MỤC TIÊU' : 'GOAL DAYS',
-      value: `${summary.goalAlignedDays} ${isVI ? 'ngày' : 'd'}`,
+      label: isVI ? 'NGÀY GHI CHÉP' : 'LOGGED DAYS',
+      value: `${summary.dailyMarkDays} ${isVI ? 'ngày' : 'd'}`,
       accent: '#4ADE80',
     },
     {
@@ -523,8 +522,8 @@ export async function generateBadgeShareImage(
       accent: '#FACC15',
     },
     {
-      label: isVI ? 'NGÀY TẬP LUYỆN' : 'WORKOUT DAYS',
-      value: `${summary.totalWorkoutDays} ${isVI ? 'buổi' : 'sessions'}`,
+      label: isVI ? 'BUỔI VẬN ĐỘNG' : 'SESSIONS',
+      value: `${summary.totalWorkoutSessions} ${isVI ? 'buổi' : 'sessions'}`,
       accent: '#34D399',
     },
   ];

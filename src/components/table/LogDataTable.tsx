@@ -4,7 +4,9 @@ import { DailyLog, Language } from '../../types/health';
 import {
   formatDateLang,
   calculateSummary,
+  evaluateDayDataStatus,
   formatWorkoutDurationHMS,
+  getLocalTodayDateStr,
   hasCompleteEnergyBalanceData,
   hasRecordedNutrition,
   hasRecordedTdee,
@@ -204,10 +206,29 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
               const hasValidBalance = hasCompleteEnergyBalanceData(log);
               const deficit = log.caloIn - log.caloOut;
               const numLoc = language === 'vi' ? 'vi-VN' : 'en-US';
+              const dayStatus = evaluateDayDataStatus(log, getLocalTodayDateStr());
+              const statusLabel = language === 'vi' ? dayStatus.labelVi : dayStatus.labelEn;
+              const missingList = language === 'vi' ? dayStatus.missingItemsVi : dayStatus.missingItemsEn;
+              const statusToneClass =
+                dayStatus.code === 'complete'
+                  ? 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25'
+                  : dayStatus.code === 'in_progress'
+                  ? 'text-sky-700 dark:text-[#38BDF8] bg-sky-500/12 border-sky-500/25'
+                  : 'text-amber-700 dark:text-[#FACC15] bg-amber-500/12 border-amber-500/25';
               return (
                 <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition">
                   <td className="log-col-date py-2 sm:py-2.5 px-2 sm:px-3 font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                     <div>{formatDateLang(log.date, language)}</div>
+                    <span
+                      title={
+                        missingList.length > 0
+                          ? `${language === 'vi' ? 'Còn thiếu:' : 'Missing:'} ${missingList.join(', ')}`
+                          : statusLabel
+                      }
+                      className={`mt-0.5 inline-block text-[9px] font-semibold px-1.5 py-0.5 rounded border ${statusToneClass}`}
+                    >
+                      {statusLabel}
+                    </span>
                     {log.note && <span className="log-date-note block text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[120px]">{log.note}</span>}
                     {log.meals && log.meals.length > 0 && (
                       <button

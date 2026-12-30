@@ -205,6 +205,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   });
   const [saveToLibrary, setSaveToLibrary] = useState<boolean>(false);
   const [saveServingGrams, setSaveServingGrams] = useState<string>('100');
+  const [manualIsHomeCooked, setManualIsHomeCooked] = useState<boolean>(false);
 
   useEffect(() => {
     setActiveMealBuilder(null);
@@ -219,6 +220,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     setWhoopMsg('');
     setSaveToLibrary(false);
     setSaveServingGrams('100');
+    setManualIsHomeCooked(false);
 
     if (initialLog) {
       setPendingDraftRestore(null);
@@ -685,6 +687,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           method: 'manual',
           mealType,
           mealLabel: mealTypeLabelMap[mealType],
+          isHomeCooked: manualIsHomeCooked,
           calories: Math.round(caloIn),
           protein,
           carbs,
@@ -1304,7 +1307,21 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           </div>
 
           {!isEditMode && (
-            <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-2">
+              {meals.length === 0 && (
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={manualIsHomeCooked}
+                    onChange={e => setManualIsHomeCooked(e.target.checked)}
+                    className="rounded border-emerald-400 text-emerald-500 focus:ring-emerald-400"
+                  />
+                  <ChefHat className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" />
+                  <span>{language === 'vi' ? 'Tôi tự nấu bữa này (Bếp trưởng)' : 'I cooked this meal myself'}</span>
+                </label>
+              )}
+
+              <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-[#FACC15] cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -1332,6 +1349,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   <span className="text-[11px] font-normal text-amber-700 dark:text-amber-300">g</span>
                 </div>
               )}
+              </div>
             </div>
           )}
 

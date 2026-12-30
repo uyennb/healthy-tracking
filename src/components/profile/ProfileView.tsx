@@ -62,6 +62,7 @@ interface ProfileViewProps {
   logs: DailyLog[];
   goals?: UserGoals;
   onSaveProfile: (profile: UserProfile) => void;
+  onSaveGoals?: (goals: UserGoals) => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
   onOpenDataManagement: () => void;
@@ -79,6 +80,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   logs,
   goals,
   onSaveProfile,
+  onSaveGoals,
   language,
   onOpenDataManagement,
   onOpenCloudSync,
@@ -424,7 +426,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       />
 
       {/* Achievement Badges & Shareable PNG Cards */}
-      <BadgesShowcase logs={logs} profile={formData} goals={goals || DEFAULT_GOALS} language={language} />
+      <BadgesShowcase
+        logs={logs}
+        profile={formData}
+        goals={goals || DEFAULT_GOALS}
+        onSaveGoals={onSaveGoals}
+        language={language}
+      />
 
       {/* Cloud Sync Section */}
       {onOpenCloudSync && (

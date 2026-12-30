@@ -98,6 +98,9 @@ function sanitizeMeals(meals: any): MealEntry[] | undefined {
         ? { mealType: m.mealType }
         : {}),
       ...(typeof m.mealLabel === 'string' && m.mealLabel ? { mealLabel: m.mealLabel } : {}),
+      ...(typeof m.sourceFoodId === 'string' && m.sourceFoodId ? { sourceFoodId: m.sourceFoodId } : {}),
+      ...(typeof m.isHomeCooked === 'boolean' ? { isHomeCooked: m.isHomeCooked } : {}),
+      ...(m.hasMissingNutrition === true ? { hasMissingNutrition: true } : {}),
       ...(m.source === 'library' ||
       m.source === 'label' ||
       m.source === 'ai' ||
@@ -127,10 +130,12 @@ function sanitizeWorkouts(workouts: any): WorkoutSession[] | undefined {
     cleaned.push({
       id: String(w.id || `wo-${Math.random().toString(36).slice(2, 8)}`),
       sportName,
+      ...(typeof w.sportCode === 'string' && w.sportCode ? { sportCode: w.sportCode } : {}),
       durationSeconds: Math.max(0, Math.round(Number(w.durationSeconds) || 0)),
       calories: Math.max(0, Math.round(Number(w.calories) || 0)),
       source: w.source === 'whoop' || w.source === 'garmin' || w.source === 'import' ? w.source : 'manual',
       ...(typeof w.startedAt === 'string' ? { startedAt: w.startedAt } : {}),
+      ...(typeof w.completed === 'boolean' ? { completed: w.completed } : {}),
       ...(typeof w.note === 'string' && w.note.trim() ? { note: w.note.trim() } : {}),
     });
   }

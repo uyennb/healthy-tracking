@@ -1,7 +1,13 @@
 // @ts-ignore
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import { DailyLog, UserProfile, Language } from '../types/health';
-import { calculateSummary, formatWorkoutDurationHMS, breakSeconds } from './dateUtils';
+import {
+  calculateSummary,
+  formatWorkoutDurationHMS,
+  breakSeconds,
+  findLatestCompletedMonthWithData,
+} from './dateUtils';
+import { recordAnalystCompletedMonthEvent } from './storageUtils';
 import { format, parseISO } from 'date-fns';
 
 function formatDurationHmsFull(totalSecondsVal: number): string {
@@ -398,6 +404,11 @@ export async function exportHealthReportToExcel(
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
+
+  const completedMonth = findLatestCompletedMonthWithData(safeLogs);
+  if (completedMonth) {
+    recordAnalystCompletedMonthEvent(completedMonth.monthKey);
+  }
 
   const fileName = `Health_Tracking_Report_${dateExportStr}.xlsx`;
 

@@ -23,6 +23,8 @@ export interface MealEntry {
   mealType?: MealType;
   mealLabel?: string;
   source?: FoodDataSource;
+  sourceFoodId?: string;
+  isHomeCooked?: boolean;
   amountLabel?: string; // e.g., "1 tô (500g)" or "200g" or "4 nguyên liệu"
   calories: number;
   protein: number;
@@ -30,6 +32,7 @@ export interface MealEntry {
   fats: number;
   fiber: number;
   ingredients?: MealIngredient[];
+  hasMissingNutrition?: boolean;
   createdAt: string;
 }
 
@@ -62,6 +65,8 @@ export interface FoodItem {
   fiberPer100g: number;
   isCustom?: boolean;
   isRecipe?: boolean;
+  isHomeCooked?: boolean;
+  linkedObjectId?: string;
   recipeServings?: number;
   recipeYieldGrams?: number;
   recipeIngredients?: RecipeIngredientTemplate[];
@@ -72,10 +77,12 @@ export type TdeeSource = 'whoop' | 'manual' | 'estimated';
 export interface WorkoutSession {
   id: string;
   sportName: string;
+  sportCode?: string;
   durationSeconds: number;
   calories: number;
   source?: 'whoop' | 'manual' | 'garmin' | 'import';
   startedAt?: string;
+  completed?: boolean;
   note?: string;
 }
 
@@ -191,6 +198,18 @@ export interface UserGoals {
   targetFats: number;
   targetFiber: number;
   targetWorkoutMinutes: number;
+  // Explicit user-configured personal bounds (inclusive; undefined/null = not yet configured)
+  caloInMin?: number | null;
+  caloInMax?: number | null;
+  proteinMin?: number | null;
+  proteinMax?: number | null;
+  carbsMin?: number | null;
+  carbsMax?: number | null;
+  fatsMin?: number | null;
+  fatsMax?: number | null;
+  fiberMin?: number | null;
+  fiberMax?: number | null; // Optional upper cap ONLY when user explicitly configures it
+  isConfigured?: boolean;
 }
 
 export type Language = 'vi' | 'en';

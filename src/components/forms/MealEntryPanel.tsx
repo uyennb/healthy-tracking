@@ -240,6 +240,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [customGrams, setCustomGrams] = useState<string>('100');
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [saveOnlineToLibrary, setSaveOnlineToLibrary] = useState(true);
+  const [selectedIsHomeCooked, setSelectedIsHomeCooked] = useState(false);
 
   const [showCustomFoodForm, setShowCustomFoodForm] = useState(false);
   const [customFoodName, setCustomFoodName] = useState('');
@@ -250,6 +251,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [customFoodC, setCustomFoodC] = useState('');
   const [customFoodF, setCustomFoodF] = useState('');
   const [customFoodFib, setCustomFoodFib] = useState('');
+  const [customFoodIsHomeCooked, setCustomFoodIsHomeCooked] = useState(false);
   const [customFoodVersion, setCustomFoodVersion] = useState(0);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => getFavoriteFoodIds());
 
@@ -270,6 +272,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setServingMultiplier('1');
     setCustomGrams(String(food.servingGrams || 100));
     setSaveOnlineToLibrary(food.id.startsWith('off-'));
+    setSelectedIsHomeCooked(Boolean(food.isHomeCooked));
   };
 
   const handleSwitchPortionMode = (nextMode: 'serving' | 'grams') => {
@@ -335,6 +338,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       name: selectedFood.name,
       method: 'database',
       source: selectedFood.source || (selectedFood.id.startsWith('off-') ? 'online' : selectedFood.isCustom ? 'manual' : 'library'),
+      sourceFoodId: selectedFood.id,
+      isHomeCooked: selectedIsHomeCooked,
       amountLabel: label,
       calories: selectedMacros.calories,
       protein: selectedMacros.protein,
@@ -369,6 +374,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       carbsPer100g: round1((Number(customFoodC) || 0) * factor),
       fatsPer100g: round1((Number(customFoodF) || 0) * factor),
       fiberPer100g: round1((Number(customFoodFib) || 0) * factor),
+      isHomeCooked: customFoodIsHomeCooked,
     });
     setCustomFoodVersion(v => v + 1);
     setShowCustomFoodForm(false);
@@ -378,6 +384,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     setCustomFoodC('');
     setCustomFoodF('');
     setCustomFoodFib('');
+    setCustomFoodIsHomeCooked(false);
     handleSelectFood(saved);
   };
 
@@ -484,14 +491,16 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     if (recipeItems.length === 0) return;
     const finalName = recipeName.trim() || (isVI ? 'Món tự nấu' : 'Home-cooked meal');
 
+    let savedRecipeId: string | undefined;
     if (saveAsCustomDish && recipeTotals.perServing.grams > 0) {
       const refGrams = recipeTotals.perServing.grams;
       const factor = 100 / refGrams;
-      saveCustomFood({
+      const savedRecipe = saveCustomFood({
         name: finalName,
         category: 'dish',
         source: 'manual',
         isRecipe: true,
+        isHomeCooked: true,
         recipeServings: recipeTotals.totalServings,
         recipeYieldGrams: recipeTotals.effectiveBatchGrams,
         recipeIngredients: recipeItems.map(row => ({
@@ -516,6 +525,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
         fatsPer100g: round1(recipeTotals.perServing.fats * factor),
         fiberPer100g: round1(recipeTotals.perServing.fiber * factor),
       });
+      savedRecipeId = savedRecipe.id;
       setCustomFoodVersion(v => v + 1);
     }
 
@@ -540,6 +550,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       name: finalName,
       method: 'recipe',
       source: 'manual',
+      ...(savedRecipeId ? { sourceFoodId: savedRecipeId } : {}),
+      isHomeCooked: true,
       amountLabel,
       calories: recipeTotals.eaten.calories,
       protein: recipeTotals.eaten.protein,
@@ -1110,6 +1122,17 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
               </div>
+              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={customFoodIsHomeCooked}
+                  onChange={e => setCustomFoodIsHomeCooked(e.target.checked)}
+                  className="rounded border-slate-300 text-amber-500"
+                />
+                <ChefHat className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
+                <span>{isVI ? 'Món tự nấu' : 'Homemade'}</span>
+              </label>
+
               <button
                 type="button"
                 onClick={handleCreateCustomFood}
@@ -1234,6 +1257,17 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   <span>{isVI ? 'Lưu sản phẩm vào kho' : 'Save product to library'}</span>
                 </label>
               )}
+
+              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedIsHomeCooked}
+                  onChange={e => setSelectedIsHomeCooked(e.target.checked)}
+                  className="rounded border-slate-300 text-amber-500"
+                />
+                <ChefHat className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
+                <span>{isVI ? 'Tôi tự nấu món này' : 'I cooked this myself'}</span>
+              </label>
 
               <button
                 type="button"

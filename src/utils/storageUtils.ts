@@ -17,6 +17,35 @@ const GOALS_STORAGE_KEY = 'nutrifit_goals_v1';
 const WEIGHT_HISTORY_KEY = 'nutrifit_weight_history_v1';
 const GOAL_HISTORY_KEY = 'nutrifit_goal_history_v1';
 const STORAGE_INITIALIZED_KEY = 'nutrifit_initialized_v1';
+const ACHIEVEMENT_STATE_KEY = 'nutrifit_achievements_state_v2';
+
+export interface PersistedAchievementUnlock {
+  id: string;
+  chainId?: string;
+  level?: number;
+  unlockedAt: string;
+  achievedDate?: string;
+}
+
+export interface LegacyArchivedBadgeRecord {
+  id: string;
+  trackId: string;
+  level: number;
+  title: string;
+  unlockedDate?: string;
+  archivedAt: string;
+}
+
+export interface AchievementPersistedState {
+  schemaVersion: 2;
+  migratedFromLegacyAt?: string;
+  legacyArchivedBadges: LegacyArchivedBadgeRecord[];
+  unlocks: Record<string, PersistedAchievementUnlock>;
+  events: {
+    analystCompletedMonth?: { monthKey: string; triggeredAt: string };
+    connectedSyncSuccess?: { provider: string; syncedAt: string };
+  };
+}
 
 export const DEFAULT_GOALS: UserGoals = {
   targetCaloIn: 1300,
@@ -27,6 +56,12 @@ export const DEFAULT_GOALS: UserGoals = {
   targetFiber: 20,
   targetWorkoutMinutes: 45,
 };
+
+function parseOptionalBound(val: unknown): number | null | undefined {
+  if (val === null || val === undefined || val === '') return undefined;
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : undefined;
+}
 
 export function getStoredGoals(): UserGoals {
   try {
@@ -44,17 +79,113 @@ export function getStoredGoals(): UserGoals {
         Number(parsed?.targetWorkoutMinutes) > 0
           ? Number(parsed.targetWorkoutMinutes)
           : DEFAULT_GOALS.targetWorkoutMinutes,
+      caloInMin: parseOptionalBound(parsed?.caloInMin),
+      caloInMax: parseOptionalBound(parsed?.caloInMax),
+      proteinMin: parseOptionalBound(parsed?.proteinMin),
+      proteinMax: parseOptionalBound(parsed?.proteinMax),
+      carbsMin: parseOptionalBound(parsed?.carbsMin),
+      carbsMax: parseOptionalBound(parsed?.carbsMax),
+      fatsMin: parseOptionalBound(parsed?.fatsMin),
+      fatsMax: parseOptionalBound(parsed?.fatsMax),
+      fiberMin: parseOptionalBound(parsed?.fiberMin),
+      fiberMax: parseOptionalBound(parsed?.fiberMax),
+      isConfigured: parsed?.isConfigured !== false,
     };
   } catch {
     return DEFAULT_GOALS;
   }
 }
 
+export function hasExplicitSavedGoals(): boolean {
+  try {
+    return Boolean(
+      localStorage.getItem(GOALS_STORAGE_KEY) || localStorage.getItem(GOAL_HISTORY_KEY)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function saveGoals(goals: UserGoals, effectiveFrom?: string, note?: string): void {
   try {
-    localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
-    recordGoalChange(goals, effectiveFrom, note);
+    const normalized: UserGoals = { ...goals, isConfigured: true };
+    localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(normalized));
+    recordGoalChange(normalized, effectiveFrom, note);
   } catch {}
+}
+
+export function getStoredAchievementState(): AchievementPersistedState {
+  try {
+    const raw = localStorage.getItem(ACHIEVEMENT_STATE_KEY);
+    if (!raw) {
+      return {
+        schemaVersion: 2,
+        legacyArchivedBadges: [],
+        unlocks: {},
+        events: {},
+      };
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      schemaVersion: 2,
+      migratedFromLegacyAt:
+        typeof parsed?.migratedFromLegacyAt === 'string'
+          ? parsed.migratedFromLegacyAt
+          : undefined,
+      legacyArchivedBadges: Array.isArray(parsed?.legacyArchivedBadges)
+        ? parsed.legacyArchivedBadges
+        : [],
+      unlocks:
+        parsed?.unlocks && typeof parsed.unlocks === 'object' ? parsed.unlocks : {},
+      events:
+        parsed?.events && typeof parsed.events === 'object' ? parsed.events : {},
+    };
+  } catch {
+    return {
+      schemaVersion: 2,
+      legacyArchivedBadges: [],
+      unlocks: {},
+      events: {},
+    };
+  }
+}
+
+export function saveAchievementState(state: AchievementPersistedState): void {
+  try {
+    localStorage.setItem(ACHIEVEMENT_STATE_KEY, JSON.stringify(state));
+  } catch {}
+}
+
+export function recordAnalystCompletedMonthEvent(monthKey: string): void {
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return;
+  const state = getStoredAchievementState();
+  if (state.events.analystCompletedMonth) return;
+  saveAchievementState({
+    ...state,
+    events: {
+      ...state.events,
+      analystCompletedMonth: {
+        monthKey,
+        triggeredAt: new Date().toISOString(),
+      },
+    },
+  });
+}
+
+export function recordConnectedSyncEvent(provider: string, syncedAt?: string): void {
+  if (!provider) return;
+  const state = getStoredAchievementState();
+  if (state.events.connectedSyncSuccess) return;
+  saveAchievementState({
+    ...state,
+    events: {
+      ...state.events,
+      connectedSyncSuccess: {
+        provider,
+        syncedAt: syncedAt || new Date().toISOString(),
+      },
+    },
+  });
 }
 
 export function getWeightHistory(): WeightRecord[] {
@@ -173,8 +304,38 @@ export function resolveGoalsForDate(
       matched = rec;
     }
   }
-  // If dateStr predates every recorded snapshot, keep the earliest historical snapshot instead of applying today's newest goal
+  // For charts, fallback to earliest snapshot if predating history
   return matched ? matched.goals : asc[0].goals;
+}
+
+/**
+ * Strict date-effective goal resolver for achievements:
+ * Never applies a newly created goal retroactively to dates strictly before
+ * the earliest recorded goal snapshot, and returns null when unconfigured.
+ */
+export function resolveGoalsForDateStrict(
+  dateStr: string,
+  explicitGoals?: Partial<UserGoals> | null,
+  history?: GoalHistoryRecord[]
+): UserGoals | null {
+  const list = history ?? getGoalHistory();
+  if (list && list.length > 0) {
+    const asc = [...list].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+    let matched: GoalHistoryRecord | null = null;
+    for (const rec of asc) {
+      if (rec.effectiveFrom <= dateStr) {
+        matched = rec;
+      }
+    }
+    return matched ? matched.goals : null;
+  }
+  if (explicitGoals && (explicitGoals.isConfigured || explicitGoals.targetProtein || explicitGoals.caloInMin !== undefined)) {
+    return {
+      ...DEFAULT_GOALS,
+      ...explicitGoals,
+    };
+  }
+  return null;
 }
 
 /**

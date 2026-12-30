@@ -51,6 +51,7 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
         workoutCalo: 0,
         workoutCount: 0,
         sports: [],
+        workouts: [],
       });
     }
     return dayMap.get(date);
@@ -93,6 +94,20 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
     entry.workoutCount += 1;
     if (w.sport_name && !entry.sports.includes(w.sport_name)) {
       entry.sports.push(w.sport_name);
+    }
+    if (durationSec > 0) {
+      const stableId = w.id ? `whoop-${String(w.id)}` : `whoop-${date}-${w.start}`;
+      if (!entry.workouts.some(existingWo => existingWo.id === stableId)) {
+        entry.workouts.push({
+          id: stableId,
+          sportName: w.sport_name || 'Workout',
+          durationSeconds: durationSec,
+          calories: burnKcal,
+          source: 'whoop',
+          startedAt: w.start,
+          completed: true,
+        });
+      }
     }
   }
 

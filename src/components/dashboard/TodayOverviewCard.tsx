@@ -68,7 +68,7 @@ interface GoalsEditModalProps {
   onClose: () => void;
 }
 
-const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
+export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   goals,
   language,
   onSave,
@@ -79,6 +79,48 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   const [carbs, setCarbs] = useState(String(goals.targetCarbs));
   const [fats, setFats] = useState(String(goals.targetFats));
   const [fiber, setFiber] = useState(String(goals.targetFiber));
+
+  // Optional personal ranges for nutrition achievement evaluation
+  const [caloInMin, setCaloInMin] = useState(
+    goals.caloInMin !== undefined && goals.caloInMin !== null ? String(goals.caloInMin) : ''
+  );
+  const [caloInMax, setCaloInMax] = useState(
+    goals.caloInMax !== undefined && goals.caloInMax !== null ? String(goals.caloInMax) : ''
+  );
+  const [proteinMin, setProteinMin] = useState(
+    goals.proteinMin !== undefined && goals.proteinMin !== null ? String(goals.proteinMin) : ''
+  );
+  const [proteinMax, setProteinMax] = useState(
+    goals.proteinMax !== undefined && goals.proteinMax !== null ? String(goals.proteinMax) : ''
+  );
+  const [carbsMin, setCarbsMin] = useState(
+    goals.carbsMin !== undefined && goals.carbsMin !== null ? String(goals.carbsMin) : ''
+  );
+  const [carbsMax, setCarbsMax] = useState(
+    goals.carbsMax !== undefined && goals.carbsMax !== null ? String(goals.carbsMax) : ''
+  );
+  const [fatsMin, setFatsMin] = useState(
+    goals.fatsMin !== undefined && goals.fatsMin !== null ? String(goals.fatsMin) : ''
+  );
+  const [fatsMax, setFatsMax] = useState(
+    goals.fatsMax !== undefined && goals.fatsMax !== null ? String(goals.fatsMax) : ''
+  );
+  const [fiberMin, setFiberMin] = useState(
+    goals.fiberMin !== undefined && goals.fiberMin !== null ? String(goals.fiberMin) : ''
+  );
+  const [fiberMax, setFiberMax] = useState(
+    goals.fiberMax !== undefined && goals.fiberMax !== null ? String(goals.fiberMax) : ''
+  );
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showRangeSection, setShowRangeSection] = useState(() =>
+    Boolean(
+      goals.caloInMin !== undefined ||
+        goals.proteinMin !== undefined ||
+        goals.carbsMin !== undefined ||
+        goals.fatsMin !== undefined ||
+        goals.fiberMin !== undefined
+    )
+  );
 
   const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
     onClose,
@@ -102,20 +144,110 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
     setCarbs(String(DEFAULT_GOALS.targetCarbs));
     setFats(String(DEFAULT_GOALS.targetFats));
     setFiber(String(DEFAULT_GOALS.targetFiber));
+    setCaloInMin('');
+    setCaloInMax('');
+    setProteinMin('');
+    setProteinMax('');
+    setCarbsMin('');
+    setCarbsMax('');
+    setFatsMin('');
+    setFatsMax('');
+    setFiberMin('');
+    setFiberMax('');
+    setFormError(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const parseOr = (s: string, fallback: number) => {
       const n = Number(s.replace(',', '.'));
       return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : fallback;
     };
+    const parseOptional = (s: string, label: string): { ok: boolean; value?: number } => {
+      const clean = s.trim();
+      if (!clean) return { ok: true, value: undefined };
+      const n = Number(clean.replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0) {
+        setFormError(
+          isVI ? `${label}: giá trị không hợp lệ.` : `${label}: invalid number.`
+        );
+        return { ok: false };
+      }
+      return { ok: true, value: Math.round(n * 10) / 10 };
+    };
+
+    const pCalMin = parseOptional(caloInMin, 'Calo min');
+    const pCalMax = parseOptional(caloInMax, 'Calo max');
+    const pProMin = parseOptional(proteinMin, 'Protein min');
+    const pProMax = parseOptional(proteinMax, 'Protein max');
+    const pCarbMin = parseOptional(carbsMin, 'Carbs min');
+    const pCarbMax = parseOptional(carbsMax, 'Carbs max');
+    const pFatMin = parseOptional(fatsMin, 'Fats min');
+    const pFatMax = parseOptional(fatsMax, 'Fats max');
+    const pFibMin = parseOptional(fiberMin, 'Fiber min');
+    const pFibMax = parseOptional(fiberMax, 'Fiber max');
+
+    if (
+      !pCalMin.ok || !pCalMax.ok ||
+      !pProMin.ok || !pProMax.ok ||
+      !pCarbMin.ok || !pCarbMax.ok ||
+      !pFatMin.ok || !pFatMax.ok ||
+      !pFibMin.ok || !pFibMax.ok
+    ) {
+      return;
+    }
+
+    const pairChecks: Array<[string, number | undefined, number | undefined, boolean]> = [
+      ['Calo (kcal)', pCalMin.value, pCalMax.value, true],
+      ['Protein (g)', pProMin.value, pProMax.value, true],
+      ['Carbs (g)', pCarbMin.value, pCarbMax.value, true],
+      ['Fats (g)', pFatMin.value, pFatMax.value, true],
+      [isVI ? 'Chất xơ (g)' : 'Fiber (g)', pFibMin.value, pFibMax.value, false],
+    ];
+
+    for (const [label, lo, hi, requireBothIfOneSet] of pairChecks) {
+      if (requireBothIfOneSet && ((lo !== undefined) !== (hi !== undefined))) {
+        setFormError(
+          isVI
+            ? `${label}: vui lòng nhập cả ngưỡng dưới và ngưỡng trên.`
+            : `${label}: please enter both lower and upper bounds.`
+        );
+        return;
+      }
+      if (lo !== undefined && hi !== undefined && lo > hi) {
+        setFormError(
+          isVI
+            ? `${label}: ngưỡng dưới (${lo}) không được lớn hơn ngưỡng trên (${hi}).`
+            : `${label}: minimum (${lo}) cannot exceed maximum (${hi}).`
+        );
+        return;
+      }
+    }
+
+    const nextTargetCalo =
+      pCalMin.value !== undefined && pCalMax.value !== undefined
+        ? Math.round((pCalMin.value + pCalMax.value) / 2)
+        : goals.targetCaloIn;
+
     onSave({
       ...goals,
+      targetCaloIn: nextTargetCalo,
       targetProtein: parseOr(protein, DEFAULT_GOALS.targetProtein),
       targetCarbs: parseOr(carbs, DEFAULT_GOALS.targetCarbs),
       targetFats: parseOr(fats, DEFAULT_GOALS.targetFats),
       targetFiber: parseOr(fiber, DEFAULT_GOALS.targetFiber),
+      caloInMin: pCalMin.value,
+      caloInMax: pCalMax.value,
+      proteinMin: pProMin.value,
+      proteinMax: pProMax.value,
+      carbsMin: pCarbMin.value,
+      carbsMax: pCarbMax.value,
+      fatsMin: pFatMin.value,
+      fatsMax: pFatMax.value,
+      fiberMin: pFibMin.value,
+      fiberMax: pFibMax.value,
+      isConfigured: true,
     });
     onClose();
   };
@@ -147,6 +279,54 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
     },
   ];
 
+  const rangeRows = [
+    {
+      label: isVI ? 'Calo nạp (kcal)' : 'Calorie Intake (kcal)',
+      accent: 'text-amber-600 dark:text-[#FACC15]',
+      minVal: caloInMin,
+      setMin: setCaloInMin,
+      maxVal: caloInMax,
+      setMax: setCaloInMax,
+      maxPlaceholder: isVI ? 'Trên' : 'Max',
+    },
+    {
+      label: 'Protein (g)',
+      accent: 'text-sky-600 dark:text-[#60A5FA]',
+      minVal: proteinMin,
+      setMin: setProteinMin,
+      maxVal: proteinMax,
+      setMax: setProteinMax,
+      maxPlaceholder: isVI ? 'Trên' : 'Max',
+    },
+    {
+      label: 'Carbs (g)',
+      accent: 'text-amber-600 dark:text-[#FACC15]',
+      minVal: carbsMin,
+      setMin: setCarbsMin,
+      maxVal: carbsMax,
+      setMax: setCarbsMax,
+      maxPlaceholder: isVI ? 'Trên' : 'Max',
+    },
+    {
+      label: 'Fats (g)',
+      accent: 'text-orange-600 dark:text-[#FB923C]',
+      minVal: fatsMin,
+      setMin: setFatsMin,
+      maxVal: fatsMax,
+      setMax: setFatsMax,
+      maxPlaceholder: isVI ? 'Trên' : 'Max',
+    },
+    {
+      label: isVI ? 'Chất xơ (g · giới hạn trên tùy chọn)' : 'Fiber (g · max optional)',
+      accent: 'text-emerald-600 dark:text-[#34D399]',
+      minVal: fiberMin,
+      setMin: setFiberMin,
+      maxVal: fiberMax,
+      setMax: setFiberMax,
+      maxPlaceholder: isVI ? 'Không giới hạn' : 'Optional',
+    },
+  ];
+
   const modalNode = (
     <div
       className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
@@ -159,7 +339,7 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
         style={sheetStyle}
         {...touchHandlers}
         onSubmit={handleSubmit}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-sm w-full p-5 max-h-[85vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
       >
         <div
           className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab"
@@ -168,12 +348,12 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-200/70 dark:border-white/[0.08]">
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white text-sm">
-              {isVI ? 'Mục tiêu dinh dưỡng / ngày' : 'Daily Macro Targets'}
+              {isVI ? 'Mục tiêu cá nhân / ngày' : 'Personal Daily Targets'}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isVI
-                ? 'Hiển thị tiến độ đạt / mục tiêu trên màn hình chính'
-                : 'Displayed as achieved / target on Overview'}
+                ? 'Áp dụng cho ngày hôm nay và về sau (không đổi lịch sử cũ)'
+                : 'Applies from today onward without altering earlier history'}
             </p>
           </div>
           <button
@@ -203,6 +383,65 @@ const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Configurable Calorie & Macro Ranges for Achievements */}
+        <div className="glass-subcard rounded-2xl p-3 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setShowRangeSection(prev => !prev)}
+            className="w-full flex items-center justify-between text-left"
+          >
+            <div>
+              <span className="text-xs font-semibold text-slate-800 dark:text-white">
+                {isVI ? 'Khoảng mục tiêu Calo & 4 nhóm chất' : 'Calorie & 4-Macro Target Ranges'}
+              </span>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                {isVI
+                  ? 'Dùng cho huy hiệu Chạm đích & Cân bằng hoàn hảo'
+                  : 'Used by On Target & Balanced Quartet badges'}
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15]">
+              {showRangeSection ? (isVI ? 'Thu gọn' : 'Hide') : (isVI ? 'Thiết lập' : 'Configure')}
+            </span>
+          </button>
+
+          {showRangeSection && (
+            <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08] tabular-nums">
+              {rangeRows.map(row => (
+                <div key={row.label} className="space-y-1">
+                  <label className={`block text-[10px] font-semibold ${row.accent}`}>
+                    {row.label}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={row.minVal}
+                      onChange={e => row.setMin(cleanTargetInput(e.target.value))}
+                      placeholder={isVI ? 'Ngưỡng dưới' : 'Min'}
+                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={row.maxVal}
+                      onChange={e => row.setMax(cleanTargetInput(e.target.value))}
+                      placeholder={row.maxPlaceholder}
+                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {formError && (
+          <p className="text-xs font-medium text-rose-600 dark:text-[#FB7185] bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+            {formError}
+          </p>
+        )}
 
         <div className="flex items-center gap-2 pt-1">
           <button
