@@ -34,8 +34,8 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
   const balanceSubtitle = !hasBalance
     ? (language === 'vi' ? 'Thiếu Calo-In / TDEE' : 'Needs Calo-In & TDEE')
     : (language === 'vi'
-        ? `Tổng ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays} ngày`
-        : `Total ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays}d`);
+        ? `${isDeficit ? t.deficitLabel : t.surplusLabel} · Tổng ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} ng)`
+        : `${isDeficit ? t.deficitLabel : t.surplusLabel} · Total ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays}d)`);
 
   const macroRows = [
     {
@@ -135,14 +135,6 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           subtitle={balanceSubtitle}
           icon={Scale}
           tone={!hasBalance ? 'slate' : isDeficit ? 'emerald' : 'gold'}
-          badge={
-            !hasBalance
-              ? { text: language === 'vi' ? 'Thiếu' : 'Pending', type: 'neutral' }
-              : {
-                  text: isDeficit ? t.deficitLabel : t.surplusLabel,
-                  type: isDeficit ? 'positive' : 'negative',
-                }
-          }
         />
 
         <div className="pl-3 border-l border-slate-200/70 dark:border-white/[0.06]">
