@@ -573,8 +573,8 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
   const prevMonthDate = React.useMemo(() => addMonths(viewMonth, -1), [viewMonth]);
   const nextMonthDate = React.useMemo(() => addMonths(viewMonth, 1), [viewMonth]);
 
-  const commitMonthSlide = (delta: -1 | 1) => {
-    if (delta === 1 && !canGoNextMonth) return;
+  const commitMonthSlide = React.useCallback((delta: -1 | 1) => {
+    if (delta === 1 && viewMonth >= currentMonthStart) return;
     if (monthAnimTimerRef.current !== null) {
       window.clearTimeout(monthAnimTimerRef.current);
       monthAnimTimerRef.current = null;
@@ -590,46 +590,78 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
       setMonthDragPx(0);
       setViewMonth(prev => addMonths(prev, delta));
     }, 220);
-  };
+  }, [currentMonthStart, gridWidth, viewMonth]);
 
-  const handleGridTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1 || isMonthAnimating) return;
-    const w = gridViewportRef.current?.offsetWidth || 320;
-    setGridWidth(w);
-    monthSwipeRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-      time: Date.now(),
-      locked: null,
+  // Native non-passive touch listeners so horizontal month swipes call preventDefault() on iOS Safari
+  // and completely block browser page/pan/rubber-band or outer Today/Tab gestures.
+  useEffect(() => {
+    const el = gridViewportRef.current;
+    if (!el) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      e.stopPropagation();
+      if (e.touches.length !== 1 || isMonthAnimating) return;
+      const w = el.offsetWidth || 320;
+      setGridWidth(w);
+      monthSwipeRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        time: Date.now(),
+        locked: null,
+      };
     };
-  };
 
-  const handleGridTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    const st = monthSwipeRef.current;
-    if (!st || e.touches.length !== 1 || isMonthAnimating) return;
-    const dx = e.touches[0].clientX - st.x;
-    const dy = e.touches[0].clientY - st.y;
+    const onTouchMove = (e: TouchEvent) => {
+      e.stopPropagation();
+      const st = monthSwipeRef.current;
+      if (!st || e.touches.length !== 1 || isMonthAnimating) return;
+      const dx = e.touches[0].clientX - st.x;
+      const dy = e.touches[0].clientY - st.y;
 
-    if (!st.locked) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      st.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
-    }
-    if (st.locked !== 'x') return;
+      if (!st.locked) {
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        st.locked = Math.abs(dx) > Math.abs(dy) * 1.1 ? 'x' : 'y';
+      }
+      if (st.locked !== 'x') return;
 
-    if (dx < 0 && !canGoNextMonth) {
-      setMonthDragPx(Math.max(-24, dx * 0.22));
-    } else {
-      const maxDrag = (gridWidth || 320) + MONTH_GAP;
-      setMonthDragPx(Math.max(-maxDrag, Math.min(maxDrag, dx)));
-    }
-  };
+      if (e.cancelable) e.preventDefault();
 
-  const handleGridTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    const st = monthSwipeRef.current;
-    monthSwipeRef.current = null;
-    if (!st || e.changedTouches.length === 0) return;
-    if (st.locked !== 'x') {
-      if (monthDragPx !== 0) {
+      if (dx < 0 && !canGoNextMonth) {
+        setMonthDragPx(Math.max(-24, dx * 0.22));
+      } else {
+        const w = el.offsetWidth || 320;
+        const maxDrag = w + MONTH_GAP;
+        setMonthDragPx(Math.max(-maxDrag, Math.min(maxDrag, dx)));
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      e.stopPropagation();
+      const st = monthSwipeRef.current;
+      monthSwipeRef.current = null;
+      if (!st || e.changedTouches.length === 0) return;
+      if (st.locked !== 'x') {
+        setIsMonthAnimating(true);
+        setMonthDragPx(0);
+        monthAnimTimerRef.current = window.setTimeout(() => {
+          monthAnimTimerRef.current = null;
+          setIsMonthAnimating(false);
+        }, 200);
+        return;
+      }
+
+      const dx = e.changedTouches[0].clientX - st.x;
+      const elapsed = Math.max(1, Date.now() - st.time);
+      const w = el.offsetWidth || 320;
+      const velocity = Math.abs(dx) / elapsed;
+      const passedDist = Math.abs(dx) >= Math.max(52, w * 0.22);
+      const passedFlick = velocity >= 0.35 && Math.abs(dx) >= 24;
+
+      if (dx > 0 && (passedDist || passedFlick)) {
+        commitMonthSlide(-1);
+      } else if (dx < 0 && canGoNextMonth && (passedDist || passedFlick)) {
+        commitMonthSlide(1);
+      } else {
         setIsMonthAnimating(true);
         setMonthDragPx(0);
         monthAnimTimerRef.current = window.setTimeout(() => {
@@ -637,29 +669,20 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
           setIsMonthAnimating(false);
         }, 200);
       }
-      return;
-    }
+    };
 
-    const dx = e.changedTouches[0].clientX - st.x;
-    const elapsed = Math.max(1, Date.now() - st.time);
-    const w = gridViewportRef.current?.offsetWidth || gridWidth || 320;
-    const velocity = Math.abs(dx) / elapsed;
-    const passedDist = Math.abs(dx) >= Math.max(52, w * 0.22);
-    const passedFlick = velocity >= 0.35 && Math.abs(dx) >= 24;
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
 
-    if (dx > 0 && (passedDist || passedFlick)) {
-      commitMonthSlide(-1);
-    } else if (dx < 0 && canGoNextMonth && (passedDist || passedFlick)) {
-      commitMonthSlide(1);
-    } else {
-      setIsMonthAnimating(true);
-      setMonthDragPx(0);
-      monthAnimTimerRef.current = window.setTimeout(() => {
-        monthAnimTimerRef.current = null;
-        setIsMonthAnimating(false);
-      }, 200);
-    }
-  };
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [canGoNextMonth, commitMonthSlide, isMonthAnimating]);
 
   const weekHeaders = isVI
     ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -736,7 +759,7 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
   return createPortal(
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden touch-none"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -793,13 +816,9 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
           ))}
         </div>
 
-        {/* Swipeable 1:1 Months Viewport */}
+        {/* Swipeable 1:1 Months Viewport (native non-passive touch handling) */}
         <div
           ref={gridViewportRef}
-          onTouchStart={handleGridTouchStart}
-          onTouchMove={handleGridTouchMove}
-          onTouchEnd={handleGridTouchEnd}
-          onTouchCancel={handleGridTouchEnd}
           className="relative overflow-hidden touch-pan-y select-none"
         >
           {showPrevMonthPane && (
@@ -912,8 +931,16 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60000);
+    const onModalOpen = () => {
+      touchStartRef.current = null;
+      swipeAxisRef.current = null;
+      setDragPx(0);
+      setIsAnimating(false);
+    };
+    window.addEventListener('nutrifit:modal-open', onModalOpen);
     return () => {
       window.clearInterval(id);
+      window.removeEventListener('nutrifit:modal-open', onModalOpen);
       if (transitionTimerRef.current !== null) {
         window.clearTimeout(transitionTimerRef.current);
       }
@@ -973,7 +1000,22 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!touchStartRef.current || e.touches.length !== 1 || isAnimating) return;
+    if (
+      !touchStartRef.current ||
+      e.touches.length !== 1 ||
+      isAnimating ||
+      showCalendarModal ||
+      showMealsModal ||
+      showGoalsModal ||
+      isEventInsideModalOrExternal(e.target, e.currentTarget)
+    ) {
+      if (touchStartRef.current) {
+        touchStartRef.current = null;
+        swipeAxisRef.current = null;
+        setDragPx(0);
+      }
+      return;
+    }
     const dx = e.touches[0].clientX - touchStartRef.current.x;
     const dy = e.touches[0].clientY - touchStartRef.current.y;
 
@@ -994,7 +1036,19 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!touchStartRef.current || e.changedTouches.length === 0) return;
+    if (
+      !touchStartRef.current ||
+      e.changedTouches.length === 0 ||
+      showCalendarModal ||
+      showMealsModal ||
+      showGoalsModal ||
+      isEventInsideModalOrExternal(e.target, e.currentTarget)
+    ) {
+      touchStartRef.current = null;
+      swipeAxisRef.current = null;
+      if (dragPx !== 0) setDragPx(0);
+      return;
+    }
     const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
     const elapsed = Math.max(1, Date.now() - touchStartRef.current.time);
     const axis = swipeAxisRef.current;

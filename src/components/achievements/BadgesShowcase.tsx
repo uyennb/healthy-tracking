@@ -11,6 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
+import { useModalIsolationLock } from '../../hooks/useSwipeDownToDismiss';
 import {
   BADGE_GROUP_META,
   BadgeGroupId,
@@ -167,14 +168,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!selectedDetail && !showAllModal) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [selectedDetail, showAllModal]);
+  useModalIsolationLock(showAllModal || Boolean(selectedDetail));
 
   const allBadgesSwipe = useHorizontalBackSwipe(showAllModal, () => setShowAllModal(false));
   const detailBadgeSwipe = useHorizontalBackSwipe(Boolean(selectedDetail), () => {

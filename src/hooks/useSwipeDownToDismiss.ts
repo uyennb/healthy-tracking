@@ -19,6 +19,71 @@ export const MODAL_PORTAL_ISOLATION_PROPS = {
  * Returns true if the touch event originated inside a modal/portal or outside the swipe container,
  * or while any modal dialog is open on screen.
  */
+let activeModalLockCount = 0;
+let savedModalLockStyles: {
+  htmlOverflow: string;
+  htmlOverscroll: string;
+  bodyOverflow: string;
+  bodyOverscroll: string;
+  bodyTouchAction: string;
+  rootPointerEvents: string;
+  rootTouchAction: string;
+  rootHadInert: boolean;
+} | null = null;
+
+/**
+ * Locks background scrolling, touch gestures, and pointer/keyboard interaction on #root
+ * whenever any portal modal is open (ref-counted for nested modals).
+ */
+export function useModalIsolationLock(active: boolean): void {
+  useEffect(() => {
+    if (!active || typeof document === 'undefined' || typeof window === 'undefined') return;
+
+    const rootEl = document.getElementById('root');
+    if (activeModalLockCount === 0) {
+      savedModalLockStyles = {
+        htmlOverflow: document.documentElement.style.overflow,
+        htmlOverscroll: document.documentElement.style.overscrollBehavior,
+        bodyOverflow: document.body.style.overflow,
+        bodyOverscroll: document.body.style.overscrollBehavior,
+        bodyTouchAction: document.body.style.touchAction,
+        rootPointerEvents: rootEl ? rootEl.style.pointerEvents : '',
+        rootTouchAction: rootEl ? rootEl.style.touchAction : '',
+        rootHadInert: rootEl ? rootEl.hasAttribute('inert') : false,
+      };
+      document.documentElement.style.overflow = 'hidden';
+      document.documentElement.style.overscrollBehavior = 'none';
+      document.body.style.overflow = 'hidden';
+      document.body.style.overscrollBehavior = 'none';
+      document.body.style.touchAction = 'none';
+      if (rootEl) {
+        rootEl.setAttribute('inert', '');
+        rootEl.style.pointerEvents = 'none';
+        rootEl.style.touchAction = 'none';
+      }
+    }
+    activeModalLockCount += 1;
+    window.dispatchEvent(new CustomEvent('nutrifit:modal-open'));
+
+    return () => {
+      activeModalLockCount = Math.max(0, activeModalLockCount - 1);
+      if (activeModalLockCount === 0 && savedModalLockStyles) {
+        document.documentElement.style.overflow = savedModalLockStyles.htmlOverflow;
+        document.documentElement.style.overscrollBehavior = savedModalLockStyles.htmlOverscroll;
+        document.body.style.overflow = savedModalLockStyles.bodyOverflow;
+        document.body.style.overscrollBehavior = savedModalLockStyles.bodyOverscroll;
+        document.body.style.touchAction = savedModalLockStyles.bodyTouchAction;
+        if (rootEl) {
+          if (!savedModalLockStyles.rootHadInert) rootEl.removeAttribute('inert');
+          rootEl.style.pointerEvents = savedModalLockStyles.rootPointerEvents;
+          rootEl.style.touchAction = savedModalLockStyles.rootTouchAction;
+        }
+        savedModalLockStyles = null;
+      }
+    };
+  }, [active]);
+}
+
 export function isEventInsideModalOrExternal(
   target: EventTarget | null,
   container: HTMLElement | null
@@ -107,6 +172,9 @@ export function useSwipeDownToDismiss({
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+
+  // Automatically lock background scroll/touch/interaction whenever this modal sheet is mounted
+  useModalIsolationLock(Boolean(sheetEl));
 
   const scrollContainerRef = useCallback((node: HTMLElement | null) => {
     setSheetEl(node);

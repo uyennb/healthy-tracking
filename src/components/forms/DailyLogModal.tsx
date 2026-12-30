@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Save,
@@ -797,7 +798,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     onClose();
   };
 
-  return (
+  const modalNode = (
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn overflow-y-auto overflow-x-hidden touch-pan-y"
@@ -1618,4 +1619,6 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

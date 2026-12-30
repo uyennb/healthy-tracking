@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ScanBarcode, Camera, Search, Loader2, AlertCircle } from 'lucide-react';
 import { FoodItem, Language } from '../../types/health';
 import { lookupOpenFoodFactsBarcode } from '../../data/foodDatabase';
-import { MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
+import { MODAL_PORTAL_ISOLATION_PROPS, useModalIsolationLock } from '../../hooks/useSwipeDownToDismiss';
 
 interface BarcodeScannerModalProps {
   isOpen: boolean;
@@ -163,12 +164,14 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
     }
   };
 
+  useModalIsolationLock(isOpen);
+
   if (!isOpen) return null;
 
-  return (
+  const modalNode = (
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md animate-fadeIn touch-none"
     >
       <div className="glass-card rounded-t-3xl sm:rounded-3xl max-w-sm w-full overflow-hidden animate-sheetUp">
         <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between">
@@ -262,4 +265,6 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

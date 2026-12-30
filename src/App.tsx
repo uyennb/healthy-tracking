@@ -14,7 +14,7 @@ import { WorkoutLogModal } from './components/forms/WorkoutLogModal';
 import { TdeeLogModal } from './components/forms/TdeeLogModal';
 import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
-import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModalOrExternal } from './hooks/useSwipeDownToDismiss';
+import { useModalIsolationLock, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModalOrExternal } from './hooks/useSwipeDownToDismiss';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
 
@@ -803,13 +803,22 @@ export function App() {
       }
     };
 
+    const handleModalOpen = () => {
+      tabSwipeRef.current = null;
+      setTabDragPx(0);
+    };
+
     window.addEventListener('focus', runCheck);
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('nutrifit:modal-open', handleModalOpen);
     return () => {
       window.removeEventListener('focus', runCheck);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('nutrifit:modal-open', handleModalOpen);
     };
   }, []);
+
+  useModalIsolationLock(isQuickAddMenuOpen);
 
   const handleRefreshApp = async () => {
     if (isCheckingUpdate) return;
@@ -916,7 +925,18 @@ export function App() {
 
   const handleMainTouchMove = (e: React.TouchEvent<HTMLElement>) => {
     const state = tabSwipeRef.current;
-    if (!state || e.touches.length !== 1 || isTabAnimating) return;
+    if (
+      !state ||
+      e.touches.length !== 1 ||
+      isTabAnimating ||
+      isEventInsideModalOrExternal(e.target, e.currentTarget)
+    ) {
+      if (state) {
+        tabSwipeRef.current = null;
+        if (tabDragPx !== 0) settleTabCancel();
+      }
+      return;
+    }
     const dx = e.touches[0].clientX - state.x;
     const dy = e.touches[0].clientY - state.y;
 
@@ -969,7 +989,10 @@ export function App() {
   const handleMainTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
     const state = tabSwipeRef.current;
     tabSwipeRef.current = null;
-    if (!state) return;
+    if (!state || isEventInsideModalOrExternal(e.target, e.currentTarget)) {
+      if (tabDragPx !== 0) settleTabCancel();
+      return;
+    }
 
     if (state.locked !== 'x' || e.changedTouches.length === 0) {
       if (tabDragPx !== 0) settleTabCancel();
