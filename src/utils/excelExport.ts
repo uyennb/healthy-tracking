@@ -405,10 +405,9 @@ export async function exportHealthReportToExcel(
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
 
-  const completedMonth = findLatestCompletedMonthWithData(safeLogs);
-  if (completedMonth) {
-    recordAnalystCompletedMonthEvent(completedMonth.monthKey);
-  }
+  const completedMonth = findLatestCompletedMonthWithData(
+    safeLogs.filter(l => !l.deletedAt)
+  );
 
   const fileName = `Health_Tracking_Report_${dateExportStr}.xlsx`;
 
@@ -424,11 +423,14 @@ export async function exportHealthReportToExcel(
           files: [file],
           title: fileName,
         });
+        if (completedMonth && completedMonth.daysCount > 0) {
+          recordAnalystCompletedMonthEvent(completedMonth.monthKey);
+        }
         return;
       }
     } catch (shareErr: any) {
       if (shareErr?.name === 'AbortError') {
-        // User cancelled share dialog
+        // User cancelled share dialog — do NOT count aborted share as completed export
         return;
       }
       console.warn('Web Share API error, falling back to anchor download:', shareErr);
@@ -444,6 +446,10 @@ export async function exportHealthReportToExcel(
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
+
+  if (completedMonth && completedMonth.daysCount > 0) {
+    recordAnalystCompletedMonthEvent(completedMonth.monthKey);
+  }
 
   // Safe delayed cleanup - do NOT revoke immediately!
   setTimeout(() => {

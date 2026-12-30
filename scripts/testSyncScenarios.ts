@@ -40,10 +40,13 @@ import {
   deleteWeightRecord,
   recordGoalChange,
   resolveGoalsForDate,
+  resolveGoalsForDateStrict,
   DEFAULT_GOALS,
   getStoredAchievementState,
+  saveAchievementState,
   recordAnalystCompletedMonthEvent,
 } from '../src/utils/storageUtils';
+import { exportHealthReportToExcel } from '../src/utils/excelExport';
 import {
   normalizeActivitySourceRecord,
   mergeExternalSessions,
@@ -1975,6 +1978,73 @@ async function runAllTests() {
     assert.strictEqual(getStoredAchievementState().events.analystCompletedMonth?.monthKey, '2025-03', 'T33: Analyst event persisted');
     assert.strictEqual(p2Persist1.specialBadges.find(s => s.id === 'special-analyst')?.unlocked, true, 'T33: Analyst unlocked when completed month event recorded');
     assert.strictEqual(p2Persist1.unlockedCount, p2Persist2.unlockedCount, 'T27: Re-running evaluation is idempotent');
+
+    // T07 strict non-retroactivity verification via resolveGoalsForDateStrict
+    const histV1 = { ...DEFAULT_GOALS, isConfigured: true, caloInMin: 1200, caloInMax: 1500, targetProtein: 90 };
+    const histV2 = { ...DEFAULT_GOALS, isConfigured: true, caloInMin: 1500, caloInMax: 1800, targetProtein: 120 };
+    const strictHist = [
+      { id: 'gh2', effectiveFrom: '2026-12-20', goals: histV2, createdAt: '2026-12-20T00:00:00Z' },
+      { id: 'gh1', effectiveFrom: '2026-12-10', goals: histV1, createdAt: '2026-12-10T00:00:00Z' },
+    ];
+    assert.strictEqual(resolveGoalsForDateStrict('2026-12-09', histV2, strictHist), null, 'Before earliest snapshot must stay null (non-retroactive)');
+    assert.strictEqual(resolveGoalsForDateStrict('2026-12-15', histV2, strictHist)?.targetProtein, 90, 'Historical date inside [D1, D2) uses D1 snapshot');
+    assert.strictEqual(resolveGoalsForDateStrict('2026-12-20', histV2, strictHist)?.targetProtein, 120, 'Date >= D2 uses D2 snapshot');
+
+    // T33 Excel export Analyst trigger behavior (empty/cancelled vs real completed download)
+    const resetAnalystState = () => {
+      const cur = getStoredAchievementState();
+      saveAchievementState({ ...cur, events: { ...cur.events, analystCompletedMonth: undefined } });
+    };
+    const prevDoc = (globalThis as any).document;
+    const prevWin = (globalThis as any).window;
+    const prevNav = (globalThis as any).navigator;
+    let clickedDownload = 0;
+    const mockDomEnv = (shareImpl?: () => Promise<void>) => {
+      const anchor = { style: {} as any, href: '', download: '', click: () => { clickedDownload++; } };
+      (globalThis as any).document = {
+        createElement: () => anchor,
+        body: { appendChild: () => {}, removeChild: () => {} },
+      };
+      (globalThis as any).window = {
+        URL: { createObjectURL: () => 'blob:mock-xlsx', revokeObjectURL: () => {} },
+      };
+      if (shareImpl) {
+        (globalThis as any).navigator = { canShare: () => true, share: shareImpl };
+      } else {
+        (globalThis as any).navigator = { canShare: () => false };
+      }
+    };
+    try {
+      // 1) Empty logs Excel export must NOT trigger Analyst
+      resetAnalystState();
+      mockDomEnv();
+      await exportHealthReportToExcel([], DEMO_DEFAULT_PROFILE, 'vi');
+      assert.strictEqual(getStoredAchievementState().events.analystCompletedMonth, undefined, 'Empty Excel export must not unlock Analyst');
+
+      // 2) Cancelled share (AbortError) must NOT trigger Analyst
+      resetAnalystState();
+      const abortErr = new Error('User cancelled');
+      abortErr.name = 'AbortError';
+      mockDomEnv(async () => { throw abortErr; });
+      const completedOctLog = [{
+        id: 'oct-1', date: '2026-10-05', caloIn: 1400, protein: 100, carbs: 140, fats: 50, fiber: 22,
+        workoutDuration: 1800, workoutCalo: 150, caloOut: 1900,
+      }];
+      await exportHealthReportToExcel(completedOctLog as any, DEMO_DEFAULT_PROFILE, 'vi');
+      assert.strictEqual(getStoredAchievementState().events.analystCompletedMonth, undefined, 'Aborted share must not unlock Analyst');
+
+      // 3) Successful download with completed month real data MUST unlock Analyst
+      resetAnalystState();
+      clickedDownload = 0;
+      mockDomEnv();
+      await exportHealthReportToExcel(completedOctLog as any, DEMO_DEFAULT_PROFILE, 'vi');
+      assert.strictEqual(clickedDownload, 1, 'Excel download anchor clicked once');
+      assert.strictEqual(getStoredAchievementState().events.analystCompletedMonth?.monthKey, '2026-10', 'Completed Excel export unlocks Analyst for 2026-10');
+    } finally {
+      (globalThis as any).document = prevDoc;
+      (globalThis as any).window = prevWin;
+      (globalThis as any).navigator = prevNav;
+    }
 
     // 5. Activity source adapter normalizes Garmin / Apple Health / kJ inputs cleanly
     const garminSession = normalizeActivitySourceRecord({

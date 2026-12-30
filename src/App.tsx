@@ -474,9 +474,19 @@ export function App() {
   );
 
   useEffect(() => {
-    if (activeTab === 'charts' && chartGranularity === 'month' && completedMonthReport) {
-      recordAnalystCompletedMonthEvent(completedMonthReport.monthKey);
+    if (
+      activeTab !== 'charts' ||
+      chartGranularity !== 'month' ||
+      !completedMonthReport ||
+      completedMonthReport.daysCount <= 0
+    ) {
+      return;
     }
+    // Wait briefly so casual horizontal swipes passing over Charts don't trigger Analyst falsely
+    const timer = window.setTimeout(() => {
+      recordAnalystCompletedMonthEvent(completedMonthReport.monthKey);
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [activeTab, chartGranularity, completedMonthReport]);
 
   const handleSelectChartDate = (dateStr: string) => {
