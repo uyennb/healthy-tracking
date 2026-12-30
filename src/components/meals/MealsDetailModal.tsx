@@ -247,7 +247,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
                         className="rounded border-emerald-400 text-emerald-500 focus:ring-emerald-400"
                       />
                       <ChefHat className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" />
-                      <span>{isVI ? 'Tôi tự nấu món này' : 'I cooked this myself'}</span>
+                      <span>{isVI ? 'Tự nấu' : 'Homemade'}</span>
                     </label>
                   </div>
 

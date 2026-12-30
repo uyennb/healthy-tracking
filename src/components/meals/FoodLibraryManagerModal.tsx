@@ -388,7 +388,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                   className="rounded border-slate-300 text-amber-500"
                 />
                 <ChefHat className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Món tự nấu tại nhà (Bếp trưởng)' : 'Homemade dish (Head Chef)'}</span>
+                <span>{isVI ? 'Tự nấu' : 'Homemade'}</span>
               </label>
 
               <button
@@ -396,7 +396,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                 className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>{isVI ? 'Lưu vào kho cá nhân' : 'Save to Personal Library'}</span>
+                <span>{isVI ? 'Lưu vào kho' : 'Save to Library'}</span>
               </button>
             </form>
           ) : (

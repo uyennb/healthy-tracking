@@ -572,15 +572,18 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   const filterChips: { id: FoodCategoryFilter; label: string }[] = [
     { id: 'all', label: isVI ? 'Tất cả' : 'All' },
-    { id: 'favorite', label: isVI ? '⭐ Yêu thích' : '⭐ Favorites' },
-    { id: 'frequent', label: isVI ? '🔥 Thường dùng' : '🔥 Frequent' },
-    { id: 'custom', label: isVI ? 'Của tôi' : 'Saved' },
+    { id: 'fruit', label: isVI ? 'Trái cây' : 'Fruits' },
+    { id: 'vegetable', label: isVI ? 'Rau củ' : 'Veggies' },
+    { id: 'protein', label: isVI ? 'Thịt & Cá' : 'Proteins' },
+    { id: 'ingredient', label: isVI ? 'Nguyên liệu' : 'Ingredients' },
     { id: 'drink', label: isVI ? 'Đồ uống' : 'Drinks' },
+    { id: 'dish', label: isVI ? 'Món ăn' : 'Dishes' },
     { id: 'snack', label: isVI ? 'Ăn vặt' : 'Snacks' },
     { id: 'restaurant', label: isVI ? 'Nhà hàng' : 'Dining' },
     { id: 'packaged', label: isVI ? 'Siêu thị' : 'Packaged' },
-    { id: 'dish', label: isVI ? 'Món Việt' : 'Dishes' },
-    { id: 'ingredient', label: isVI ? 'Nguyên liệu' : 'Raw' },
+    { id: 'favorite', label: isVI ? 'Yêu thích' : 'Favorites' },
+    { id: 'frequent', label: isVI ? 'Thường dùng' : 'Frequent' },
+    { id: 'custom', label: isVI ? 'Của tôi' : 'Saved' },
   ];
 
   return (
@@ -594,10 +597,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             {activeMode === 'recipe' && <ChefHat className="w-3.5 h-3.5 flex-shrink-0" />}
             <span className="truncate">
               {activeMode === 'photo'
-                ? isVI ? 'Phân tích ảnh AI' : 'Photo AI Analysis'
+                ? isVI ? 'Chụp ảnh' : 'Photo AI'
                 : activeMode === 'database'
-                ? isVI ? 'Tìm món trong kho' : 'Food Library Search'
-                : isVI ? 'Tính công thức tự nấu' : 'Homemade Recipe'}
+                ? isVI ? 'Tìm món' : 'Food Search'
+                : isVI ? 'Tự nấu' : 'Recipe'}
             </span>
           </span>
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -954,7 +957,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   className="rounded border-slate-300 text-amber-500"
                 />
                 <BookmarkPlus className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Lưu món vào kho' : 'Save dish to library'}</span>
+                <span>{isVI ? 'Lưu vào kho' : 'Save to library'}</span>
               </label>
 
               <button
@@ -1266,7 +1269,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   className="rounded border-slate-300 text-amber-500"
                 />
                 <ChefHat className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Tôi tự nấu món này' : 'I cooked this myself'}</span>
+                <span>{isVI ? 'Tự nấu' : 'Homemade'}</span>
               </label>
 
               <button
@@ -1275,17 +1278,30 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 className="w-full py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>{isVI ? 'Thêm vào bữa ăn' : 'Add to meal'}</span>
+                <span>{isVI ? 'Thêm vào bữa' : 'Add to meal'}</span>
               </button>
             </div>
           ) : (
             <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
               {combinedMatches.length === 0 ? (
-                <p className="text-center text-xs text-slate-400 py-4">
-                  {isVI
-                    ? 'Không thấy món — thử tìm online, quét mã hoặc tạo mới.'
-                    : 'No match — try online search, barcode scan, or New.'}
-                </p>
+                <div className="text-center py-4 space-y-2">
+                  <p className="text-xs text-slate-400">
+                    {isVI ? 'Không thấy món' : 'No match'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCustomFoodForm(true);
+                      if (searchQuery.trim() && !customFoodName.trim()) {
+                        setCustomFoodName(searchQuery.trim());
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl glass-btn text-[11px] font-semibold text-emerald-600 dark:text-[#4ADE80]"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isVI ? 'Tạo món' : 'Create food'}</span>
+                  </button>
+                </div>
               ) : (
                 combinedMatches.slice(0, 35).map(food => {
                   const perServing = computeMacrosForGrams(food, food.servingGrams);
@@ -1530,7 +1546,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   className="rounded border-slate-300 text-amber-500"
                 />
                 <BookmarkPlus className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-                <span>{isVI ? 'Lưu công thức vào kho cá nhân' : 'Save recipe to library'}</span>
+                <span>{isVI ? 'Lưu vào kho' : 'Save to library'}</span>
               </label>
 
               <div className="space-y-1 bg-amber-500/12 rounded-lg px-2.5 py-2 text-[11px] tabular-nums">

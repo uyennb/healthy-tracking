@@ -824,19 +824,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-white text-base leading-tight">
-                {isEditMode
-                  ? t.editLogTitle
-                  : language === 'vi'
-                  ? 'Nhập Dinh Dưỡng'
-                  : 'Log Meal'}
+                {isEditMode ? t.editLogTitle : t.addLogTitle}
               </h3>
-              {!isEditMode && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
-                  {language === 'vi'
-                    ? 'Cộng dồn vào ngày · Cân bằng tính ở Trang chủ'
-                    : 'Adds to daily total · Balance shown on Overview'}
-                </p>
-              )}
             </div>
           </div>
           <button
@@ -934,14 +923,10 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             )}
           </div>
 
-          {/* Quick Food / Meal Nutrition Input Options */}
+          {/* Quick Food / Meal Input Options */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] uppercase tracking-wider flex items-center gap-1">
-                <Utensils className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>{language === 'vi' ? 'Soạn món vào bữa ăn' : 'Compose Meal'}</span>
-              </span>
-              {!isEditMode && copyablePastDays.length > 0 && (
+            {!isEditMode && copyablePastDays.length > 0 && (
+              <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowCopyFromPast(prev => !prev)}
@@ -950,8 +935,8 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   <Copy className="w-3 h-3" />
                   <span>{language === 'vi' ? 'Chép từ ngày trước' : 'Copy past meal'}</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             {!isEditMode && showCopyFromPast && copyablePastDays.length > 0 && (
               <div className="glass-subcard rounded-2xl p-2.5 space-y-2 max-h-48 overflow-y-auto animate-fadeIn">
@@ -986,14 +971,17 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               </div>
             )}
 
-            {/* Recent Logged Meals Strip — always visible on top regardless of Photo AI / Search / Recipe */}
+            {/* Recent Logged Meals Strip — compact icon + horizontal chips */}
             {recentMeals.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-amber-600 dark:text-[#FACC15]" />
-                  <span>{language === 'vi' ? 'Món đã nhập gần đây:' : 'Recently logged:'}</span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="flex-shrink-0 text-amber-600 dark:text-[#FACC15] p-1"
+                  aria-label={language === 'vi' ? 'Món gần đây' : 'Recent meals'}
+                  title={language === 'vi' ? 'Món gần đây' : 'Recent meals'}
+                >
+                  <Clock className="w-3.5 h-3.5" />
                 </span>
-                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar flex-1 min-w-0">
                   {recentMeals.map(rm => (
                     <button
                       key={`recent-${rm.id}-${rm.name}`}
@@ -1070,13 +1058,9 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               <div className="glass-subcard rounded-2xl p-3 space-y-2 animate-fadeIn">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {isEditMode
-                      ? language === 'vi'
-                        ? `Món đã thêm/chi tiết (${meals.length}):`
-                        : `Meals today (${meals.length}):`
-                      : language === 'vi'
-                      ? `Món đã chọn (${meals.length}):`
-                      : `Selected items (${meals.length}):`}
+                    {language === 'vi'
+                      ? `Món ăn (${meals.length})`
+                      : `Meals (${meals.length})`}
                   </p>
                   {isManualMacroOverride && (
                     <button
@@ -1262,7 +1246,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                                 className="rounded border-emerald-400 text-emerald-500 focus:ring-emerald-400"
                               />
                               <ChefHat className="w-3 h-3 text-emerald-600 dark:text-[#34D399]" />
-                              <span>{language === 'vi' ? 'Tôi tự nấu món này (Bếp trưởng)' : 'I cooked this myself'}</span>
+                              <span>{language === 'vi' ? 'Tự nấu' : 'Homemade'}</span>
                             </label>
                           </div>
                         )}
@@ -1279,13 +1263,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.75} />
-                <span>
-                  {isEditMode
-                    ? t.macroSection
-                    : language === 'vi'
-                    ? 'Tổng dinh dưỡng bữa này'
-                    : 'Meal Nutrition Totals'}
-                </span>
+                <span>{t.macroSection}</span>
               </h3>
               {isManualMacroOverride && meals.length > 0 && (
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border border-amber-500/30">
@@ -1391,11 +1369,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
           {/* Note */}
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              {isEditMode
-                ? t.noteLabel
-                : language === 'vi'
-                ? 'Tên bữa / Ghi chú (tùy chọn)'
-                : 'Meal name / Note (optional)'}
+              {t.noteLabel}
             </label>
             <input
               type="text"
@@ -1405,7 +1379,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                 isEditMode
                   ? language === 'vi'
                     ? 'Ghi chú...'
-                    : 'Daily note...'
+                    : 'Note...'
                   : language === 'vi'
                   ? 'VD: Cà phê Latte, Phở bò...'
                   : 'e.g. Cafe Latte, Chicken Bowl...'
@@ -1425,7 +1399,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                     className="rounded border-emerald-400 text-emerald-500 focus:ring-emerald-400"
                   />
                   <ChefHat className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399]" />
-                  <span>{language === 'vi' ? 'Tôi tự nấu bữa này (Bếp trưởng)' : 'I cooked this meal myself'}</span>
+                  <span>{language === 'vi' ? 'Bữa tự nấu' : 'Homemade meal'}</span>
                 </label>
               )}
 
@@ -1438,7 +1412,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                   className="rounded border-amber-400 text-amber-500 focus:ring-amber-400"
                 />
                 <BookmarkPlus className="w-3.5 h-3.5" />
-                <span>{language === 'vi' ? 'Lưu vào kho món ăn' : 'Save to food library'}</span>
+                <span>{language === 'vi' ? 'Lưu vào kho' : 'Save to library'}</span>
               </label>
               {saveToLibrary && (
                 <div className="flex items-center gap-1.5">
@@ -1548,7 +1522,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
-                          {language === 'vi' ? 'Giờ (h)' : 'Hours (h)'}
+                          {language === 'vi' ? 'Giờ' : 'Hours'}
                         </span>
                       </div>
                       <div>
@@ -1567,7 +1541,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
-                          {language === 'vi' ? 'Phút (m)' : 'Mins (m)'}
+                          {language === 'vi' ? 'Phút' : 'Mins'}
                         </span>
                       </div>
                       <div>
@@ -1586,7 +1560,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
                           className="w-full glass-card rounded-xl px-2 py-2 text-sm font-extrabold text-amber-600 dark:text-[#FACC15] text-center tabular-nums"
                         />
                         <span className="block text-[10px] font-bold text-slate-400 text-center mt-0.5">
-                          {language === 'vi' ? 'Giây (s)' : 'Secs (s)'}
+                          {language === 'vi' ? 'Giây' : 'Secs'}
                         </span>
                       </div>
                     </div>

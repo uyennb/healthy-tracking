@@ -16,6 +16,7 @@ import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
+import { BadgeArtDirectionPreview } from './components/dev/BadgeArtDirectionPreview';
 
 import { DailyLog, PeriodType, ChartGranularity, DisplayMode, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
 import {
@@ -87,6 +88,30 @@ import {
 } from './services/whoopService';
 
 export function App() {
+  const [isBadgePreviewRoute, setIsBadgePreviewRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('preview') === 'badge-concepts';
+  });
+
+  if (isBadgePreviewRoute) {
+    return (
+      <BadgeArtDirectionPreview
+        onExitPreview={() => {
+          setIsBadgePreviewRoute(false);
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('preview');
+            window.history.replaceState({}, '', url.toString());
+          }
+        }}
+      />
+    );
+  }
+
+  return <NutriFitApp />;
+}
+
+function NutriFitApp() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [profile, setProfile] = useState<UserProfile>(getStoredProfile());
   const [goals, setGoals] = useState<UserGoals>(getStoredGoals());
@@ -1326,10 +1351,10 @@ export function App() {
               if (e.target === e.currentTarget) setIsQuickAddMenuOpen(false);
             }}
           >
-            <div className="glass-card rounded-3xl p-3 w-full max-w-xs space-y-2 shadow-2xl border border-amber-500/25 animate-sheetUp">
-              <div className="flex items-center justify-between px-1 pb-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {language === 'vi' ? `Thêm nhanh · ${activeOverviewDate}` : `Quick Add · ${activeOverviewDate}`}
+            <div className="glass-card rounded-3xl p-2.5 w-full max-w-[260px] space-y-1.5 shadow-2xl border border-amber-500/25 animate-sheetUp">
+              <div className="flex items-center justify-between px-1 pb-0.5">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {activeOverviewDate}
                 </span>
                 <button
                   type="button"
@@ -1348,19 +1373,14 @@ export function App() {
                   setEditingLog(null);
                   setIsAddModalOpen(true);
                 }}
-                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-2.5 flex items-center gap-3 text-left transition active:scale-[0.98]"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-[#FACC15] border border-amber-500/30 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-[#FACC15] border border-amber-500/30 flex items-center justify-center flex-shrink-0">
                   <Utensils className="w-4 h-4" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                    {language === 'vi' ? 'Bữa ăn' : 'Meal'}
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {language === 'vi' ? 'Ảnh AI, tìm kho, tự nấu, quét mã' : 'AI photo, food search, recipe, barcode'}
-                  </p>
-                </div>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {language === 'vi' ? 'Bữa ăn' : 'Meal'}
+                </span>
               </button>
 
               <button
@@ -1369,19 +1389,14 @@ export function App() {
                   setIsQuickAddMenuOpen(false);
                   setIsWorkoutModalOpen(true);
                 }}
-                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-2.5 flex items-center gap-3 text-left transition active:scale-[0.98]"
               >
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#34D399] border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#34D399] border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
                   <Dumbbell className="w-4 h-4" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                    {language === 'vi' ? 'Buổi tập' : 'Workout'}
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {language === 'vi' ? 'Thêm / sửa nhiều buổi tập & giờ tập' : 'Log or edit daily exercise sessions'}
-                  </p>
-                </div>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {language === 'vi' ? 'Buổi tập' : 'Workout'}
+                </span>
               </button>
 
               <button
@@ -1390,19 +1405,14 @@ export function App() {
                   setIsQuickAddMenuOpen(false);
                   setIsTdeeModalOpen(true);
                 }}
-                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-3 flex items-center gap-3 text-left transition active:scale-[0.98]"
+                className="w-full glass-subcard hover:border-amber-500/40 rounded-2xl p-2.5 flex items-center gap-3 text-left transition active:scale-[0.98]"
               >
-                <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-[#FB7185] border border-rose-500/30 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-[#FB7185] border border-rose-500/30 flex items-center justify-center flex-shrink-0">
                   <Flame className="w-4 h-4" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                    {language === 'vi' ? 'Năng lượng tiêu thụ (TDEE)' : 'Daily Expenditure (TDEE)'}
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {language === 'vi' ? 'Cập nhật TDEE tổng kết cả ngày' : 'Set end-of-day total expenditure'}
-                  </p>
-                </div>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  {language === 'vi' ? 'Năng lượng tiêu thụ (TDEE)' : 'Daily Expenditure (TDEE)'}
+                </span>
               </button>
             </div>
           </div>,

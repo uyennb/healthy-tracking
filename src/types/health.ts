@@ -49,12 +49,30 @@ export interface RecipeIngredientTemplate {
   fiberPer100g: number;
 }
 
+export type FoodSubCategory =
+  | 'meal'
+  | 'drink'
+  | 'snack'
+  | 'restaurant'
+  | 'packaged'
+  | 'fruit'
+  | 'vegetable'
+  | 'protein'
+  | 'grain'
+  | 'dairy'
+  | 'condiment';
+
+export type FoodSourceRef = 'VN_FCT' | 'USDA' | 'BRAND';
+
 export interface FoodItem {
   id: string;
   name: string;
   category: 'dish' | 'ingredient';
-  subCategory?: 'meal' | 'drink' | 'snack' | 'restaurant' | 'packaged';
+  subCategory?: FoodSubCategory;
   source?: FoodDataSource;
+  sourceRef?: FoodSourceRef;
+  prepState?: 'raw' | 'cooked';
+  isEstimated?: boolean;
   keywords?: string;
   servingLabel: string; // e.g., "1 tô", "1 đĩa", "1 quả", "100g"
   servingGrams: number;

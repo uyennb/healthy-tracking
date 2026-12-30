@@ -131,13 +131,15 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
           <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
             {t.chartEnergyTitle}
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
-            {energyView === 'compare'
-              ? t.chartEnergySub
-              : isVI
-              ? 'Chênh lệch trực tiếp theo ngày (âm = thâm hụt, dương = dư)'
-              : 'Direct daily balance vs 0 baseline (negative = deficit)'}
-          </p>
+          {(energyView === 'delta' || t.chartEnergySub) && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+              {energyView === 'delta'
+                ? isVI
+                  ? 'Âm (-) thâm hụt · Dương (+) dư'
+                  : 'Negative (-) deficit · Positive (+) surplus'
+                : t.chartEnergySub}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-1 glass-subcard p-0.5 rounded-xl text-[10px]">

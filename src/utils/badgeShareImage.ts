@@ -185,9 +185,7 @@ function drawScallopedMedallion(
     softBg: string;
     border: string;
   },
-  unlocked: boolean,
-  tierLevel = 0,
-  maxTier = 0
+  unlocked: boolean
 ) {
   ctx.save();
 
@@ -257,96 +255,6 @@ function drawScallopedMedallion(
 
   if (unlocked) {
     drawCanvasSparkle(ctx, cx, cy - rOuter - 8, 14, palette.ombreStart);
-  }
-
-  // Synchronized tier evolution filigree & pips for chain levels 1..6
-  const lvl = Math.max(0, Math.min(6, Math.round(tierLevel || 0)));
-  if (lvl > 0) {
-    const pipColor = unlocked ? palette.ombreStart : palette.border;
-    const isFinale = (maxTier >= 5 && lvl >= maxTier) || lvl >= 6;
-
-    if (lvl >= 2) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, rInner * 0.84, 0, Math.PI * 2);
-      if (lvl === 2) ctx.setLineDash([10, 10]);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = pipColor;
-      ctx.globalAlpha = unlocked ? 0.45 : 0.35;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (lvl >= 3) {
-      drawCanvasSparkle(ctx, cx - rOuter * 0.88, cy, 10, pipColor);
-      drawCanvasSparkle(ctx, cx + rOuter * 0.88, cy, 10, pipColor);
-    }
-
-    if (lvl >= 4) {
-      ctx.save();
-      ctx.strokeStyle = pipColor;
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = unlocked ? 0.8 : 0.45;
-      [45, 135, 225, 315].forEach(deg => {
-        const rad = (deg * Math.PI) / 180;
-        ctx.beginPath();
-        ctx.moveTo(cx + rOuter * 0.9 * Math.cos(rad), cy + rOuter * 0.9 * Math.sin(rad));
-        ctx.lineTo(cx + rOuter * 1.08 * Math.cos(rad), cy + rOuter * 1.08 * Math.sin(rad));
-        ctx.stroke();
-      });
-      ctx.restore();
-    }
-
-    if (lvl >= 5) {
-      ctx.save();
-      ctx.strokeStyle = pipColor;
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx - 34, cy - rOuter + 14);
-      ctx.lineTo(cx, cy - rOuter - 4);
-      ctx.lineTo(cx + 34, cy - rOuter + 14);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (isFinale) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, rOuter * 1.12, 0, Math.PI * 2);
-      ctx.setLineDash([8, 12]);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = pipColor;
-      ctx.globalAlpha = unlocked ? 0.65 : 0.4;
-      ctx.stroke();
-      ctx.restore();
-      drawCanvasSparkle(ctx, cx, cy - rOuter - 18, 18, palette.ombreStart);
-    }
-
-    const span = Math.min(115, (lvl - 1) * 24);
-    const pipAngles =
-      lvl === 1
-        ? [90]
-        : Array.from({ length: lvl }, (_, idx) => 90 - span / 2 + (idx * span) / (lvl - 1));
-    pipAngles.forEach(deg => {
-      const rad = (deg * Math.PI) / 180;
-      const px = cx + rOuter * 1.05 * Math.cos(rad);
-      const py = cy + rOuter * 1.05 * Math.sin(rad);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(px, py, 8.5, 0, Math.PI * 2);
-      if (unlocked) {
-        ctx.fillStyle = pipColor;
-        ctx.fill();
-      } else {
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = pipColor;
-        ctx.stroke();
-      }
-      ctx.restore();
-    });
   }
 
   ctx.restore();
@@ -568,9 +476,7 @@ export async function generateBadgeShareImage(
     162,
     20,
     palette,
-    badge.unlocked,
-    badge.maxLevel > 1 ? badge.level : 0,
-    badge.maxLevel
+    badge.unlocked
   );
   const symbolColor = badge.unlocked ? '#FFFFFF' : palette.primary;
   const svgImage = svgIconEl ? await loadSvgElementAsImage(svgIconEl, symbolColor) : null;

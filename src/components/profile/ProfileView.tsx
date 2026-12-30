@@ -433,14 +433,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <WhoopBadgeIcon icon={Sparkles} tone="emerald" size="md" />
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
-                {language === 'vi' ? 'Đồng bộ Google Drive' : 'Google Drive Sync'}
+                {language === 'vi' ? 'Đồng bộ Google Drive' : 'Google Drive'}
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                 {gdriveConnected
                   ? (gdriveUser?.email || (language === 'vi' ? 'Đã kết nối' : 'Connected'))
                   : (syncCode
-                      ? `Code: ${syncCode}`
-                      : (language === 'vi' ? 'Lưu trên Drive cá nhân' : 'Save on personal Drive'))}
+                      ? syncCode
+                      : (language === 'vi' ? 'Chưa kết nối' : 'Not connected'))}
               </p>
             </div>
           </div>
@@ -464,8 +464,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <h4 className="font-semibold text-slate-900 dark:text-white text-xs">WHOOP</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                 {whoopConnected
-                  ? (whoopUser?.name || whoopUser?.email || (language === 'vi' ? 'Đã liên kết' : 'Connected'))
-                  : (language === 'vi' ? 'Tự lấy Tập luyện & TDEE' : 'Auto-sync Workout & TDEE')}
+                  ? (whoopUser?.name || whoopUser?.email || (language === 'vi' ? 'Đã kết nối' : 'Connected'))
+                  : (language === 'vi' ? 'Chưa kết nối' : 'Not connected')}
               </p>
             </div>
           </div>
@@ -486,12 +486,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <WhoopBadgeIcon icon={Bookmark} tone="gold" size="md" />
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
-              {language === 'vi' ? 'Kho Món & Công Thức Cá Nhân' : 'Personal Food Library'}
+              {language === 'vi' ? 'Kho món cá nhân' : 'Personal Foods'}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
               {language === 'vi'
-                ? `${customFoodsCount} món & công thức đã lưu`
-                : `${customFoodsCount} saved foods & recipes`}
+                ? `${customFoodsCount} món đã lưu`
+                : `${customFoodsCount} saved`}
             </p>
           </div>
         </div>
@@ -511,7 +511,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <WhoopBadgeIcon icon={Database} tone="gold" size="md" />
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white text-xs">{language === 'vi' ? 'Dữ liệu & Sao lưu' : 'Data & Backup'}</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{language === 'vi' ? 'Xuất Excel (.xlsx) / JSON' : 'Export Excel (.xlsx) / JSON'}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{language === 'vi' ? 'Excel (.xlsx) · JSON' : 'Excel (.xlsx) · JSON'}</p>
           </div>
         </div>
 

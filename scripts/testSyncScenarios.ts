@@ -19,6 +19,8 @@ import { createAnalyzeFoodHandler } from '../api/analyze-food.js';
 import { createWhoopAuthHandler } from '../api/whoop-auth.js';
 import { createWhoopSyncHandler, aggregateWhoopRecords } from '../api/whoop-sync.js';
 import {
+  BUILTIN_FOOD_DATABASE,
+  normalizeVietnameseText,
   searchFoods,
   computeMacrosForGrams,
   extractGramsFromMeal,
@@ -2152,7 +2154,76 @@ async function runAllTests() {
     console.log('✅ Scenario P2 PASSED!\n');
   }
 
-  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1 + P2) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
+  // Scenario P3: Food Library Expansion, 100+ Vietnamese Keyword Coverage & Search Precision
+  {
+    console.log('Testing Scenario P3: Food Library Expansion, 100+ Keywords & Search Precision...');
+
+    // 1. Unique IDs & zero duplicate names, baseline size exceeded cleanly (>= 230 foods)
+    assert.ok(BUILTIN_FOOD_DATABASE.length >= 230, `Expected >=230 built-in foods, got ${BUILTIN_FOOD_DATABASE.length}`);
+    const idSet = new Set(BUILTIN_FOOD_DATABASE.map(f => f.id));
+    assert.strictEqual(idSet.size, BUILTIN_FOOD_DATABASE.length, 'Every FoodItem.id must be unique');
+    const nameSet = new Set(BUILTIN_FOOD_DATABASE.map(f => normalizeVietnameseText(f.name)));
+    assert.strictEqual(nameSet.size, BUILTIN_FOOD_DATABASE.length, 'Every FoodItem.name must be unique');
+
+    // 2. Previously reported search bugs must stay fixed
+    const oiResults = searchFoods('ổi', 'all');
+    assert.strictEqual(oiResults[0]?.id, 'ing-qua-oi', 'Quả ổi tươi must rank #1 for "ổi"');
+    assert.strictEqual(oiResults[1]?.id, 'drink-nuoc-ep-oi', 'Nước ép ổi tươi must rank #2 for "ổi"');
+    assert.strictEqual(oiResults.length, 2, 'Short token "ổi" must NOT match xôi / tươi / Hà Nội');
+    assert.deepStrictEqual(searchFoods('oi', 'all').map(x => x.id), oiResults.map(x => x.id), 'Non-diacritic "oi" must match exact "ổi" items');
+
+    const dauPhuResults = searchFoods('đậu phụ', 'all');
+    assert.ok(dauPhuResults.some(f => f.id === 'ing-dau-hu-trang'), '"đậu phụ" synonym must match Đậu hũ trắng');
+    assert.ok(searchFoods('dưa chuột', 'all').some(f => f.id === 'ing-dua-leo'), '"dưa chuột" synonym must match Dưa leo');
+    assert.ok(searchFoods('thơm', 'all').some(f => f.id === 'ing-dua-thom'), '"thơm" synonym must match Dứa / Thơm');
+    assert.ok(searchFoods('bông cải', 'all').some(f => f.id === 'ing-bong-cai-xanh'), '"bông cải" synonym must match Bông cải xanh');
+
+    const xoaiResults = searchFoods('xoài', 'all');
+    assert.strictEqual(xoaiResults[0]?.id, 'ing-xoai');
+    assert.ok(!xoaiResults.some(f => f.id === 'ing-mang-cut'), 'Synonym expansion must NOT match "mangosteen" from "mango"');
+
+    const quaBoResults = searchFoods('quả bơ', 'all');
+    assert.deepStrictEqual(quaBoResults.map(f => f.id), ['ing-qua-bo'], '"quả bơ" must match ONLY Quả bơ');
+
+    assert.strictEqual(searchFoods('cam', 'all')[0]?.id, 'ing-cam', 'Cam tươi must rank #1 for "cam"');
+
+    // 3. Category filters: Fruit, Vegetable, Protein, Ingredient
+    const fruits = searchFoods('', 'fruit');
+    const veggies = searchFoods('', 'vegetable');
+    const proteins = searchFoods('', 'protein');
+    assert.ok(fruits.length >= 25, `Expected >=25 fruits, got ${fruits.length}`);
+    assert.ok(veggies.length >= 28, `Expected >=28 vegetables, got ${veggies.length}`);
+    assert.ok(proteins.length >= 40, `Expected >=40 protein foods, got ${proteins.length}`);
+    assert.strictEqual(searchFoods('ổi', 'fruit')[0]?.id, 'ing-qua-oi');
+
+    // 4. Audit 105 common everyday Vietnamese food keywords (must all return >= 1 valid match)
+    const vietnamese105Keywords = [
+      // Fruits (22)
+      'ổi', 'xoài', 'thanh long', 'mít', 'nho', 'dâu tây', 'cam', 'bưởi', 'đu đủ', 'dứa',
+      'lê', 'quýt', 'nhãn', 'vải', 'chôm chôm', 'măng cụt', 'sầu riêng', 'chanh dây', 'kiwi', 'lựu', 'mận', 'chuối',
+      // Vegetables & Mushrooms (22)
+      'bí đỏ', 'bí đao', 'xà lách', 'rau chân vịt', 'bắp cải', 'bông cải xanh', 'súp lơ trắng', 'khổ qua',
+      'đậu bắp', 'cà tím', 'hành tây', 'ớt chuông', 'củ cải', 'su su', 'mướp', 'măng tây', 'ngô ngọt',
+      'giá đỗ', 'rau muống', 'cà chua', 'cà rốt', 'nấm hương',
+      // Proteins / Fish / Meat / Eggs / Beans / Nuts (26)
+      'cá rô phi', 'cá thu', 'cá ngừ', 'cá lóc', 'cá điêu hồng', 'cá hồi', 'cá basa', 'tôm', 'mực',
+      'bạch tuộc', 'nghêu', 'hàu', 'ức gà', 'đùi gà', 'thịt heo', 'ba chỉ', 'sườn heo', 'thịt bò', 'thịt vịt',
+      'chả lụa', 'trứng gà', 'trứng vịt', 'trứng cút', 'đậu phụ', 'hạt điều', 'óc chó',
+      // Grains / Dairy / Condiments / Dishes / Drinks / Packaged (35)
+      'cơm trắng', 'gạo lứt', 'yến mạch', 'khoai lang', 'khoai tây', 'bún tươi', 'bánh phở', 'miến dong',
+      'bánh mì', 'bánh tráng', 'sữa tươi', 'sữa chua', 'phô mai', 'sữa đặc', 'sữa đậu nành', 'bơ lạt',
+      'bơ đậu phộng', 'hạnh nhân', 'hạt chia', 'dầu oliu', 'nước mắm', 'nước tương', 'dầu hào', 'tương ớt', 'mật ong',
+      'phở bò', 'bún chả', 'cơm tấm', 'gỏi cuốn', 'cá kho tộ', 'canh chua', 'cà phê latte', 'cà phê sữa đá',
+      'trà sữa', 'mì hảo hảo',
+    ];
+    assert.ok(vietnamese105Keywords.length >= 100, 'Keyword audit set must contain >= 100 keywords');
+    const uncovered = vietnamese105Keywords.filter(kw => searchFoods(kw, 'all').length === 0);
+    assert.deepStrictEqual(uncovered, [], `Uncovered common Vietnamese food keywords: ${uncovered.join(', ')}`);
+
+    console.log(`✅ Scenario P3 PASSED! (${vietnamese105Keywords.length} common keywords covered, ${BUILTIN_FOOD_DATABASE.length} total foods)\n`);
+  }
+
+  console.log('🎉 ALL TEST SCENARIOS (A THROUGH Z + P1 + P2 + P3) + HEALTH CHECK PASSED WITH 100% SUCCESS!');
 }
 
 runAllTests().catch(err => {

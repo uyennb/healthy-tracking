@@ -71,11 +71,11 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
   const isVI = language === 'vi';
   const caloInSub =
     summary.validCaloInDays > 0 && summary.validCaloInDays < summary.totalDays
-      ? `${summary.validCaloInDays}/${summary.totalDays} ${isVI ? 'ngày có dữ liệu' : 'logged d'}`
+      ? `${summary.validCaloInDays}/${summary.totalDays} ${isVI ? 'ngày' : 'd'}`
       : undefined;
   const caloOutSub =
     summary.validCaloOutDays > 0 && summary.validCaloOutDays < summary.totalDays
-      ? `${summary.validCaloOutDays}/${summary.totalDays} ${isVI ? 'ngày TDEE' : 'TDEE d'}`
+      ? `${summary.validCaloOutDays}/${summary.totalDays} ${isVI ? 'ngày' : 'd'}`
       : undefined;
 
   return (

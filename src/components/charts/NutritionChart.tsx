@@ -126,13 +126,15 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
           <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
             {t.chartNutritionTitle}
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
-            {unitMode === 'grams'
-              ? t.chartNutritionSub
-              : isVI
-              ? 'Tỷ lệ đạt (%) so với mục tiêu từng giai đoạn'
-              : 'Achievement (%) vs date-effective targets'}
-          </p>
+          {(unitMode === 'percent' || t.chartNutritionSub) && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+              {unitMode === 'percent'
+                ? isVI
+                  ? '% so với mục tiêu'
+                  : '% of target'
+                : t.chartNutritionSub}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-1 glass-subcard p-0.5 rounded-xl text-[10px]">

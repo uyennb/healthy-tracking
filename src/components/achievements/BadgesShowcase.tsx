@@ -216,7 +216,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
 
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [showAllModal, setShowAllModal] = useState(false);
-  const [showTierPreview, setShowTierPreview] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<SelectedDetailState>(null);
   const [showGoalsConfigModal, setShowGoalsConfigModal] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -521,8 +520,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             variant={hasUnlocked ? 'ombre' : 'clean'}
             shape={chain.config.shape}
             size="lg"
-            tierLevel={hasUnlocked ? chain.highestUnlockedLevel : chain.currentBadge.level}
-            maxTier={chain.maxLevel}
           />
           {!hasUnlocked ? (
             <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0B0F17] border border-white/20 flex items-center justify-center">
@@ -537,7 +534,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
           )}
         </div>
 
-        <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-white truncate">
               {chain.title}
@@ -545,24 +542,18 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
 
-          <p className="text-[10px] text-slate-400 truncate">
-            {chain.shortDesc}
-          </p>
-
           {chain.needsConfig ? (
             <div className="pt-0.5">
               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-md px-2 py-0.5">
                 <SlidersHorizontal className="w-2.5 h-2.5" />
-                <span>{isVI ? 'Cần thiết lập mục tiêu' : 'Needs goal setup'}</span>
+                <span>{isVI ? 'Cần thiết lập' : 'Setup'}</span>
               </span>
             </div>
           ) : chain.isCompleted ? (
             <div className="flex items-center gap-1.5 pt-0.5 text-[10px] font-semibold text-[#4ADE80]">
               <CheckCircle2 className="w-3 h-3" />
               <span>
-                {isVI
-                  ? `Hoàn thành (${chain.maxLevel}/${chain.maxLevel} cấp)`
-                  : `Completed (${chain.maxLevel}/${chain.maxLevel})`}
+                {`${chain.maxLevel}/${chain.maxLevel} ${isVI ? 'cấp' : 'tiers'}`}
               </span>
             </div>
           ) : (
@@ -617,17 +608,14 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             <span className="text-xs font-semibold text-white truncate">{spec.title}</span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
-          <p className="text-[10px] text-slate-400 line-clamp-2">
-            {spec.unlocked ? spec.conditionText : spec.hint}
-          </p>
           <span
-            className={`inline-block text-[9px] font-semibold ${
+            className={`inline-block text-[10px] font-medium ${
               spec.unlocked ? 'text-[#4ADE80]' : 'text-slate-400'
             }`}
           >
             {spec.unlocked
               ? `${isVI ? 'Đã mở' : 'Unlocked'}${spec.unlockedDate ? ` · ${formatDateDMY(spec.unlockedDate)}` : ''}`
-              : isVI ? 'Chưa mở khóa' : 'Locked'}
+              : isVI ? 'Chưa mở' : 'Locked'}
           </span>
         </div>
       </button>
@@ -767,8 +755,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   variant={unlocked ? 'ombre' : 'clean'}
                   shape={chain.config.shape}
                   size="md"
-                  tierLevel={unlocked ? chain.highestUnlockedLevel : chain.currentBadge.level}
-                  maxTier={chain.maxLevel}
                 />
                 {!unlocked && (
                   <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-slate-800 dark:bg-[#12161D] border border-white/20 flex items-center justify-center">
@@ -857,91 +843,10 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               {summary.validRealLogsCount === 0 && summary.sampleDemoLogsCount > 0 && (
                 <div className="rounded-2xl bg-slate-800/70 border border-white/10 px-3.5 py-2.5 text-[11px] text-slate-300 leading-relaxed">
                   {isVI
-                    ? 'Đang hiển thị dữ liệu mẫu dùng thử (không tính vào thành tích thật). Hãy ghi nhận nhật ký đầu tiên để mở khóa huy hiệu.'
-                    : 'Showing sample demo records (excluded from real achievements). Log your first real entry to start unlocking badges.'}
+                    ? 'Đang hiển thị dữ liệu mẫu (không tính thành tích). Ghi nhận nhật ký đầu tiên để mở khóa.'
+                    : 'Showing sample data (excluded from achievements). Log your first real entry to unlock.'}
                 </div>
               )}
-
-              {/* Tier Evolution Preview Panel (5-tier & 6-tier · Unlocked vs Locked) */}
-              <div className="rounded-2xl bg-white/[0.04] border border-white/[0.09] p-3 space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowTierPreview(prev => !prev)}
-                  className="w-full flex items-center justify-between gap-2 text-left"
-                >
-                  <div>
-                    <span className="text-[11px] font-semibold text-white">
-                      {isVI ? 'Bảng tiến hóa hình ảnh cấp độ (Cấp 1–6)' : 'Badge Tier Evolution Preview (Lv 1–6)'}
-                    </span>
-                    <span className="block text-[10px] text-slate-400">
-                      {isVI
-                        ? 'Đối chiếu chuỗi 5 cấp & 6 cấp ở trạng thái đã mở và chưa mở'
-                        : 'Compare 5-tier & 6-tier progression across unlocked and locked states'}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-semibold text-[#FACC15] flex-shrink-0">
-                    {showTierPreview ? (isVI ? 'Thu gọn' : 'Hide') : (isVI ? 'Xem preview' : 'Preview')}
-                  </span>
-                </button>
-
-                {showTierPreview && (
-                  <div className="pt-2.5 border-t border-white/[0.08] space-y-4">
-                    {[
-                      {
-                        label: isVI ? 'Chuỗi 5 cấp (VD: Chạm đích)' : '5-Tier Chain Sample',
-                        levels: [1, 2, 3, 4, 5],
-                        max: 5,
-                        icon: Target,
-                        tone: 'emerald' as const,
-                        shape: 'hexagon' as const,
-                      },
-                      {
-                        label: isVI ? 'Chuỗi 6 cấp (VD: Dấu ấn mỗi ngày)' : '6-Tier Chain Sample',
-                        levels: [1, 2, 3, 4, 5, 6],
-                        max: 6,
-                        icon: Calendar,
-                        tone: 'gold' as const,
-                        shape: 'scallop' as const,
-                      },
-                    ].map(sample => (
-                      <div key={sample.label} className="space-y-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                          {sample.label}
-                        </p>
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-                          {sample.levels.map(lvl => (
-                            <div key={lvl} className="rounded-xl bg-white/[0.04] border border-white/[0.06] p-1.5 flex flex-col items-center gap-1">
-                              <div className="flex items-center gap-1">
-                                <WhoopBadgeIcon
-                                  icon={sample.icon}
-                                  tone={sample.tone}
-                                  variant="ombre"
-                                  shape={sample.shape}
-                                  size="sm"
-                                  tierLevel={lvl}
-                                  maxTier={sample.max}
-                                />
-                                <WhoopBadgeIcon
-                                  icon={sample.icon}
-                                  tone="slate"
-                                  variant="clean"
-                                  shape={sample.shape}
-                                  size="sm"
-                                  tierLevel={lvl}
-                                  maxTier={sample.max}
-                                />
-                              </div>
-                              <span className="text-[9px] font-semibold text-white">
-                                {levelWord(lvl)}{lvl === sample.max ? (isVI ? ' · Đỉnh' : ' · Max') : ''}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               {filterMode === 'all' ? (
                 <>
@@ -1066,8 +971,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                       variant={activeChainDetail.focusedTier.unlocked ? 'ombre' : 'clean'}
                       shape={activeChainDetail.chain.config.shape}
                       size="xl"
-                      tierLevel={activeChainDetail.focusedTier.level}
-                      maxTier={activeChainDetail.focusedTier.maxLevel}
                     />
                   </div>
 
@@ -1168,7 +1071,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                 {/* Chain Level Tiers */}
                 <div className="pt-3 border-t border-white/[0.08] space-y-3">
                   <h5 className="text-sm font-semibold text-white">
-                    {isVI ? 'Các cấp độ trong chuỗi' : 'Chain Levels'}
+                    {isVI ? 'Các cấp độ' : 'Levels'}
                   </h5>
                   <div className="grid grid-cols-3 gap-2">
                     {activeChainDetail.chain.tiers.map(tier => {
@@ -1201,8 +1104,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                             variant={tier.unlocked ? 'ombre' : 'clean'}
                             shape={tier.shape}
                             size="md"
-                            tierLevel={tier.level}
-                            maxTier={tier.maxLevel}
                           />
                           <span className="mt-1.5 text-[11px] font-semibold text-white tabular-nums">
                             {levelWord(tier.level)}
