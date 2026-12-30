@@ -1,0 +1,206 @@
+import assert from 'assert';
+import fs from 'fs';
+import path from 'path';
+import manifest from '../src/config/opticalGlassManifest.json';
+import { BADGE_CHAINS, SPECIAL_BADGES } from '../src/config/achievementsConfig';
+import { evaluateBadges } from '../src/utils/achievementBadges';
+import {
+  CHAIN_ID_TO_ASSET_KEY,
+  SPECIAL_ID_TO_ASSET_KEY,
+  auditBadgeManifestAlignment,
+  getLockedAssetForGroup,
+  resolveAchievementBadgeArtwork,
+  resolveChainBadgeArtwork,
+  resolveSpecialBadgeArtwork,
+} from '../src/utils/badgeArtworkResolver';
+
+const publicBadgesRoot = path.resolve(process.cwd(), 'public/badges/optical-glass');
+
+// 1. Audit alignment between production achievementsConfig and asset-manifest.json
+const audit = auditBadgeManifestAlignment();
+assert.strictEqual(audit.valid, true, `Manifest alignment errors: ${audit.errors.join('; ')}`);
+assert.strictEqual(audit.chainRows.length, 12, 'Must have exactly 12 chains');
+assert.strictEqual(audit.specialRows.length, 11, 'Must have exactly 11 special badges');
+assert.strictEqual(audit.lockedAssets.length, 5, 'Must have exactly 5 locked group assets');
+
+// 2. Verify all 84 WebP files exist on disk under public/badges/optical-glass
+const referencedRelativeFiles = new Set<string>();
+const collectFile = (manifestPath: string) => {
+  const rel = manifestPath.replace(/^assets\//, '');
+  referencedRelativeFiles.add(rel);
+  const fullPath = path.join(publicBadgesRoot, rel);
+  assert.ok(fs.existsSync(fullPath), `Missing WebP file on disk: ${fullPath}`);
+  const stat = fs.statSync(fullPath);
+  assert.ok(stat.size > 1000, `Unexpectedly tiny WebP file (${stat.size} bytes): ${fullPath}`);
+};
+
+for (const group of Object.values(manifest.groups)) {
+  collectFile(group.lockedAsset);
+}
+for (const chain of manifest.chains) {
+  collectFile(chain.lockedAsset);
+  for (const lvl of chain.levels) {
+    collectFile(lvl.asset);
+  }
+}
+for (const spec of manifest.special) {
+  collectFile(spec.lockedAsset);
+  collectFile(spec.asset);
+}
+
+assert.strictEqual(referencedRelativeFiles.size, 84, 'Manifest must reference exactly 84 unique WebP assets');
+
+// Also verify disk file count matches 84 (no leftover stray files)
+const walkWebp = (dir: string, base = ''): string[] => {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkWebp(full, rel));
+    else if (entry.name.endsWith('.webp')) out.push(rel);
+  }
+  return out;
+};
+const diskFiles = walkWebp(publicBadgesRoot);
+assert.strictEqual(diskFiles.length, 84, `Expected 84 WebP files on disk, found ${diskFiles.length}`);
+
+// 3. Verify resolver behavior for all 79 milestones + 5 locked group states
+let verifiedLevels = 0;
+for (const cfg of BADGE_CHAINS) {
+  const lockedResolved = resolveChainBadgeArtwork({
+    chainId: cfg.id,
+    group: cfg.group,
+    level: 0,
+    unlocked: false,
+  });
+  assert.strictEqual(lockedResolved.isLocked, true);
+  assert.strictEqual(lockedResolved.src, getLockedAssetForGroup(cfg.group));
+  assert.strictEqual(lockedResolved.mappingError, undefined);
+
+  for (let i = 0; i < cfg.targets.length; i += 1) {
+    const level = i + 1;
+    const resolved = resolveChainBadgeArtwork({
+      chainId: cfg.id,
+      group: cfg.group,
+      level,
+      unlocked: true,
+    });
+    assert.strictEqual(resolved.isLocked, false);
+    assert.strictEqual(resolved.assetKey, CHAIN_ID_TO_ASSET_KEY[cfg.id]);
+    assert.strictEqual(resolved.mappingError, undefined);
+    assert.ok(resolved.src.endsWith(`/level-0${level}.webp`), `Unexpected path: ${resolved.src}`);
+    if (level > 1) {
+      assert.ok(
+        resolved.fallbackSrc.endsWith('/level-01.webp'),
+        `Unlocked fallback for level ${level} should preserve unlocked state via level-01`
+      );
+    }
+    verifiedLevels += 1;
+  }
+
+  // Out-of-range unlocked level must NOT become locked
+  const overflowResolved = resolveChainBadgeArtwork({
+    chainId: cfg.id,
+    group: cfg.group,
+    level: 99,
+    unlocked: true,
+  });
+  assert.strictEqual(overflowResolved.isLocked, false);
+  assert.notStrictEqual(overflowResolved.src, getLockedAssetForGroup(cfg.group));
+}
+assert.strictEqual(verifiedLevels, 68, 'Must verify all 68 chain levels');
+
+let verifiedSpecials = 0;
+for (const spec of SPECIAL_BADGES) {
+  const lockedSpec = resolveSpecialBadgeArtwork({ specialId: spec.id, unlocked: false });
+  assert.strictEqual(lockedSpec.isLocked, true);
+  assert.strictEqual(lockedSpec.src, getLockedAssetForGroup('special'));
+
+  const unlockedSpec = resolveSpecialBadgeArtwork({ specialId: spec.id, unlocked: true });
+  assert.strictEqual(unlockedSpec.isLocked, false);
+  assert.strictEqual(unlockedSpec.assetKey, SPECIAL_ID_TO_ASSET_KEY[spec.id]);
+  assert.ok(
+    unlockedSpec.src.endsWith(`/special/${SPECIAL_ID_TO_ASSET_KEY[spec.id]}.webp`),
+    `Unexpected special path: ${unlockedSpec.src}`
+  );
+  verifiedSpecials += 1;
+}
+assert.strictEqual(verifiedSpecials, 11, 'Must verify all 11 special badges');
+
+// 4. Verify live achievement evaluation + unlock state update & "Vào guồng" thresholds
+const inTheGroove = BADGE_CHAINS.find(c => c.id === 'in-the-groove');
+assert.deepStrictEqual(inTheGroove?.targets, [1, 3, 5, 10, 20, 35]);
+
+const evalZero = evaluateBadges({
+  logs: [],
+  persistState: false,
+  todayStr: '2026-12-30',
+});
+assert.strictEqual(evalZero.totalCount, 79);
+assert.strictEqual(evalZero.totalChainTiersCount, 68);
+assert.strictEqual(evalZero.totalSpecialCount, 11);
+assert.strictEqual(evalZero.unlockedCount, 0);
+
+const grooveZero = evalZero.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(grooveZero.highestUnlockedLevel, 0);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(grooveZero.currentBadge).src,
+  getLockedAssetForGroup('workout')
+);
+
+// Simulate 3 valid workout sessions -> unlocks Vào guồng Level 2 (threshold 3) and Bước đầu tiên
+const evalThreeWorkouts = evaluateBadges({
+  logs: [
+    {
+      date: '2026-12-27',
+      caloIn: 0,
+      protein: 0,
+      carbs: 0,
+      fats: 0,
+      fiber: 0,
+      caloOut: 2200,
+      workoutDuration: 30,
+      workouts: [{ id: 'w1', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' }],
+    },
+    {
+      date: '2026-12-28',
+      caloIn: 0,
+      protein: 0,
+      carbs: 0,
+      fats: 0,
+      fiber: 0,
+      caloOut: 2300,
+      workoutDuration: 40,
+      workouts: [{ id: 'w2', sportName: 'Cycling', durationSeconds: 2400, calories: 300, source: 'manual' }],
+    },
+    {
+      date: '2026-12-29',
+      caloIn: 0,
+      protein: 0,
+      carbs: 0,
+      fats: 0,
+      fiber: 0,
+      caloOut: 2150,
+      workoutDuration: 25,
+      workouts: [{ id: 'w3', sportName: 'Walking', durationSeconds: 1500, calories: 120, source: 'manual' }],
+    },
+  ],
+  persistState: false,
+  todayStr: '2026-12-30',
+});
+const grooveThree = evalThreeWorkouts.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(grooveThree.highestUnlockedLevel, 2);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(grooveThree.currentBadge).src,
+  '/badges/optical-glass/activity/vao-guong/level-02.webp'
+);
+const firstStep = evalThreeWorkouts.specialBadges.find(s => s.id === 'special-first-step')!;
+assert.strictEqual(firstStep.unlocked, true);
+assert.strictEqual(
+  resolveSpecialBadgeArtwork({ specialId: firstStep.id, unlocked: firstStep.unlocked }).src,
+  '/badges/optical-glass/special/buoc-dau-tien.webp'
+);
+
+console.log(
+  `PASS: Audited 12 chains (68 tiers) + 11 specials + 5 locked assets = 84 WebP files verified.`
+);

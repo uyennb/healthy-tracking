@@ -1,7 +1,8 @@
 import { format } from 'date-fns';
 import { Language } from '../types/health';
-import { WhoopBadgeShape, WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
+import { WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 import { AchievementBadge, AchievementSummary } from './achievementBadges';
+import { resolveAchievementBadgeArtwork } from './badgeArtworkResolver';
 
 export interface RenderedBadgeCard {
   blob: Blob;
@@ -91,324 +92,36 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawCanvasSparkle(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  color: string
-) {
-  const ir = r * 0.28;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - r);
-  ctx.quadraticCurveTo(cx + ir, cy - ir, cx + r, cy);
-  ctx.quadraticCurveTo(cx + ir, cy + ir, cx, cy + r);
-  ctx.quadraticCurveTo(cx - ir, cy + ir, cx - r, cy);
-  ctx.quadraticCurveTo(cx - ir, cy - ir, cx, cy - r);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
-  ctx.fill();
-  ctx.restore();
-}
-
-function traceMedallionShape(
-  ctx: CanvasRenderingContext2D,
-  shape: WhoopBadgeShape,
-  cx: number,
-  cy: number,
-  rOuter: number,
-  rInner: number,
-  lobes: number
-) {
-  ctx.beginPath();
-  if (shape === 'hexagon' || shape === 'octagon') {
-    const sides = shape === 'hexagon' ? 6 : 8;
-    const offset = ((shape === 'hexagon' ? -90 : -67.5) * Math.PI) / 180;
-    for (let i = 0; i < sides; i++) {
-      const a = offset + (i * 2 * Math.PI) / sides;
-      const x = cx + rOuter * Math.cos(a);
-      const y = cy + rOuter * Math.sin(a);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    return;
-  }
-
-  if (shape === 'shield') {
-    const topY = cy - rOuter * 0.96;
-    const sideY = cy - rOuter * 0.62;
-    const midY = cy + rOuter * 0.16;
-    const botY = cy + rOuter * 1.02;
-    const halfW = rOuter * 0.88;
-    ctx.moveTo(cx, topY);
-    ctx.lineTo(cx + halfW, sideY);
-    ctx.quadraticCurveTo(cx + halfW * 0.96, midY, cx, botY);
-    ctx.quadraticCurveTo(cx - halfW * 0.96, midY, cx - halfW, sideY);
-    ctx.closePath();
-    return;
-  }
-
-  for (let i = 0; i < lobes; i++) {
-    const a1 = (i * 2 * Math.PI) / lobes;
-    const aMid = ((i + 0.5) * 2 * Math.PI) / lobes;
-    const a2 = ((i + 1) * 2 * Math.PI) / lobes;
-
-    const x1 = cx + rInner * Math.cos(a1);
-    const y1 = cy + rInner * Math.sin(a1);
-    const xc = cx + rOuter * Math.cos(aMid);
-    const yc = cy + rOuter * Math.sin(aMid);
-    const x2 = cx + rInner * Math.cos(a2);
-    const y2 = cy + rInner * Math.sin(a2);
-
-    if (i === 0) ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo(xc, yc, x2, y2);
-  }
-  ctx.closePath();
-}
-
-function drawScallopedMedallion(
-  ctx: CanvasRenderingContext2D,
-  shape: WhoopBadgeShape,
-  cx: number,
-  cy: number,
-  rOuter: number,
-  rInner: number,
-  lobes: number,
-  palette: {
-    primary: string;
-    ombreStart: string;
-    ombreEnd: string;
-    softBg: string;
-    border: string;
-  },
-  unlocked: boolean
-) {
-  ctx.save();
-
-  const ombreGrad = ctx.createLinearGradient(
-    cx - rOuter,
-    cy - rOuter,
-    cx + rOuter,
-    cy + rOuter
-  );
-  if (unlocked) {
-    ombreGrad.addColorStop(0, palette.ombreStart);
-    ombreGrad.addColorStop(0.5, palette.primary);
-    ombreGrad.addColorStop(1, palette.ombreEnd);
-  } else {
-    ombreGrad.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
-    ombreGrad.addColorStop(1, 'rgba(100, 116, 139, 0.35)');
-  }
-
-  traceMedallionShape(ctx, shape, cx, cy, rOuter, rInner, lobes);
-  ctx.fillStyle = unlocked ? 'rgba(16, 21, 31, 0.85)' : palette.softBg;
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = ombreGrad;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-
-  if (unlocked) {
-    if (shape === 'scallop') {
-      const ringAngles = [-0.42, 0.0, 0.42];
-      ringAngles.forEach(angle => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(angle);
-        ctx.globalAlpha = 0.34;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rInner * 0.91, rInner * 0.74, 0, 0, Math.PI * 2);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = ombreGrad;
-        ctx.stroke();
-        ctx.restore();
-      });
-    } else {
-      ctx.save();
-      ctx.globalAlpha = 0.32;
-      traceMedallionShape(ctx, shape, cx, cy, rOuter * 0.84, rInner * 0.84, lobes);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = ombreGrad;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // Dark inner core matching badge shape
-  if (shape === 'scallop') {
-    ctx.beginPath();
-    ctx.arc(cx, cy, rInner * 0.68, 0, Math.PI * 2);
-  } else {
-    traceMedallionShape(ctx, shape, cx, cy, rOuter * 0.66, rInner * 0.66, lobes);
-  }
-  ctx.fillStyle = 'rgba(14, 18, 26, 0.94)';
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = unlocked ? ombreGrad : palette.border;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-
-  if (unlocked) {
-    drawCanvasSparkle(ctx, cx, cy - rOuter - 8, 14, palette.ombreStart);
-  }
-
-  ctx.restore();
-}
-
-function drawBadgeVectorSymbol(
-  ctx: CanvasRenderingContext2D,
-  iconKey: AchievementBadge['iconKey'],
-  cx: number,
-  cy: number,
-  color: string
-) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (iconKey === 'flame') {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 42);
-    ctx.bezierCurveTo(cx + 32, cy - 12, cx + 30, cy + 36, cx, cy + 40);
-    ctx.bezierCurveTo(cx - 30, cy + 36, cx - 32, cy - 12, cx, cy - 42);
-    ctx.stroke();
-  } else if (iconKey === 'zap') {
-    ctx.beginPath();
-    ctx.moveTo(cx + 8, cy - 42);
-    ctx.lineTo(cx - 24, cy + 4);
-    ctx.lineTo(cx + 2, cy + 4);
-    ctx.lineTo(cx - 8, cy + 42);
-    ctx.lineTo(cx + 24, cy - 4);
-    ctx.lineTo(cx - 2, cy - 4);
-    ctx.closePath();
-    ctx.stroke();
-  } else if (iconKey === 'activity') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 40, cy);
-    ctx.lineTo(cx - 20, cy);
-    ctx.lineTo(cx - 8, cy - 30);
-    ctx.lineTo(cx + 8, cy + 30);
-    ctx.lineTo(cx + 20, cy);
-    ctx.lineTo(cx + 40, cy);
-    ctx.stroke();
-  } else if (iconKey === 'dumbbell') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 26, cy);
-    ctx.lineTo(cx + 26, cy);
-    ctx.stroke();
-    drawRoundedRect(ctx, cx - 36, cy - 20, 12, 40, 4);
-    ctx.stroke();
-    drawRoundedRect(ctx, cx + 24, cy - 20, 12, 40, 4);
-    ctx.stroke();
-  } else if (iconKey === 'shield') {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 40);
-    ctx.lineTo(cx + 32, cy - 26);
-    ctx.quadraticCurveTo(cx + 30, cy + 16, cx, cy + 40);
-    ctx.quadraticCurveTo(cx - 30, cy + 16, cx - 32, cy - 26);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 2);
-    ctx.lineTo(cx - 3, cy + 12);
-    ctx.lineTo(cx + 15, cy - 10);
-    ctx.stroke();
-  } else if (iconKey === 'crown') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 34, cy + 24);
-    ctx.lineTo(cx - 38, cy - 18);
-    ctx.lineTo(cx - 14, cy + 4);
-    ctx.lineTo(cx, cy - 30);
-    ctx.lineTo(cx + 14, cy + 4);
-    ctx.lineTo(cx + 38, cy - 18);
-    ctx.lineTo(cx + 34, cy + 24);
-    ctx.closePath();
-    ctx.stroke();
-  } else if (iconKey === 'target') {
-    ctx.beginPath();
-    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (iconKey === 'calendar') {
-    drawRoundedRect(ctx, cx - 32, cy - 26, 64, 58, 10);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 32, cy - 6);
-    ctx.lineTo(cx + 32, cy - 6);
-    ctx.moveTo(cx - 16, cy - 36);
-    ctx.lineTo(cx - 16, cy - 18);
-    ctx.moveTo(cx + 16, cy - 36);
-    ctx.lineTo(cx + 16, cy - 18);
-    ctx.stroke();
-  } else {
-    // Trophy / Award / Medal / Sparkles crown medal
-    ctx.beginPath();
-    ctx.arc(cx, cy - 8, 28, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 18);
-    ctx.lineTo(cx - 20, cy + 44);
-    ctx.lineTo(cx, cy + 34);
-    ctx.lineTo(cx + 20, cy + 44);
-    ctx.lineTo(cx + 12, cy + 18);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-async function loadSvgElementAsImage(
-  svgEl: SVGSVGElement,
-  color: string
-): Promise<HTMLImageElement | null> {
+async function loadBadgeArtworkImage(src: string): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return null;
   try {
-    const clone = svgEl.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    clone.setAttribute('width', '96');
-    clone.setAttribute('height', '96');
-    clone.setAttribute('stroke', color);
-    clone.removeAttribute('class');
-    const svgStr = new XMLSerializer().serializeToString(clone);
-    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    try {
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('SVG rasterize failed'));
-        img.src = url;
-      });
-      return img;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  } catch {
+    const resolvedSrc =
+      typeof window !== 'undefined' && src.startsWith('/')
+        ? `${window.location.origin}${src}`
+        : src;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error(`Failed to load badge artwork: ${resolvedSrc}`));
+      img.src = resolvedSrc;
+    });
+    return img;
+  } catch (err) {
+    console.error('[badgeShareImage]', err);
     return null;
   }
 }
 
 /**
- * Renders a crisp 1080x1350 WHOOP-inspired dark-glass PNG share card for an achievement badge.
+ * Renders a crisp 1080x1350 dark-glass PNG share card featuring the Optical Glass WebP badge artwork.
  */
 export async function generateBadgeShareImage(
   badge: AchievementBadge,
   summary: AchievementSummary,
   userName: string,
   language: Language = 'vi',
-  svgIconEl?: SVGSVGElement | null
+  _svgIconEl?: SVGSVGElement | null
 ): Promise<RenderedBadgeCard> {
   const isVI = language === 'vi';
   const width = 1080;
@@ -430,14 +143,6 @@ export async function generateBadgeShareImage(
   bgGrad.addColorStop(0.5, '#171E29');
   bgGrad.addColorStop(1, '#10141B');
   ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Ambient Sunlit Gold + Badge Glow
-  const topGlow = ctx.createRadialGradient(width / 2, 430, 40, width / 2, 430, 520);
-  topGlow.addColorStop(0, palette.glow);
-  topGlow.addColorStop(0.55, 'rgba(245, 158, 11, 0.08)');
-  topGlow.addColorStop(1, 'transparent');
-  ctx.fillStyle = topGlow;
   ctx.fillRect(0, 0, width, height);
 
   // Outer Glass Card Frame
@@ -466,24 +171,31 @@ export async function generateBadgeShareImage(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(100, 162, width - 200, 2);
 
-  // Hero Medallion (distinct geometric shape per category + restrained 2-tone ombre)
-  drawScallopedMedallion(
-    ctx,
-    badge.shape,
-    width / 2,
-    420,
-    182,
-    162,
-    20,
-    palette,
-    badge.unlocked
-  );
-  const symbolColor = badge.unlocked ? '#FFFFFF' : palette.primary;
-  const svgImage = svgIconEl ? await loadSvgElementAsImage(svgIconEl, symbolColor) : null;
-  if (svgImage) {
-    ctx.drawImage(svgImage, width / 2 - 48, 420 - 48, 96, 96);
-  } else {
-    drawBadgeVectorSymbol(ctx, badge.iconKey, width / 2, 420, symbolColor);
+  // Hero Optical Glass WebP Artwork (1:1 contain, no added rings, borders, or glow)
+  const resolvedArtwork = resolveAchievementBadgeArtwork({
+    id: badge.id,
+    trackId: badge.trackId,
+    category: badge.category,
+    level: badge.level,
+    unlocked: badge.unlocked,
+  });
+  let badgeImg = await loadBadgeArtworkImage(resolvedArtwork.src);
+  if (
+    !badgeImg &&
+    resolvedArtwork.fallbackSrc &&
+    resolvedArtwork.fallbackSrc !== resolvedArtwork.src &&
+    (resolvedArtwork.isLocked || resolvedArtwork.fallbackSrc !== resolvedArtwork.lockedSrc)
+  ) {
+    badgeImg = await loadBadgeArtworkImage(resolvedArtwork.fallbackSrc);
+  }
+  if (badgeImg) {
+    const boxSize = 376;
+    const nw = badgeImg.naturalWidth || boxSize;
+    const nh = badgeImg.naturalHeight || boxSize;
+    const scale = Math.min(boxSize / nw, boxSize / nh);
+    const drawW = nw * scale;
+    const drawH = nh * scale;
+    ctx.drawImage(badgeImg, width / 2 - drawW / 2, 416 - drawH / 2, drawW, drawH);
   }
 
   // Status Pill above hero metric

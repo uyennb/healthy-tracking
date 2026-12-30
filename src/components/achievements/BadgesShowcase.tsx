@@ -1,48 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Activity,
-  Award,
-  BarChart3,
-  Bike,
-  BookOpen,
-  Calendar,
   CheckCircle2,
-  ChefHat,
   ChevronLeft,
   ChevronRight,
-  Compass,
-  Crown,
   Download,
-  Dumbbell,
-  Flame,
-  Footprints,
-  Gem,
-  Heart,
   Lock,
-  Mountain,
-  Play,
-  Repeat,
-  RotateCcw,
   Share2,
-  ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
-  Star,
-  Sunrise,
-  Target,
-  Timer,
   Trophy,
-  Utensils,
-  Watch,
-  Zap,
-  LucideIcon,
 } from 'lucide-react';
 import { DailyLog, Language, UserGoals, UserProfile } from '../../types/health';
 import {
   BADGE_GROUP_META,
   BadgeGroupId,
-  BadgeIconKey,
   BadgeSectionId,
 } from '../../config/achievementsConfig';
 import {
@@ -52,9 +23,14 @@ import {
   evaluateBadges,
 } from '../../utils/achievementBadges';
 import {
+  resolveChainBadgeArtwork,
+  resolveSpecialBadgeArtwork,
+} from '../../utils/badgeArtworkResolver';
+import {
   generateBadgeShareImage,
   shareOrDownloadBadgeCard,
 } from '../../utils/badgeShareImage';
+import { OpticalGlassBadge } from '../common/OpticalGlassBadge';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { GoalsEditModal } from '../dashboard/TodayOverviewCard';
 
@@ -67,38 +43,6 @@ interface BadgesShowcaseProps {
 }
 
 type FilterMode = 'all' | 'unlocked' | 'next' | BadgeSectionId;
-
-const ICON_MAP: Record<BadgeIconKey, LucideIcon> = {
-  target: Target,
-  compass: Compass,
-  dumbbell: Dumbbell,
-  flame: Flame,
-  calendar: Calendar,
-  'check-circle': CheckCircle2,
-  repeat: Repeat,
-  play: Play,
-  activity: Activity,
-  sparkles: Sparkles,
-  timer: Timer,
-  'chef-hat': ChefHat,
-  'book-open': BookOpen,
-  sunrise: Sunrise,
-  'rotate-ccw': RotateCcw,
-  utensils: Utensils,
-  heart: Heart,
-  'bar-chart-3': BarChart3,
-  watch: Watch,
-  award: Award,
-  crown: Crown,
-  gem: Gem,
-  star: Star,
-  trophy: Trophy,
-  shield: ShieldCheck,
-  zap: Zap,
-  bike: Bike,
-  footprints: Footprints,
-  mountain: Mountain,
-};
 
 function useHorizontalBackSwipe(active: boolean, onBack: () => void) {
   const [dragX, setDragX] = useState(0);
@@ -201,7 +145,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   language,
 }) => {
   const isVI = language === 'vi';
-  const heroMedallionRef = useRef<HTMLDivElement>(null);
 
   const summary = useMemo(
     () =>
@@ -356,13 +299,11 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
     setExportNote(null);
     setIsExporting(true);
     try {
-      const heroSvg = heroMedallionRef.current?.querySelector('svg.whoop-badge-symbol') as SVGSVGElement | null;
       const card = await generateBadgeShareImage(
         shareTarget,
         summary as any,
         profile.name || 'NutriFit',
-        language,
-        heroSvg
+        language
       );
       const result = await shareOrDownloadBadgeCard(card, shareTarget, preferShareSheet);
       if (result === 'shared') {
@@ -491,13 +432,21 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
 
   const renderChainCard = (chain: ChainEvaluationSummary) => {
     const hasUnlocked = chain.highestUnlockedLevel > 0;
-    const IconComp = ICON_MAP[chain.config.iconKey];
     const progressTarget = chain.nextTier;
     const progressRatio = chain.isCompleted
       ? 100
       : progressTarget
       ? Math.min(100, Math.round((Math.min(chain.currentValue, progressTarget.target) / progressTarget.target) * 100))
       : 0;
+    const chainArtwork = resolveChainBadgeArtwork({
+      chainId: chain.config.id,
+      group: chain.group,
+      level: chain.highestUnlockedLevel,
+      unlocked: hasUnlocked,
+    });
+    const badgeAlt = hasUnlocked
+      ? `${chain.title} — ${levelWord(chain.highestUnlockedLevel)}`
+      : `${chain.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
 
     return (
       <button
@@ -513,32 +462,22 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             : 'bg-white/[0.03] border border-white/[0.07] opacity-85 hover:opacity-100'
         }`}
       >
-        <div className="flex-shrink-0 relative">
-          <WhoopBadgeIcon
-            icon={IconComp}
-            tone={hasUnlocked ? chain.config.tone : 'slate'}
-            variant={hasUnlocked ? 'ombre' : 'clean'}
-            shape={chain.config.shape}
-            size="lg"
-          />
-          {!hasUnlocked ? (
-            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0B0F17] border border-white/20 flex items-center justify-center">
-              <Lock className="w-2.5 h-2.5 text-slate-400" />
-            </span>
-          ) : (
-            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-amber-400 text-[#12161D] text-[9px] font-bold leading-tight whitespace-nowrap shadow">
-              {chain.isCompleted
-                ? isVI ? 'Hoàn thành' : 'Done'
-                : levelWord(chain.highestUnlockedLevel)}
-            </span>
-          )}
-        </div>
+        <OpticalGlassBadge artwork={chainArtwork} alt={badgeAlt} size={48} />
 
         <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-center justify-between gap-1.5">
-            <span className="text-xs font-semibold text-white truncate">
-              {chain.title}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs font-semibold text-white truncate">
+                {chain.title}
+              </span>
+              {hasUnlocked && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[9px] font-semibold leading-none whitespace-nowrap flex-shrink-0">
+                  {chain.isCompleted
+                    ? isVI ? 'Hoàn thành' : 'Done'
+                    : levelWord(chain.highestUnlockedLevel)}
+                </span>
+              )}
+            </div>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           </div>
 
@@ -579,7 +518,14 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   };
 
   const renderSpecialCard = (spec: SpecialBadgeEvaluation) => {
-    const IconComp = ICON_MAP[spec.iconKey];
+    const specialArtwork = resolveSpecialBadgeArtwork({
+      specialId: spec.id,
+      unlocked: spec.unlocked,
+    });
+    const badgeAlt = spec.unlocked
+      ? spec.title
+      : `${spec.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
+
     return (
       <button
         key={spec.id}
@@ -594,15 +540,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             : 'bg-white/[0.03] border border-white/[0.07] opacity-80 hover:opacity-100'
         }`}
       >
-        <div className="flex-shrink-0 relative">
-          <WhoopBadgeIcon
-            icon={spec.unlocked ? IconComp : Lock}
-            tone={spec.unlocked ? spec.tone : 'slate'}
-            variant={spec.unlocked ? 'ombre' : 'clean'}
-            shape={spec.shape}
-            size="lg"
-          />
-        </div>
+        <OpticalGlassBadge artwork={specialArtwork} alt={badgeAlt} size={48} />
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-white truncate">{spec.title}</span>
@@ -623,6 +561,9 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   };
 
   const orderedGroups: BadgeGroupId[] = ['nutrition', 'habit', 'workout', 'kitchen'];
+  const dailyMarkChain = summary.chains.find(c => c.config.id === 'daily-mark');
+  const headChefChain = summary.chains.find(c => c.config.id === 'head-chef');
+  const inTheGrooveChain = summary.chains.find(c => c.config.id === 'in-the-groove');
 
   return (
     <div className="glass-card rounded-3xl p-4 space-y-3.5">
@@ -654,12 +595,15 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       {/* Compact Top Summary Metrics */}
       <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-3 gap-2 text-center tabular-nums">
         <div className="flex flex-col items-center gap-1">
-          <WhoopBadgeIcon
-            icon={Calendar}
-            tone={summary.dailyMarkDays > 0 ? 'emerald' : 'slate'}
-            variant={summary.dailyMarkDays > 0 ? 'ombre' : 'clean'}
-            shape="scallop"
-            size="sm"
+          <OpticalGlassBadge
+            artwork={resolveChainBadgeArtwork({
+              chainId: 'daily-mark',
+              group: 'habit',
+              level: dailyMarkChain?.highestUnlockedLevel ?? 0,
+              unlocked: (dailyMarkChain?.highestUnlockedLevel ?? 0) > 0,
+            })}
+            alt={isVI ? 'Dấu ấn mỗi ngày' : 'Daily Mark'}
+            size={48}
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.dailyMarkDays} {isVI ? 'ngày' : 'd'}
@@ -670,12 +614,15 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
 
         <div className="flex flex-col items-center gap-1 border-x border-slate-200/70 dark:border-white/[0.08]">
-          <WhoopBadgeIcon
-            icon={ChefHat}
-            tone={summary.homeCookedMealsCount > 0 ? 'gold' : 'slate'}
-            variant={summary.homeCookedMealsCount > 0 ? 'ombre' : 'clean'}
-            shape="shield"
-            size="sm"
+          <OpticalGlassBadge
+            artwork={resolveChainBadgeArtwork({
+              chainId: 'head-chef',
+              group: 'kitchen',
+              level: headChefChain?.highestUnlockedLevel ?? 0,
+              unlocked: (headChefChain?.highestUnlockedLevel ?? 0) > 0,
+            })}
+            alt={isVI ? 'Bếp trưởng' : 'Home-cooked'}
+            size={48}
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.homeCookedMealsCount} {isVI ? 'bữa' : 'meals'}
@@ -686,12 +633,15 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <WhoopBadgeIcon
-            icon={Play}
-            tone={summary.totalWorkoutSessions > 0 ? 'gold' : 'slate'}
-            variant={summary.totalWorkoutSessions > 0 ? 'ombre' : 'clean'}
-            shape="octagon"
-            size="sm"
+          <OpticalGlassBadge
+            artwork={resolveChainBadgeArtwork({
+              chainId: 'in-the-groove',
+              group: 'workout',
+              level: inTheGrooveChain?.highestUnlockedLevel ?? 0,
+              unlocked: (inTheGrooveChain?.highestUnlockedLevel ?? 0) > 0,
+            })}
+            alt={isVI ? 'Vào guồng' : 'In the Groove'}
+            size={48}
           />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">
             {summary.totalWorkoutSessions} {isVI ? 'buổi' : 'sess'}
@@ -734,8 +684,17 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
       {/* Compact 4 Featured Badges Strip on Profile */}
       <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] grid grid-cols-2 sm:grid-cols-4 gap-2">
         {featuredChains.map(chain => {
-          const IconComp = ICON_MAP[chain.config.iconKey];
           const unlocked = chain.highestUnlockedLevel > 0;
+          const chainArtwork = resolveChainBadgeArtwork({
+            chainId: chain.config.id,
+            group: chain.group,
+            level: chain.highestUnlockedLevel,
+            unlocked,
+          });
+          const badgeAlt = unlocked
+            ? `${chain.title} — ${levelWord(chain.highestUnlockedLevel)}`
+            : `${chain.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
+
           return (
             <button
               key={chain.config.id}
@@ -745,23 +704,10 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                 setExportNote(null);
               }}
               className={`rounded-2xl p-2 text-center flex flex-col items-center gap-1.5 transition hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04] active:scale-95 ${
-                unlocked ? '' : 'opacity-75'
+                unlocked ? '' : 'opacity-80'
               }`}
             >
-              <div className="relative">
-                <WhoopBadgeIcon
-                  icon={IconComp}
-                  tone={unlocked ? chain.config.tone : 'slate'}
-                  variant={unlocked ? 'ombre' : 'clean'}
-                  shape={chain.config.shape}
-                  size="md"
-                />
-                {!unlocked && (
-                  <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-slate-800 dark:bg-[#12161D] border border-white/20 flex items-center justify-center">
-                    <Lock className="w-2 h-2 text-slate-400" />
-                  </span>
-                )}
-              </div>
+              <OpticalGlassBadge artwork={chainArtwork} alt={badgeAlt} size={48} />
               <span className="text-[11px] font-semibold text-slate-900 dark:text-white line-clamp-1 w-full">
                 {chain.title}
               </span>
@@ -964,15 +910,21 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             {activeChainDetail ? (
               <div className="flex-1 max-w-md w-full mx-auto px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6">
                 <div className="flex flex-col items-center text-center pt-2">
-                  <div ref={heroMedallionRef}>
-                    <WhoopBadgeIcon
-                      icon={ICON_MAP[activeChainDetail.chain.config.iconKey]}
-                      tone={activeChainDetail.focusedTier.unlocked ? activeChainDetail.chain.config.tone : 'slate'}
-                      variant={activeChainDetail.focusedTier.unlocked ? 'ombre' : 'clean'}
-                      shape={activeChainDetail.chain.config.shape}
-                      size="xl"
-                    />
-                  </div>
+                  <OpticalGlassBadge
+                    artwork={resolveChainBadgeArtwork({
+                      chainId: activeChainDetail.chain.config.id,
+                      group: activeChainDetail.chain.group,
+                      level: activeChainDetail.focusedTier.level,
+                      unlocked: activeChainDetail.focusedTier.unlocked,
+                    })}
+                    alt={
+                      activeChainDetail.focusedTier.unlocked
+                        ? `${activeChainDetail.chain.title} — ${levelWord(activeChainDetail.focusedTier.level)}`
+                        : `${activeChainDetail.chain.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`
+                    }
+                    size={144}
+                    eager
+                  />
 
                   <div className="mt-3 text-[34px] font-bold tracking-tight leading-none text-white tabular-nums">
                     {activeChainDetail.focusedTier.target} {activeChainDetail.chain.unitLabel.toUpperCase()}
@@ -1073,11 +1025,20 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   <h5 className="text-sm font-semibold text-white">
                     {isVI ? 'Các cấp độ' : 'Levels'}
                   </h5>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {activeChainDetail.chain.tiers.map(tier => {
                       const isCurrent = tier.id === activeChainDetail.focusedTier.id;
                       const isNextTarget = tier.id === activeChainDetail.chain.nextTier?.id;
-                      const IconTier = ICON_MAP[activeChainDetail.chain.config.iconKey];
+                      const tierArtwork = resolveChainBadgeArtwork({
+                        chainId: activeChainDetail.chain.config.id,
+                        group: activeChainDetail.chain.group,
+                        level: tier.level,
+                        unlocked: tier.unlocked,
+                      });
+                      const tierAlt = tier.unlocked
+                        ? `${activeChainDetail.chain.title} — ${levelWord(tier.level)}`
+                        : `${activeChainDetail.chain.title} — ${levelWord(tier.level)} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
+
                       return (
                         <button
                           key={tier.id}
@@ -1098,13 +1059,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                               : 'hover:bg-white/[0.05] border border-transparent'
                           }`}
                         >
-                          <WhoopBadgeIcon
-                            icon={IconTier}
-                            tone={tier.unlocked ? tier.tone : 'slate'}
-                            variant={tier.unlocked ? 'ombre' : 'clean'}
-                            shape={tier.shape}
-                            size="md"
-                          />
+                          <OpticalGlassBadge artwork={tierArtwork} alt={tierAlt} size={96} />
                           <span className="mt-1.5 text-[11px] font-semibold text-white tabular-nums">
                             {levelWord(tier.level)}
                           </span>
@@ -1134,15 +1089,19 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               </div>
             ) : activeSpecialDetail ? (
               <div className="flex-1 max-w-md w-full mx-auto px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col items-center text-center">
-                <div ref={heroMedallionRef}>
-                  <WhoopBadgeIcon
-                    icon={activeSpecialDetail.unlocked ? ICON_MAP[activeSpecialDetail.iconKey] : Lock}
-                    tone={activeSpecialDetail.unlocked ? activeSpecialDetail.tone : 'slate'}
-                    variant={activeSpecialDetail.unlocked ? 'ombre' : 'clean'}
-                    shape={activeSpecialDetail.shape}
-                    size="xl"
-                  />
-                </div>
+                <OpticalGlassBadge
+                  artwork={resolveSpecialBadgeArtwork({
+                    specialId: activeSpecialDetail.id,
+                    unlocked: activeSpecialDetail.unlocked,
+                  })}
+                  alt={
+                    activeSpecialDetail.unlocked
+                      ? activeSpecialDetail.title
+                      : `${activeSpecialDetail.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`
+                  }
+                  size={144}
+                  eager
+                />
 
                 <span className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
                   {isVI ? 'HUY HIỆU ĐẶC BIỆT' : 'SPECIAL BADGE'}

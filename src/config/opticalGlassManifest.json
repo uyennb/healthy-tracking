@@ -1,0 +1,653 @@
+{
+  "schemaVersion": 1,
+  "artDirection": "NutriFit Optical Glass / slim inlays",
+  "assetFormat": "webp",
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "background": "transparent",
+    "maxObjectExtent": 444
+  },
+  "assetKeysArePackageSlugs": true,
+  "materialGrades": [
+    {
+      "grade": 1,
+      "label": "Graphite"
+    },
+    {
+      "grade": 2,
+      "label": "Sapphire"
+    },
+    {
+      "grade": 3,
+      "label": "Cyan"
+    },
+    {
+      "grade": 4,
+      "label": "Teal Vortex"
+    },
+    {
+      "grade": 5,
+      "label": "Amethyst"
+    },
+    {
+      "grade": 6,
+      "label": "Flagship"
+    }
+  ],
+  "groups": {
+    "nutrition": {
+      "name": "Dinh dưỡng",
+      "lockedAsset": "assets/locked/nutrition.webp"
+    },
+    "tracking": {
+      "name": "Thói quen theo dõi",
+      "lockedAsset": "assets/locked/tracking.webp"
+    },
+    "activity": {
+      "name": "Vận động và tập luyện",
+      "lockedAsset": "assets/locked/activity.webp"
+    },
+    "cooking": {
+      "name": "Bếp nhà và kho món",
+      "lockedAsset": "assets/locked/cooking.webp"
+    },
+    "special": {
+      "name": "Huy hiệu đặc biệt",
+      "lockedAsset": "assets/locked/special.webp"
+    }
+  },
+  "chains": [
+    {
+      "group": "nutrition",
+      "assetKey": "cham-dich",
+      "displayName": "Chạm đích",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/nutrition.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 3,
+          "visualGrade": 1,
+          "asset": "assets/nutrition/cham-dich/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 7,
+          "visualGrade": 2,
+          "asset": "assets/nutrition/cham-dich/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 14,
+          "visualGrade": 3,
+          "asset": "assets/nutrition/cham-dich/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 21,
+          "visualGrade": 5,
+          "asset": "assets/nutrition/cham-dich/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 30,
+          "visualGrade": 6,
+          "asset": "assets/nutrition/cham-dich/level-05.webp"
+        }
+      ]
+    },
+    {
+      "group": "nutrition",
+      "assetKey": "can-bang-hoan-hao",
+      "displayName": "Cân bằng hoàn hảo",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/nutrition.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 3,
+          "visualGrade": 1,
+          "asset": "assets/nutrition/can-bang-hoan-hao/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 7,
+          "visualGrade": 2,
+          "asset": "assets/nutrition/can-bang-hoan-hao/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 14,
+          "visualGrade": 3,
+          "asset": "assets/nutrition/can-bang-hoan-hao/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 30,
+          "visualGrade": 5,
+          "asset": "assets/nutrition/can-bang-hoan-hao/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 60,
+          "visualGrade": 6,
+          "asset": "assets/nutrition/can-bang-hoan-hao/level-05.webp"
+        }
+      ]
+    },
+    {
+      "group": "nutrition",
+      "assetKey": "nen-tang-dam",
+      "displayName": "Nền tảng đạm",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/nutrition.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 5,
+          "visualGrade": 1,
+          "asset": "assets/nutrition/nen-tang-dam/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 14,
+          "visualGrade": 2,
+          "asset": "assets/nutrition/nen-tang-dam/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 30,
+          "visualGrade": 3,
+          "asset": "assets/nutrition/nen-tang-dam/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 60,
+          "visualGrade": 4,
+          "asset": "assets/nutrition/nen-tang-dam/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 90,
+          "visualGrade": 5,
+          "asset": "assets/nutrition/nen-tang-dam/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 120,
+          "visualGrade": 6,
+          "asset": "assets/nutrition/nen-tang-dam/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "tracking",
+      "assetKey": "dau-an-moi-ngay",
+      "displayName": "Dấu ấn mỗi ngày",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/tracking.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 10,
+          "visualGrade": 1,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 21,
+          "visualGrade": 2,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 30,
+          "visualGrade": 3,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 60,
+          "visualGrade": 4,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 90,
+          "visualGrade": 5,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 180,
+          "visualGrade": 6,
+          "asset": "assets/tracking/dau-an-moi-ngay/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "tracking",
+      "assetKey": "tron-ven",
+      "displayName": "Trọn vẹn",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/tracking.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 3,
+          "visualGrade": 1,
+          "asset": "assets/tracking/tron-ven/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 7,
+          "visualGrade": 2,
+          "asset": "assets/tracking/tron-ven/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 14,
+          "visualGrade": 3,
+          "asset": "assets/tracking/tron-ven/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 30,
+          "visualGrade": 4,
+          "asset": "assets/tracking/tron-ven/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 60,
+          "visualGrade": 5,
+          "asset": "assets/tracking/tron-ven/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 120,
+          "visualGrade": 6,
+          "asset": "assets/tracking/tron-ven/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "tracking",
+      "assetKey": "giu-nhip",
+      "displayName": "Giữ nhịp",
+      "unit": "tuần",
+      "lockedAsset": "assets/locked/tracking.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 1,
+          "visualGrade": 1,
+          "asset": "assets/tracking/giu-nhip/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 2,
+          "visualGrade": 2,
+          "asset": "assets/tracking/giu-nhip/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 4,
+          "visualGrade": 3,
+          "asset": "assets/tracking/giu-nhip/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 8,
+          "visualGrade": 4,
+          "asset": "assets/tracking/giu-nhip/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 12,
+          "visualGrade": 5,
+          "asset": "assets/tracking/giu-nhip/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 24,
+          "visualGrade": 6,
+          "asset": "assets/tracking/giu-nhip/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "activity",
+      "assetKey": "vao-guong",
+      "displayName": "Vào guồng",
+      "unit": "buổi",
+      "lockedAsset": "assets/locked/activity.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 1,
+          "visualGrade": 1,
+          "asset": "assets/activity/vao-guong/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 3,
+          "visualGrade": 2,
+          "asset": "assets/activity/vao-guong/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 5,
+          "visualGrade": 3,
+          "asset": "assets/activity/vao-guong/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 10,
+          "visualGrade": 4,
+          "asset": "assets/activity/vao-guong/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 20,
+          "visualGrade": 5,
+          "asset": "assets/activity/vao-guong/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 35,
+          "visualGrade": 6,
+          "asset": "assets/activity/vao-guong/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "activity",
+      "assetKey": "khong-ngung-chuyen-dong",
+      "displayName": "Không ngừng chuyển động",
+      "unit": "ngày",
+      "lockedAsset": "assets/locked/activity.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 3,
+          "visualGrade": 1,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 7,
+          "visualGrade": 2,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 14,
+          "visualGrade": 3,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 30,
+          "visualGrade": 4,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 60,
+          "visualGrade": 5,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 100,
+          "visualGrade": 6,
+          "asset": "assets/activity/khong-ngung-chuyen-dong/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "activity",
+      "assetKey": "nang-dong",
+      "displayName": "Năng động",
+      "unit": "loại hoạt động",
+      "lockedAsset": "assets/locked/activity.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 2,
+          "visualGrade": 1,
+          "asset": "assets/activity/nang-dong/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 3,
+          "visualGrade": 2,
+          "asset": "assets/activity/nang-dong/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 5,
+          "visualGrade": 3,
+          "asset": "assets/activity/nang-dong/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 8,
+          "visualGrade": 5,
+          "asset": "assets/activity/nang-dong/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 10,
+          "visualGrade": 6,
+          "asset": "assets/activity/nang-dong/level-05.webp"
+        }
+      ]
+    },
+    {
+      "group": "activity",
+      "assetKey": "duong-dai",
+      "displayName": "Đường dài",
+      "unit": "giờ",
+      "lockedAsset": "assets/locked/activity.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 5,
+          "visualGrade": 1,
+          "asset": "assets/activity/duong-dai/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 10,
+          "visualGrade": 2,
+          "asset": "assets/activity/duong-dai/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 25,
+          "visualGrade": 3,
+          "asset": "assets/activity/duong-dai/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 50,
+          "visualGrade": 5,
+          "asset": "assets/activity/duong-dai/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 100,
+          "visualGrade": 6,
+          "asset": "assets/activity/duong-dai/level-05.webp"
+        }
+      ]
+    },
+    {
+      "group": "cooking",
+      "assetKey": "bep-truong",
+      "displayName": "Bếp trưởng",
+      "unit": "bữa",
+      "lockedAsset": "assets/locked/cooking.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 1,
+          "visualGrade": 1,
+          "asset": "assets/cooking/bep-truong/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 5,
+          "visualGrade": 2,
+          "asset": "assets/cooking/bep-truong/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 15,
+          "visualGrade": 3,
+          "asset": "assets/cooking/bep-truong/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 30,
+          "visualGrade": 4,
+          "asset": "assets/cooking/bep-truong/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 60,
+          "visualGrade": 5,
+          "asset": "assets/cooking/bep-truong/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 100,
+          "visualGrade": 6,
+          "asset": "assets/cooking/bep-truong/level-06.webp"
+        }
+      ]
+    },
+    {
+      "group": "cooking",
+      "assetKey": "kho-vi-giac",
+      "displayName": "Kho vị giác",
+      "unit": "món/công thức",
+      "lockedAsset": "assets/locked/cooking.webp",
+      "levels": [
+        {
+          "level": 1,
+          "threshold": 5,
+          "visualGrade": 1,
+          "asset": "assets/cooking/kho-vi-giac/level-01.webp"
+        },
+        {
+          "level": 2,
+          "threshold": 10,
+          "visualGrade": 2,
+          "asset": "assets/cooking/kho-vi-giac/level-02.webp"
+        },
+        {
+          "level": 3,
+          "threshold": 20,
+          "visualGrade": 3,
+          "asset": "assets/cooking/kho-vi-giac/level-03.webp"
+        },
+        {
+          "level": 4,
+          "threshold": 35,
+          "visualGrade": 4,
+          "asset": "assets/cooking/kho-vi-giac/level-04.webp"
+        },
+        {
+          "level": 5,
+          "threshold": 50,
+          "visualGrade": 5,
+          "asset": "assets/cooking/kho-vi-giac/level-05.webp"
+        },
+        {
+          "level": 6,
+          "threshold": 100,
+          "visualGrade": 6,
+          "asset": "assets/cooking/kho-vi-giac/level-06.webp"
+        }
+      ]
+    }
+  ],
+  "special": [
+    {
+      "assetKey": "buoc-dau-tien",
+      "displayName": "Bước đầu tiên",
+      "asset": "assets/special/buoc-dau-tien.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "tro-lai",
+      "displayName": "Trở lại",
+      "asset": "assets/special/tro-lai.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "mo-khoa-bep-nha",
+      "displayName": "Mở khóa bếp nhà",
+      "asset": "assets/special/mo-khoa-bep-nha.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "mon-ruot",
+      "displayName": "Món ruột",
+      "asset": "assets/special/mon-ruot.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "nha-phan-tich",
+      "displayName": "Nhà phân tích",
+      "asset": "assets/special/nha-phan-tich.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "ket-noi",
+      "displayName": "Kết nối",
+      "asset": "assets/special/ket-noi.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "dau-moc-moi",
+      "displayName": "Dấu mốc mới",
+      "asset": "assets/special/dau-moc-moi.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "khoanh-khac-vang",
+      "displayName": "Khoảnh khắc vàng",
+      "asset": "assets/special/khoanh-khac-vang.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "nha-suu-tam",
+      "displayName": "Nhà sưu tầm",
+      "asset": "assets/special/nha-suu-tam.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "tinh-hoa",
+      "displayName": "Tinh hoa",
+      "asset": "assets/special/tinh-hoa.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    },
+    {
+      "assetKey": "bo-suu-tap-hoan-chinh",
+      "displayName": "Bộ sưu tập hoàn chỉnh",
+      "asset": "assets/special/bo-suu-tap-hoan-chinh.webp",
+      "lockedAsset": "assets/locked/special.webp"
+    }
+  ],
+  "counts": {
+    "chains": 12,
+    "levelAssets": 68,
+    "specialAssets": 11,
+    "lockedAssets": 5,
+    "totalAssets": 84
+  }
+}
