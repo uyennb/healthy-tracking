@@ -16,7 +16,6 @@ import { DataManagementModal } from './components/settings/DataManagementModal';
 import { CloudSyncModal } from './components/settings/CloudSyncModal';
 import { WhoopSyncModal } from './components/settings/WhoopSyncModal';
 import { ProfileView } from './components/profile/ProfileView';
-import { BadgeArtDirectionPreview } from './components/dev/BadgeArtDirectionPreview';
 
 import { DailyLog, PeriodType, ChartGranularity, DisplayMode, CustomDateRange, UserProfile, UserGoals, Language, SyncStatus, WorkoutSession, TdeeSource } from './types/health';
 import {
@@ -88,30 +87,6 @@ import {
 } from './services/whoopService';
 
 export function App() {
-  const [isBadgePreviewRoute, setIsBadgePreviewRoute] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('preview') === 'badge-concepts';
-  });
-
-  if (isBadgePreviewRoute) {
-    return (
-      <BadgeArtDirectionPreview
-        onExitPreview={() => {
-          setIsBadgePreviewRoute(false);
-          if (typeof window !== 'undefined') {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('preview');
-            window.history.replaceState({}, '', url.toString());
-          }
-        }}
-      />
-    );
-  }
-
-  return <NutriFitApp />;
-}
-
-function NutriFitApp() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [profile, setProfile] = useState<UserProfile>(getStoredProfile());
   const [goals, setGoals] = useState<UserGoals>(getStoredGoals());
