@@ -1207,7 +1207,7 @@ async function runAllTests() {
         caloIn: 1300,
         protein: 95,
         carbs: 140,
-        fats: 55,
+        fats: 60,
         fiber: 20,
         meals: [
           {
@@ -1223,8 +1223,29 @@ async function runAllTests() {
           },
         ],
       },
-      { ...badgeLogs[1], workoutCalo: 310, workoutDuration: 2700 },
-      { ...badgeLogs[2], workoutCalo: 420, workoutDuration: 3600 },
+      // Overeating carbs by +16g (156 > 140+15) must NOT count toward 4-macro goal;
+      // high protein +25g (120) must STILL count toward Calo&Protein and Protein-only badges
+      {
+        ...badgeLogs[1],
+        caloIn: 1350,
+        protein: 120,
+        carbs: 156,
+        fats: 62,
+        fiber: 22,
+        workoutCalo: 310,
+        workoutDuration: 2700,
+      },
+      // Under fiber target (19 < 20) must NOT count toward 4-macro goal
+      {
+        ...badgeLogs[2],
+        caloIn: 1300,
+        protein: 100,
+        carbs: 145,
+        fats: 65,
+        fiber: 19,
+        workoutCalo: 420,
+        workoutDuration: 3600,
+      },
     ];
     const customGoals = {
       targetCaloIn: 1300,
@@ -1250,8 +1271,10 @@ async function runAllTests() {
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-300-burn-3')?.unlocked, true, 'Repeatable 300+ burn Lv.2 unlocked at 3x');
     assert.strictEqual(summary.badges.find(b => b.id === 'workout-300-burn-5')?.unlocked, false, 'Repeatable 300+ burn Lv.3 requires 5x');
     assert.strictEqual(summary.badges.find(b => b.id === 'home-chef-1')?.unlocked, true, 'Home-cooked raw recipe badge Lv.1 unlocked');
-    assert.strictEqual(summary.badges.find(b => b.id === 'goal-nutrition-days-1')?.unlocked, true, 'Personal nutrition goal Lv.1 unlocked');
-    assert.strictEqual(summary.badges.find(b => b.id === 'goal-macro-balance-1')?.unlocked, true, 'Personal 4-macro goal Lv.1 unlocked');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-nutrition-days-3')?.unlocked, true, 'Calo & Protein badge exempt from +15g cap (all 3 days count)');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-macro-balance-1')?.unlocked, true, 'Day 1 exact macro target unlocks Lv.1');
+    assert.strictEqual(summary.badges.find(b => b.id === 'goal-macro-balance-3')?.progressLabel, '1/3 days', 'Day 2 (+16g carbs overage) and Day 3 (19g < 20g fiber) excluded');
+    assert.strictEqual(summary.badges.find(b => b.id === 'protein-pro-5')?.progressLabel, '3/5 days', 'Protein-only badge exempt from +15g cap');
     assert.strictEqual(summary.badges.find(b => b.id === 'goal-workout-days-1')?.unlocked, true, 'Personal workout goal Lv.1 unlocked');
     assert.strictEqual(summary.badges.find(b => b.id === 'deficit-streak-3')?.unlocked, true);
     assert.strictEqual(summary.badges.find(b => b.id === 'nutrition-habit-10')?.unlocked, false, 'Logging habit Lv.1 upgraded to 10 days');

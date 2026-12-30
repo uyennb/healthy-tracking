@@ -428,15 +428,18 @@ export function evaluateBadges(
     if (goalNutritionDays[t - 1]) goalNutritionDates[t] = goalNutritionDays[t - 1].date;
   }
 
-  // 4. Macro Goal Harmony Days (hitting all 4 macro targets in balance)
+  // 4. Macro Goal Harmony Days (hitting all 4 macro targets without overeating > target + 15g)
+  const MACRO_GOAL_OVERAGE_CAP_G = 15;
   const goalMacroDays = nutritionLogs.filter(
     l =>
-      l.protein >= targetProtein * 0.9 &&
-      l.carbs >= targetCarbs * 0.75 &&
-      l.carbs <= targetCarbs * 1.25 &&
-      l.fats >= targetFats * 0.75 &&
-      l.fats <= targetFats * 1.25 &&
-      l.fiber >= targetFiber * 0.85
+      l.protein >= targetProtein &&
+      l.protein <= targetProtein + MACRO_GOAL_OVERAGE_CAP_G &&
+      l.carbs >= targetCarbs &&
+      l.carbs <= targetCarbs + MACRO_GOAL_OVERAGE_CAP_G &&
+      l.fats >= targetFats &&
+      l.fats <= targetFats + MACRO_GOAL_OVERAGE_CAP_G &&
+      l.fiber >= targetFiber &&
+      l.fiber <= targetFiber + MACRO_GOAL_OVERAGE_CAP_G
   );
   const goalMacroTargets = buildEndlessTargets(
     [1, 3, 7, 14, 30, 60],
@@ -608,8 +611,8 @@ export function evaluateBadges(
             ? `Cân Bằng 4 Nhóm Chất (${target} ngày)`
             : `4-Macro Balance (${target}×)`,
           subtitle: isVI
-            ? `Cấp ${level} · Đạt mục tiêu P/C/F/Xơ tự đặt (${target} ngày)`
-            : `Lv.${level} · Hit all 4 personal macro goals (${target}×)`,
+            ? `Cấp ${level} · P/C/F/Xơ đạt mục tiêu và ≤ mục tiêu +${MACRO_GOAL_OVERAGE_CAP_G}g (${target} ngày)`
+            : `Lv.${level} · Hit P/C/F/Fiber goals within +${MACRO_GOAL_OVERAGE_CAP_G}g (${target}×)`,
           heroMetric: `P·C·F × ${target}`,
           progressLabel: `${Math.min(goalMacroDays.length, target)}/${target} ${dayUnit}`,
         }),
