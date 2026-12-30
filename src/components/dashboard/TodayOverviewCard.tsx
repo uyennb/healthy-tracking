@@ -536,6 +536,23 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
   const currentMonthStart = startOfMonth(parseISO(todayStr));
   const canGoNextMonth = viewMonth < currentMonthStart;
 
+  const [monthDragPx, setMonthDragPx] = useState<number>(0);
+  const [isMonthAnimating, setIsMonthAnimating] = useState<boolean>(false);
+  const [gridWidth, setGridWidth] = useState<number>(320);
+  const gridViewportRef = useRef<HTMLDivElement>(null);
+  const monthSwipeRef = useRef<{ x: number; y: number; time: number; locked: 'x' | 'y' | null } | null>(null);
+  const monthAnimTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (monthAnimTimerRef.current !== null) {
+        window.clearTimeout(monthAnimTimerRef.current);
+      }
+    };
+  }, []);
+
+  const MONTH_GAP = 12;
+
   const logsByDate = React.useMemo(() => {
     const map = new Map<string, DailyLog>();
     for (const l of logs) {
@@ -546,11 +563,102 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
     return map;
   }, [logs]);
 
-  const calendarDays = React.useMemo(() => {
-    const start = startOfWeek(startOfMonth(viewMonth), { weekStartsOn: 1 });
-    const end = endOfWeek(endOfMonth(viewMonth), { weekStartsOn: 1 });
+  const getDaysForMonth = React.useCallback((targetMonth: Date) => {
+    const start = startOfWeek(startOfMonth(targetMonth), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(targetMonth), { weekStartsOn: 1 });
     return eachDayOfInterval({ start, end });
-  }, [viewMonth]);
+  }, []);
+
+  const prevMonthDate = React.useMemo(() => addMonths(viewMonth, -1), [viewMonth]);
+  const nextMonthDate = React.useMemo(() => addMonths(viewMonth, 1), [viewMonth]);
+
+  const commitMonthSlide = (delta: -1 | 1) => {
+    if (delta === 1 && !canGoNextMonth) return;
+    if (monthAnimTimerRef.current !== null) {
+      window.clearTimeout(monthAnimTimerRef.current);
+      monthAnimTimerRef.current = null;
+    }
+    const w = gridViewportRef.current?.offsetWidth || gridWidth || 320;
+    setGridWidth(w);
+    setIsMonthAnimating(true);
+    setMonthDragPx(delta === -1 ? w + MONTH_GAP : -(w + MONTH_GAP));
+
+    monthAnimTimerRef.current = window.setTimeout(() => {
+      monthAnimTimerRef.current = null;
+      setIsMonthAnimating(false);
+      setMonthDragPx(0);
+      setViewMonth(prev => addMonths(prev, delta));
+    }, 220);
+  };
+
+  const handleGridTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1 || isMonthAnimating) return;
+    const w = gridViewportRef.current?.offsetWidth || 320;
+    setGridWidth(w);
+    monthSwipeRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now(),
+      locked: null,
+    };
+  };
+
+  const handleGridTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const st = monthSwipeRef.current;
+    if (!st || e.touches.length !== 1 || isMonthAnimating) return;
+    const dx = e.touches[0].clientX - st.x;
+    const dy = e.touches[0].clientY - st.y;
+
+    if (!st.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      st.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+    }
+    if (st.locked !== 'x') return;
+
+    if (dx < 0 && !canGoNextMonth) {
+      setMonthDragPx(Math.max(-24, dx * 0.22));
+    } else {
+      const maxDrag = (gridWidth || 320) + MONTH_GAP;
+      setMonthDragPx(Math.max(-maxDrag, Math.min(maxDrag, dx)));
+    }
+  };
+
+  const handleGridTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const st = monthSwipeRef.current;
+    monthSwipeRef.current = null;
+    if (!st || e.changedTouches.length === 0) return;
+    if (st.locked !== 'x') {
+      if (monthDragPx !== 0) {
+        setIsMonthAnimating(true);
+        setMonthDragPx(0);
+        monthAnimTimerRef.current = window.setTimeout(() => {
+          monthAnimTimerRef.current = null;
+          setIsMonthAnimating(false);
+        }, 200);
+      }
+      return;
+    }
+
+    const dx = e.changedTouches[0].clientX - st.x;
+    const elapsed = Math.max(1, Date.now() - st.time);
+    const w = gridViewportRef.current?.offsetWidth || gridWidth || 320;
+    const velocity = Math.abs(dx) / elapsed;
+    const passedDist = Math.abs(dx) >= Math.max(52, w * 0.22);
+    const passedFlick = velocity >= 0.35 && Math.abs(dx) >= 24;
+
+    if (dx > 0 && (passedDist || passedFlick)) {
+      commitMonthSlide(-1);
+    } else if (dx < 0 && canGoNextMonth && (passedDist || passedFlick)) {
+      commitMonthSlide(1);
+    } else {
+      setIsMonthAnimating(true);
+      setMonthDragPx(0);
+      monthAnimTimerRef.current = window.setTimeout(() => {
+        monthAnimTimerRef.current = null;
+        setIsMonthAnimating(false);
+      }, 200);
+    }
+  };
 
   const weekHeaders = isVI
     ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -560,7 +668,69 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
     ? `Tháng ${format(viewMonth, 'MM / yyyy')}`
     : format(viewMonth, 'MMMM yyyy');
 
+  const renderMonthGrid = (targetMonth: Date, isPreviewPane = false) => {
+    const days = getDaysForMonth(targetMonth);
+    return (
+      <div className="grid grid-cols-7 gap-1 tabular-nums w-full">
+        {days.map(day => {
+          const dStr = format(day, 'yyyy-MM-dd');
+          const inMonth = isSameMonth(day, targetMonth);
+          const isFuture = dStr > todayStr;
+          const isSelected = dStr === selectedDate;
+          const isToday = dStr === todayStr;
+          const dayLog = logsByDate.get(dStr);
+          const { status } = isFuture
+            ? { status: 'none' as DayBalanceDotStatus }
+            : getDayBalanceStatus(dStr, dayLog, todayStr, profile, now);
+
+          return (
+            <button
+              key={dStr}
+              type="button"
+              disabled={isFuture || isPreviewPane}
+              onClick={() => onSelectDate(dStr)}
+              data-calendar-date={isPreviewPane ? undefined : dStr}
+              data-balance-status={isPreviewPane ? undefined : status}
+              className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 border transition text-xs font-medium ${
+                isFuture
+                  ? 'opacity-25 border-transparent cursor-not-allowed text-slate-400 dark:text-slate-600'
+                  : isSelected
+                  ? 'border-amber-500/75 bg-amber-500/18 text-amber-700 dark:text-[#FACC15] font-semibold'
+                  : isToday
+                  ? 'border-slate-300/80 dark:border-white/25 bg-slate-900/[0.03] dark:bg-white/[0.05] text-slate-900 dark:text-white'
+                  : inMonth
+                  ? 'border-transparent hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100'
+                  : 'border-transparent text-slate-400 dark:text-slate-500 opacity-45 hover:opacity-75'
+              }`}
+            >
+              <span className="leading-none">{format(day, 'd')}</span>
+              <span className="h-1.5 flex items-center justify-center">
+                {status === 'deficit' && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-[#22C55E] dark:bg-[#4ADE80] shadow-[0_0_6px_rgba(74,222,128,0.7)]"
+                    aria-label={isVI ? 'Thâm hụt' : 'Deficit'}
+                  />
+                )}
+                {status === 'surplus' && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-[#FB7185] shadow-[0_0_6px_rgba(251,113,133,0.7)]"
+                    aria-label={isVI ? 'Dư thừa' : 'Surplus'}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   if (typeof document === 'undefined') return null;
+
+  const monthGapShift = (gridWidth || 320) + MONTH_GAP;
+  const monthTrackTransition = isMonthAnimating ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+  const showPrevMonthPane = monthDragPx > 0;
+  const showNextMonthPane = monthDragPx < 0 && canGoNextMonth;
 
   return createPortal(
     <div
@@ -579,7 +749,7 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setViewMonth(prev => addMonths(prev, -1))}
+              onClick={() => commitMonthSlide(-1)}
               className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95"
               aria-label={isVI ? 'Tháng trước' : 'Previous month'}
             >
@@ -591,7 +761,7 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
             <button
               type="button"
               disabled={!canGoNextMonth}
-              onClick={() => setViewMonth(prev => addMonths(prev, 1))}
+              onClick={() => commitMonthSlide(1)}
               className="p-1.5 rounded-xl glass-btn text-slate-600 dark:text-slate-200 active:scale-95 disabled:opacity-30"
               aria-label={isVI ? 'Tháng sau' : 'Next month'}
             >
@@ -621,57 +791,51 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
           ))}
         </div>
 
-        {/* Days grid */}
-        <div className="grid grid-cols-7 gap-1 tabular-nums">
-          {calendarDays.map(day => {
-            const dStr = format(day, 'yyyy-MM-dd');
-            const inMonth = isSameMonth(day, viewMonth);
-            const isFuture = dStr > todayStr;
-            const isSelected = dStr === selectedDate;
-            const isToday = dStr === todayStr;
-            const dayLog = logsByDate.get(dStr);
-            const { status } = isFuture
-              ? { status: 'none' as DayBalanceDotStatus }
-              : getDayBalanceStatus(dStr, dayLog, todayStr, profile, now);
+        {/* Swipeable 1:1 Months Viewport */}
+        <div
+          ref={gridViewportRef}
+          onTouchStart={handleGridTouchStart}
+          onTouchMove={handleGridTouchMove}
+          onTouchEnd={handleGridTouchEnd}
+          onTouchCancel={handleGridTouchEnd}
+          className="relative overflow-hidden touch-pan-y select-none"
+        >
+          {showPrevMonthPane && (
+            <div
+              className="absolute inset-x-0 top-0 w-full pointer-events-none will-change-transform"
+              style={{
+                transform: `translate3d(${monthDragPx - monthGapShift}px, 0, 0)`,
+                transition: monthTrackTransition,
+              }}
+            >
+              {renderMonthGrid(prevMonthDate, true)}
+            </div>
+          )}
 
-            return (
-              <button
-                key={dStr}
-                type="button"
-                disabled={isFuture}
-                onClick={() => onSelectDate(dStr)}
-                data-calendar-date={dStr}
-                data-balance-status={status}
-                className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 border transition text-xs font-medium ${
-                  isFuture
-                    ? 'opacity-25 border-transparent cursor-not-allowed text-slate-400 dark:text-slate-600'
-                    : isSelected
-                    ? 'border-amber-500/75 bg-amber-500/18 text-amber-700 dark:text-[#FACC15] font-semibold'
-                    : isToday
-                    ? 'border-slate-300/80 dark:border-white/25 bg-slate-900/[0.03] dark:bg-white/[0.05] text-slate-900 dark:text-white'
-                    : inMonth
-                    ? 'border-transparent hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100'
-                    : 'border-transparent text-slate-400 dark:text-slate-500 opacity-45 hover:opacity-75'
-                }`}
-              >
-                <span className="leading-none">{format(day, 'd')}</span>
-                <span className="h-1.5 flex items-center justify-center">
-                  {status === 'deficit' && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-[#22C55E] dark:bg-[#4ADE80] shadow-[0_0_6px_rgba(74,222,128,0.7)]"
-                      aria-label={isVI ? 'Thâm hụt' : 'Deficit'}
-                    />
-                  )}
-                  {status === 'surplus' && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-[#FB7185] shadow-[0_0_6px_rgba(251,113,133,0.7)]"
-                      aria-label={isVI ? 'Dư thừa' : 'Surplus'}
-                    />
-                  )}
-                </span>
-              </button>
-            );
-          })}
+          <div
+            className="relative w-full will-change-transform"
+            style={{
+              transform:
+                monthDragPx !== 0 || isMonthAnimating
+                  ? `translate3d(${monthDragPx}px, 0, 0)`
+                  : undefined,
+              transition: monthTrackTransition,
+            }}
+          >
+            {renderMonthGrid(viewMonth, false)}
+          </div>
+
+          {showNextMonthPane && (
+            <div
+              className="absolute inset-x-0 top-0 w-full pointer-events-none will-change-transform"
+              style={{
+                transform: `translate3d(${monthDragPx + monthGapShift}px, 0, 0)`,
+                transition: monthTrackTransition,
+              }}
+            >
+              {renderMonthGrid(nextMonthDate, true)}
+            </div>
+          )}
         </div>
 
         {/* Footer Legend + Quick Today */}
