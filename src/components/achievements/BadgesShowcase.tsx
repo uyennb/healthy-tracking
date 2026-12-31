@@ -79,11 +79,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
   const [showAllModal, setShowAllModal] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<SelectedDetailState>(null);
 
-  const formatDateDMY = (dateStr?: string) => {
-    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
-    return dateStr.split('-').reverse().join('/');
-  };
-
   return (
     <div className="glass-card rounded-3xl p-4 space-y-4">
       {/* Header */}
@@ -173,11 +168,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                         ? 'Đặc biệt'
                         : 'Special'}
                     </p>
-                    {item.unlockedDate && (
-                      <p className="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                        {formatDateDMY(item.unlockedDate)}
-                      </p>
-                    )}
                   </div>
                 </button>
               );
@@ -186,7 +176,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         )}
       </section>
 
-      {/* Block 2: KỶ LỤC CÁ NHÂN (4 core monthly records with criteria) */}
+      {/* Block 2: KỶ LỤC CÁ NHÂN (4 core monthly records) */}
       {personalRecords.length > 0 && (
         <section className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
           <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -198,6 +188,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               return (
                 <div
                   key={rec.key}
+                  title={isVI ? rec.criteriaVi : rec.criteriaEn}
                   className="glass-subcard rounded-2xl p-3 flex flex-col justify-between gap-2 min-w-0"
                 >
                   <div className="flex items-start justify-between gap-1.5">
@@ -212,9 +203,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                     </p>
                     <p className="text-[10px] font-medium text-amber-600 dark:text-[#FACC15] truncate">
                       {isVI ? rec.monthLabelVi : rec.monthLabelEn}
-                    </p>
-                    <p className="text-[9.5px] text-slate-500 dark:text-slate-400 leading-tight line-clamp-2 pt-0.5">
-                      {isVI ? rec.criteriaVi : rec.criteriaEn}
                     </p>
                   </div>
                 </div>
