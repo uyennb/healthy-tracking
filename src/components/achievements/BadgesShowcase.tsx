@@ -89,13 +89,6 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
             <h3 className="font-semibold text-slate-900 dark:text-white text-sm tracking-tight">
               {isVI ? 'Thành tích & huy hiệu' : 'Achievements'}
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
-              {summary.unlockedBaseCount}/{summary.totalCount}{' '}
-              {isVI ? 'mốc gốc' : 'base'}
-              {summary.unlockedExtendedCount > 0
-                ? ` · +${summary.unlockedExtendedCount} ${isVI ? 'mốc mở rộng' : 'extended'}`
-                : ''}
-            </p>
           </div>
         </div>
         <button
