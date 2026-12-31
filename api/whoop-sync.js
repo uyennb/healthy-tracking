@@ -263,14 +263,56 @@ export function createWhoopSyncHandler(deps = {}) {
       };
     }
 
-    const daysBack = Math.min(60, Math.max(1, parseInt(String(req.query?.days || '14'), 10) || 14));
-    const endDate = new Date();
-    const startDate = new Date(endDate.getTime() - (daysBack + 1) * 86_400_000);
-    const startIso = startDate.toISOString();
-    const endIso = endDate.toISOString();
+    const dateParamRe = /^\d{4}-\d{2}-\d{2}$/;
+    const rawStartDate = typeof req.query?.startDate === 'string' ? req.query.startDate.trim() : '';
+    const rawEndDate = typeof req.query?.endDate === 'string' ? req.query.endDate.trim() : '';
+    const hasCustomRange = dateParamRe.test(rawStartDate) && dateParamRe.test(rawEndDate) && rawStartDate <= rawEndDate;
 
-    let cyclesRes = await fetchPaginatedWhoopCollection(fetchImpl, WHOOP_CYCLE_URL, accessToken, startIso, endIso);
-    let workoutsRes = await fetchPaginatedWhoopCollection(fetchImpl, WHOOP_WORKOUT_URL, accessToken, startIso, endIso);
+    let startIso;
+    let endIso;
+    let filterStartDate = null;
+    let filterEndDate = null;
+    let spanDays = 14;
+
+    if (hasCustomRange) {
+      const startBaseMs = Date.parse(`${rawStartDate}T00:00:00.000Z`);
+      const endBaseMs = Date.parse(`${rawEndDate}T23:59:59.999Z`);
+      // Pad -1 day before start and +2 days after end for timezone + sleep-cycle boundary alignment
+      const paddedStartMs = startBaseMs - 86_400_000;
+      const nowMs = Date.now();
+      const paddedEndMs = Math.min(nowMs, endBaseMs + 2 * 86_400_000);
+      startIso = new Date(paddedStartMs).toISOString();
+      endIso = new Date(Math.max(paddedStartMs + 86_400_000, paddedEndMs)).toISOString();
+      filterStartDate = rawStartDate;
+      filterEndDate = rawEndDate;
+      spanDays = Math.min(365, Math.max(1, Math.ceil((endBaseMs - startBaseMs) / 86_400_000) + 1));
+    } else {
+      const daysBack = Math.min(365, Math.max(1, parseInt(String(req.query?.days || '14'), 10) || 14));
+      const endDate = new Date();
+      const startDate = new Date(endDate.getTime() - (daysBack + 1) * 86_400_000);
+      startIso = startDate.toISOString();
+      endIso = endDate.toISOString();
+      spanDays = daysBack;
+    }
+
+    const dynamicMaxPages = Math.min(30, Math.max(6, Math.ceil(spanDays / 10) + 4));
+
+    let cyclesRes = await fetchPaginatedWhoopCollection(
+      fetchImpl,
+      WHOOP_CYCLE_URL,
+      accessToken,
+      startIso,
+      endIso,
+      dynamicMaxPages
+    );
+    let workoutsRes = await fetchPaginatedWhoopCollection(
+      fetchImpl,
+      WHOOP_WORKOUT_URL,
+      accessToken,
+      startIso,
+      endIso,
+      dynamicMaxPages
+    );
 
     if (cyclesRes.unauthorized || workoutsRes.unauthorized) {
       const refreshed = await refreshWhoopToken(fetchImpl, config, session);
@@ -293,8 +335,22 @@ export function createWhoopSyncHandler(deps = {}) {
         refreshToken: refreshed.refreshToken,
         expiresAt: refreshed.expiresAt,
       };
-      cyclesRes = await fetchPaginatedWhoopCollection(fetchImpl, WHOOP_CYCLE_URL, accessToken, startIso, endIso);
-      workoutsRes = await fetchPaginatedWhoopCollection(fetchImpl, WHOOP_WORKOUT_URL, accessToken, startIso, endIso);
+      cyclesRes = await fetchPaginatedWhoopCollection(
+        fetchImpl,
+        WHOOP_CYCLE_URL,
+        accessToken,
+        startIso,
+        endIso,
+        dynamicMaxPages
+      );
+      workoutsRes = await fetchPaginatedWhoopCollection(
+        fetchImpl,
+        WHOOP_WORKOUT_URL,
+        accessToken,
+        startIso,
+        endIso,
+        dynamicMaxPages
+      );
     }
 
     if (updatedSession) {
@@ -317,7 +373,11 @@ export function createWhoopSyncHandler(deps = {}) {
       });
     }
 
-    const days = aggregateWhoopRecords(cyclesRes.records || [], workoutsRes.records || []);
+    const aggregated = aggregateWhoopRecords(cyclesRes.records || [], workoutsRes.records || []);
+    const days =
+      filterStartDate && filterEndDate
+        ? aggregated.filter(d => d.date >= filterStartDate && d.date <= filterEndDate)
+        : aggregated;
 
     return res.status(200).json({
       success: true,

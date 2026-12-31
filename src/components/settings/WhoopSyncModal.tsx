@@ -44,6 +44,9 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [daysRange, setDaysRange] = useState<number>(14);
+  const [rangeMode, setRangeMode] = useState<'days' | 'custom'>('days');
+  const [customStartDate, setCustomStartDate] = useState<string>('2026-08-01');
+  const [customEndDate, setCustomEndDate] = useState<string>('2026-10-31');
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [lastSync, setLastSync] = useState<string | null>(getWhoopLastSyncTime());
@@ -89,8 +92,22 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
   const handleSyncNow = async (overrideUser?: WhoopUser | null) => {
     setErrorMsg('');
     setStatusMsg('');
+    if (rangeMode === 'custom') {
+      if (!customStartDate || !customEndDate || customStartDate > customEndDate) {
+        setErrorMsg(
+          isVI
+            ? 'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.'
+            : 'Start date must be on or before end date.'
+        );
+        return;
+      }
+    }
     setIsSyncing(true);
-    const res = await fetchWhoopDays(daysRange);
+    const res = await fetchWhoopDays(
+      rangeMode === 'custom'
+        ? { startDate: customStartDate, endDate: customEndDate }
+        : daysRange
+    );
     setIsSyncing(false);
 
     if (!res.success || !res.days) {
@@ -180,18 +197,21 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 {isVI ? 'Khoảng thời gian lấy dữ liệu:' : 'Sync range:'}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
-                {[7, 14, 30].map(d => (
+                {[7, 14, 30, 90, 180].map(d => (
                   <button
                     key={d}
                     type="button"
-                    onClick={() => setDaysRange(d)}
+                    onClick={() => {
+                      setRangeMode('days');
+                      setDaysRange(d);
+                    }}
                     className={`py-1.5 rounded-xl text-xs transition ${
-                      daysRange === d
+                      rangeMode === 'days' && daysRange === d
                         ? 'glass-btn-primary font-semibold'
                         : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
                     }`}
@@ -199,7 +219,47 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
                     {d} {isVI ? 'ngày' : 'days'}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setRangeMode('custom')}
+                  className={`py-1.5 rounded-xl text-xs transition ${
+                    rangeMode === 'custom'
+                      ? 'glass-btn-primary font-semibold'
+                      : 'glass-btn text-slate-600 dark:text-slate-300 font-medium'
+                  }`}
+                >
+                  {isVI ? 'Chọn ngày' : 'Custom'}
+                </button>
               </div>
+
+              {rangeMode === 'custom' && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                      {isVI ? 'Từ ngày' : 'From'}
+                    </label>
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      max={customEndDate}
+                      onChange={e => setCustomStartDate(e.target.value)}
+                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                      {isVI ? 'Đến ngày' : 'To'}
+                    </label>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      min={customStartDate}
+                      onChange={e => setCustomEndDate(e.target.value)}
+                      className="w-full glass-card rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <button

@@ -71,7 +71,7 @@ export const TdeeLogModal: React.FC<TdeeLogModalProps> = ({
     }
     setIsFetchingWhoop(true);
     setWhoopMsg('');
-    const res = await fetchWhoopDays(30);
+    const res = await fetchWhoopDays({ startDate: date, endDate: date });
     setIsFetchingWhoop(false);
 
     if (!res.success || !res.days) {

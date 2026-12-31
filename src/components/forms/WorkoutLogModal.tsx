@@ -189,25 +189,30 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
     }
     setIsFetchingWhoop(true);
     setWhoopMsg('');
-    const res = await fetchWhoopDays(30);
+    const res = await fetchWhoopDays({ startDate: date, endDate: date });
     setIsFetchingWhoop(false);
     if (!res.success || !res.days) {
       setWhoopMsg(res.error || (isVI ? 'Không thể lấy dữ liệu WHOOP.' : 'Could not fetch WHOOP.'));
       return;
     }
     const match = res.days.find(d => d.date === date);
-    if (!match || (match.workoutDuration <= 0 && match.workoutCalo <= 0)) {
+    if (!match || (match.workoutDuration <= 0 && match.workoutCalo <= 0 && (!match.workouts || match.workouts.length === 0))) {
       setWhoopMsg(isVI ? 'WHOOP chưa ghi nhận buổi tập ngày này.' : 'No WHOOP workouts for this date.');
       return;
     }
-    const syncedSession: WorkoutSession = {
-      id: `wo-whoop-${date}`,
-      sportName: match.sports.join(', ') || 'WHOOP Workout',
-      durationSeconds: match.workoutDuration,
-      calories: match.workoutCalo,
-      source: 'whoop',
-    };
-    setSessions(prev => [...prev.filter(s => s.source !== 'whoop'), syncedSession]);
+    const incomingSessions: WorkoutSession[] =
+      match.workouts && match.workouts.length > 0
+        ? match.workouts
+        : [
+            {
+              id: `wo-whoop-${date}`,
+              sportName: match.sports.join(', ') || 'WHOOP Workout',
+              durationSeconds: match.workoutDuration,
+              calories: match.workoutCalo,
+              source: 'whoop',
+            },
+          ];
+    setSessions(prev => [...prev.filter(s => s.source !== 'whoop'), ...incomingSessions]);
     setWhoopMsg(isVI ? `Đã thêm từ WHOOP (${match.workoutCalo} kcal)` : `Imported from WHOOP (${match.workoutCalo} kcal)`);
   };
 

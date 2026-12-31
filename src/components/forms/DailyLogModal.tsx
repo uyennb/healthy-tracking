@@ -551,7 +551,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
     setIsFetchingWhoop(true);
     setWhoopMsg('');
-    const res = await fetchWhoopDays(30);
+    const res = await fetchWhoopDays({ startDate: draft.date, endDate: draft.date });
     setIsFetchingWhoop(false);
 
     if (!res.success || !res.days) {

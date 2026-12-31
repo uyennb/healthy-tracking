@@ -1089,6 +1089,128 @@ async function runAllTests() {
     assert.strictEqual(syncedDays[0].workoutDuration, 2700);
     assert.strictEqual(syncedDays[0].workoutCalo, 300);
 
+    // Historical range & multi-page pagination (>4 pages) test for Aug–Oct backfill
+    const multiPageWhoopHandler = createWhoopSyncHandler({
+      config: { clientId: 'whoop_cid', clientSecret: mockWhoopSecret, cookieSecret: mockWhoopSecret },
+      fetchImpl: async (url: string) => {
+        if (url.includes('/v2/cycle')) {
+          const parsedUrl = new URL(url);
+          const token = parsedUrl.searchParams.get('nextToken') || 'p1';
+          if (token === 'p1') {
+            return {
+              ok: true,
+              json: async () => ({
+                records: [
+                  {
+                    id: 101,
+                    start: '2026-10-14T16:00:00.000Z',
+                    end: '2026-10-15T15:30:00.000Z',
+                    timezone_offset: '+07:00',
+                    score: { kilojoule: 8368 },
+                    step_count: 9100,
+                  },
+                ],
+                next_token: 'p2',
+              }),
+            };
+          }
+          if (token === 'p2') {
+            return {
+              ok: true,
+              json: async () => ({
+                records: [
+                  {
+                    id: 102,
+                    start: '2026-09-14T16:00:00.000Z',
+                    end: '2026-09-15T15:30:00.000Z',
+                    timezone_offset: '+07:00',
+                    score: { kilojoule: 8368 },
+                    step_count: 8800,
+                  },
+                ],
+                next_token: 'p3',
+              }),
+            };
+          }
+          if (token === 'p3') {
+            return {
+              ok: true,
+              json: async () => ({
+                records: [
+                  {
+                    id: 103,
+                    start: '2026-08-19T16:00:00.000Z',
+                    end: '2026-08-20T15:30:00.000Z',
+                    timezone_offset: '+07:00',
+                    score: { kilojoule: 8368 },
+                    step_count: 7500,
+                  },
+                ],
+                next_token: 'p4',
+              }),
+            };
+          }
+          if (token === 'p4') {
+            return {
+              ok: true,
+              json: async () => ({
+                records: [
+                  {
+                    id: 104,
+                    start: '2026-08-04T16:00:00.000Z',
+                    end: '2026-08-05T15:30:00.000Z',
+                    timezone_offset: '+07:00',
+                    score: { kilojoule: 8368 },
+                    step_count: 6400,
+                  },
+                ],
+                next_token: 'p5',
+              }),
+            };
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              records: [
+                {
+                  id: 105,
+                  start: '2026-07-31T16:00:00.000Z',
+                  end: '2026-08-01T15:30:00.000Z', // Aug 1
+                  timezone_offset: '+07:00',
+                  score: { kilojoule: 8368 },
+                  step_count: 7200,
+                },
+                {
+                  id: 106,
+                  start: '2026-07-29T16:00:00.000Z',
+                  end: '2026-07-30T15:30:00.000Z', // Outside range (Jul 30) -> filtered out
+                  timezone_offset: '+07:00',
+                  score: { kilojoule: 8368 },
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ records: [] }) };
+      },
+    });
+
+    const histSyncHttp = createMockHttp();
+    histSyncHttp.req.headers = {
+      host: 'healthy-tracking-tau.vercel.app',
+      'x-forwarded-proto': 'https',
+      cookie: `nutrifit_whoop_session=${encodeURIComponent(wSessionVal)}`,
+    };
+    histSyncHttp.req.query = { startDate: '2026-08-01', endDate: '2026-10-31' };
+    await multiPageWhoopHandler(histSyncHttp.req, histSyncHttp.res);
+    assert.strictEqual(histSyncHttp.res.getStatusCode(), 200);
+    const histDays = histSyncHttp.res.getData().days;
+    assert.strictEqual(histDays.length, 5, 'Should fetch >4 pages and include Aug 1..Oct 15 while filtering Jul 30');
+    assert.ok(histDays.some((d: any) => d.date === '2026-08-01' && d.steps === 7200));
+    assert.ok(histDays.some((d: any) => d.date === '2026-09-15' && d.steps === 8800));
+    assert.ok(histDays.some((d: any) => d.date === '2026-10-15' && d.steps === 9100));
+    assert.ok(!histDays.some((d: any) => d.date === '2026-07-30'));
+
     console.log('✅ Scenario V PASSED!\n');
   }
 

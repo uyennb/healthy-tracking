@@ -185,7 +185,15 @@ export async function disconnectWhoop(): Promise<void> {
   } catch {}
 }
 
-export async function fetchWhoopDays(days = 14): Promise<{
+export type WhoopFetchOptions =
+  | number
+  | {
+      days?: number;
+      startDate?: string;
+      endDate?: string;
+    };
+
+export async function fetchWhoopDays(daysOrOptions: WhoopFetchOptions = 14): Promise<{
   success: boolean;
   days?: WhoopDailyMetrics[];
   user?: WhoopUser | null;
@@ -195,7 +203,16 @@ export async function fetchWhoopDays(days = 14): Promise<{
   error?: string;
 }> {
   try {
-    const res = await fetch(`/api/whoop-sync?days=${encodeURIComponent(String(days))}`, {
+    const params = new URLSearchParams();
+    if (typeof daysOrOptions === 'number') {
+      params.set('days', String(daysOrOptions));
+    } else if (daysOrOptions.startDate && daysOrOptions.endDate) {
+      params.set('startDate', daysOrOptions.startDate);
+      params.set('endDate', daysOrOptions.endDate);
+    } else {
+      params.set('days', String(daysOrOptions.days ?? 14));
+    }
+    const res = await fetch(`/api/whoop-sync?${params.toString()}`, {
       method: 'GET',
       credentials: 'include',
     });
