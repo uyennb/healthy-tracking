@@ -70,7 +70,7 @@ export const WeightGoalHistoryCard: React.FC<WeightGoalHistoryCardProps> = ({
           <WhoopBadgeIcon icon={Scale} tone="emerald" size="md" />
           <div className="min-w-0">
             <h4 className="font-semibold text-slate-900 dark:text-white text-xs truncate">
-              {isVI ? 'Lịch sử Cân nặng & Mục tiêu' : 'Weight & Goal History'}
+              {isVI ? 'Lịch sử cân nặng & mục tiêu' : 'Weight & goal history'}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
               {latestWeight} kg
@@ -87,8 +87,8 @@ export const WeightGoalHistoryCard: React.FC<WeightGoalHistoryCardProps> = ({
               )}
               {' · '}
               {isVI
-                ? `Mục tiêu: P ${goals.targetProtein}g · C ${goals.targetCarbs}g`
-                : `Target: P ${goals.targetProtein}g · C ${goals.targetCarbs}g`}
+                ? `Mục tiêu: P ${goals.targetProtein} g · C ${goals.targetCarbs} g`
+                : `Target: P ${goals.targetProtein} g · C ${goals.targetCarbs} g`}
             </p>
           </div>
         </div>
@@ -194,8 +194,8 @@ export const WeightGoalHistoryCard: React.FC<WeightGoalHistoryCardProps> = ({
             </div>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">
               {isVI
-                ? 'Khi thay đổi mục tiêu, App giữ nguyên mục tiêu cũ cho các ngày trước đó để biểu đồ đánh giá chính xác.'
-                : 'Updating targets applies from the effective date forward without rewriting historical progress.'}
+                ? 'Áp dụng từ hôm nay, không ảnh hưởng dữ liệu trước đó.'
+                : 'Applies from today; does not affect past data.'}
             </p>
             <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               {latestGoalsList.length === 0 ? (
@@ -203,8 +203,7 @@ export const WeightGoalHistoryCard: React.FC<WeightGoalHistoryCardProps> = ({
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {isVI ? 'Hiện tại' : 'Current'}:
                   </span>{' '}
-                  P {goals.targetProtein}g · C {goals.targetCarbs}g · F {goals.targetFats}g ·{' '}
-                  {isVI ? 'Xơ' : 'Fib'} {goals.targetFiber}g
+                  P {goals.targetProtein} g · C {goals.targetCarbs} g · F {goals.targetFats} g · Fiber {goals.targetFiber} g
                 </div>
               ) : (
                 latestGoalsList.map(rec => (
@@ -216,8 +215,7 @@ export const WeightGoalHistoryCard: React.FC<WeightGoalHistoryCardProps> = ({
                       {isVI ? `Từ ${rec.effectiveFrom}` : `From ${rec.effectiveFrom}`}
                     </span>
                     <span className="text-slate-600 dark:text-slate-300 truncate">
-                      P {rec.goals.targetProtein}g · C {rec.goals.targetCarbs}g · F {rec.goals.targetFats}g ·{' '}
-                      {isVI ? 'Xơ' : 'Fib'} {rec.goals.targetFiber}g
+                      P {rec.goals.targetProtein} g · C {rec.goals.targetCarbs} g · F {rec.goals.targetFats} g · Fiber {rec.goals.targetFiber} g
                     </span>
                   </div>
                 ))

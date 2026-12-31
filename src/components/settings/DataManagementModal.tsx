@@ -127,7 +127,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
             </div>
             <div>
               <h2 className="font-semibold text-slate-900 dark:text-white text-sm">
-                {isVI ? 'Quản Lý Dữ Liệu' : 'Data & Backup'}
+                {isVI ? 'Quản lý dữ liệu' : 'Data management'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isVI ? `${logs.length} bản ghi trên thiết bị` : `${logs.length} records on device`}
@@ -149,7 +149,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
           {/* Export Options */}
           <div className="glass-subcard p-3.5 rounded-2xl space-y-2.5">
             <h3 className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-              {isVI ? 'Xuất Dữ Liệu' : 'Export'}
+              {isVI ? 'Xuất dữ liệu' : 'Export'}
             </h3>
 
             <button
@@ -163,7 +163,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
               ) : (
                 <FileSpreadsheet className="w-4 h-4" />
               )}
-              <span>{isVI ? 'Xuất Báo Cáo Excel (.xlsx)' : 'Export Excel Report (.xlsx)'}</span>
+              <span>{isVI ? 'Xuất Excel' : 'Export Excel'}</span>
             </button>
 
             <button
@@ -173,14 +173,14 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
               title={isVI ? 'Sao lưu toàn bộ dữ liệu (nhật ký, mục tiêu, thành tích) ra tệp JSON' : 'Download full JSON backup'}
             >
               <Download className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
-              <span>{isVI ? 'Sao Lưu Dữ Liệu JSON' : 'Backup JSON Data'}</span>
+              <span>{isVI ? 'Sao lưu JSON' : 'Backup JSON'}</span>
             </button>
           </div>
 
           {/* Import Option */}
           <div className="glass-subcard p-3.5 rounded-2xl space-y-2">
             <h3 className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-              {isVI ? 'Khôi Phục Dữ Liệu' : 'Restore'}
+              {isVI ? 'Khôi phục dữ liệu' : 'Restore'}
             </h3>
             <input
               type="file"
@@ -195,14 +195,14 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
               className="w-full flex items-center justify-center gap-2 glass-btn text-slate-800 dark:text-slate-100 font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
             >
               <Upload className="w-4 h-4 text-emerald-600 dark:text-[#34D399]" />
-              <span>{isVI ? 'Khôi Phục Từ Tệp JSON' : 'Import JSON Backup'}</span>
+              <span>{isVI ? 'Khôi phục từ JSON' : 'Restore from JSON'}</span>
             </button>
           </div>
 
           {/* Demo / Danger Zone */}
           <div className="rounded-2xl p-3.5 bg-rose-500/[0.06] border border-rose-500/20 space-y-2">
             <h3 className="text-[11px] font-semibold text-rose-600 dark:text-[#FB7185] uppercase tracking-wider">
-              {isVI ? 'Dữ Liệu Demo & Đặt Lại' : 'Demo Data & Reset'}
+              {isVI ? 'Dữ liệu mẫu & đặt lại' : 'Sample data & reset'}
             </h3>
             <div className="flex flex-col gap-2">
               <button
@@ -221,7 +221,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
                 className="flex items-center justify-center gap-2 glass-btn text-emerald-700 dark:text-[#34D399] font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>{isVI ? 'Nạp Bộ Dữ Liệu Mẫu Demo (10 ngày)' : 'Load Demo Sample Data (10 days)'}</span>
+                <span>{isVI ? 'Dùng dữ liệu mẫu (10 ngày)' : 'Use sample data (10 days)'}</span>
               </button>
 
               <button
@@ -240,7 +240,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
                 className="flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{isVI ? 'Xóa Sạch Tất Cả Dữ Liệu' : 'Clear All Local Data'}</span>
+                <span>{isVI ? 'Xóa toàn bộ dữ liệu' : 'Clear all data'}</span>
               </button>
             </div>
           </div>

@@ -692,8 +692,8 @@ export function App() {
     const dateFormatted = entry.date ? entry.date.split('-').reverse().join('/') : '';
     showToast(
       language === 'vi'
-        ? `✅ Đã cộng +${Math.round(entry.caloIn)} kcal vào ngày ${dateFormatted}!`
-        : `✅ Added +${Math.round(entry.caloIn)} kcal to ${dateFormatted}!`
+        ? `✅ Đã thêm ${Math.round(entry.caloIn)} kcal vào ngày ${dateFormatted}`
+        : `✅ Added ${Math.round(entry.caloIn)} kcal to ${dateFormatted}`
     );
 
     if (whoopConnected) {
@@ -1305,34 +1305,42 @@ export function App() {
           </div>
 
           <div className="space-y-4">
-            {/* Render All 3 Charts */}
-            <NutritionChart
-              data={chartData}
-              mode={displayMode}
-              granularity={chartGranularity}
-              showTrendLine={showChartTrend}
-              onSelectDate={handleSelectChartDate}
-              language={language}
-              theme={theme}
-            />
-            <EnergyBalanceChart
-              data={chartData}
-              mode={displayMode}
-              granularity={chartGranularity}
-              showTrendLine={showChartTrend}
-              onSelectDate={handleSelectChartDate}
-              language={language}
-              theme={theme}
-            />
-            <WorkoutChart
-              data={chartData}
-              mode={displayMode}
-              granularity={chartGranularity}
-              showTrendLine={showChartTrend}
-              onSelectDate={handleSelectChartDate}
-              language={language}
-              theme={theme}
-            />
+            {chartData.length === 0 ? (
+              <div className="h-56 flex items-center justify-center text-slate-400 text-xs font-medium glass-card rounded-2xl border border-dashed border-slate-200 dark:border-white/10">
+                {t.tableEmpty}
+              </div>
+            ) : (
+              <>
+                {/* Render All 3 Charts */}
+                <NutritionChart
+                  data={chartData}
+                  mode={displayMode}
+                  granularity={chartGranularity}
+                  showTrendLine={showChartTrend}
+                  onSelectDate={handleSelectChartDate}
+                  language={language}
+                  theme={theme}
+                />
+                <EnergyBalanceChart
+                  data={chartData}
+                  mode={displayMode}
+                  granularity={chartGranularity}
+                  showTrendLine={showChartTrend}
+                  onSelectDate={handleSelectChartDate}
+                  language={language}
+                  theme={theme}
+                />
+                <WorkoutChart
+                  data={chartData}
+                  mode={displayMode}
+                  granularity={chartGranularity}
+                  showTrendLine={showChartTrend}
+                  onSelectDate={handleSelectChartDate}
+                  language={language}
+                  theme={theme}
+                />
+              </>
+            )}
           </div>
         </>
       );

@@ -593,7 +593,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     { id: 'all', label: isVI ? 'Tất cả' : 'All' },
     { id: 'fruit', label: isVI ? 'Trái cây' : 'Fruits' },
     { id: 'vegetable', label: isVI ? 'Rau củ' : 'Veggies' },
-    { id: 'protein', label: isVI ? 'Thịt & Cá' : 'Proteins' },
+    { id: 'protein', label: isVI ? 'Thịt, cá' : 'Meat & fish' },
     { id: 'ingredient', label: isVI ? 'Nguyên liệu' : 'Ingredients' },
     { id: 'drink', label: isVI ? 'Đồ uống' : 'Drinks' },
     { id: 'dish', label: isVI ? 'Món ăn' : 'Dishes' },
@@ -1004,7 +1004,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
               <div className="flex items-center justify-between bg-amber-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-amber-700 dark:text-[#FACC15] tabular-nums">
                 <span>{isVI ? 'Tổng:' : 'Total:'} {aiTotals.calories} kcal</span>
                 <span>
-                  P {aiTotals.protein}g · C {aiTotals.carbs}g · F {aiTotals.fats}g · {isVI ? 'Xơ' : 'Fib'} {aiTotals.fiber}g
+                  P {aiTotals.protein} g · C {aiTotals.carbs} g · F {aiTotals.fats} g · Fiber {aiTotals.fiber} g
                 </span>
               </div>
 
@@ -1043,7 +1043,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 setSearchQuery(e.target.value);
                 setOnlineFoods([]);
               }}
-              placeholder={isVI ? 'Tìm món (VD: latte, chocopie, pizza...)' : 'Search food, drinks, snacks...'}
+              placeholder={isVI ? 'Tìm món ăn...' : 'Search foods...'}
               className={`w-full glass-card rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40 ${
                 searchQuery ? 'pr-8' : ''
               }`}
@@ -1180,7 +1180,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                   step="0.1"
                   value={customFoodFib}
                   onChange={e => setCustomFoodFib(e.target.value)}
-                  placeholder={isVI ? 'Xơ (g)' : 'Fib (g)'}
+                  placeholder={isVI ? 'Fiber (g)' : 'Fiber (g)'}
                   className="glass-subcard rounded-lg px-2 py-1.5 text-slate-900 dark:text-white"
                 />
               </div>
@@ -1211,8 +1211,9 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 <div>
                   <p className="text-xs font-semibold text-slate-900 dark:text-white">{selectedFood.name}</p>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                    100g: {selectedFood.caloriesPer100g} kcal · P {selectedFood.proteinPer100g}g · C{' '}
-                    {selectedFood.carbsPer100g}g · F {selectedFood.fatsPer100g}g
+                    100 g: {selectedFood.caloriesPer100g} kcal · P {selectedFood.proteinPer100g} g · C{' '}
+                    {selectedFood.carbsPer100g} g · F {selectedFood.fatsPer100g} g · Fiber {selectedFood.fiberPer100g} g ·{' '}
+                    {getFoodDataSourceLabel(selectedFood, language)}
                   </p>
                 </div>
                 <button
@@ -1300,10 +1301,10 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
               <div className="flex items-center justify-between bg-amber-500/12 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-amber-700 dark:text-[#FACC15] tabular-nums">
                 <span>
-                  {selectedGrams}g: {selectedMacros.calories} kcal
+                  {selectedGrams} g: {selectedMacros.calories} kcal
                 </span>
                 <span>
-                  P {selectedMacros.protein}g · C {selectedMacros.carbs}g · F {selectedMacros.fats}g · {isVI ? 'Xơ' : 'Fib'} {selectedMacros.fiber}g
+                  P {selectedMacros.protein} g · C {selectedMacros.carbs} g · F {selectedMacros.fats} g · Fiber {selectedMacros.fiber} g
                 </span>
               </div>
 
@@ -1365,7 +1366,14 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                 combinedMatches.slice(0, 35).map(food => {
                   const perServing = computeMacrosForGrams(food, food.servingGrams);
                   const isFav = favoriteIds.includes(food.id);
-                  const srcLabel = getFoodDataSourceLabel(food, language);
+                  const showDistinctSource =
+                    food.isCustom ||
+                    food.id.startsWith('off-') ||
+                    food.source === 'label' ||
+                    food.source === 'ai' ||
+                    food.source === 'online' ||
+                    food.source === 'manual';
+                  const srcLabel = showDistinctSource ? getFoodDataSourceLabel(food, language) : null;
                   return (
                     <div
                       key={food.id}
@@ -1393,20 +1401,22 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{food.name}</p>
-                            <span
-                              className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border flex-shrink-0 ${
-                                food.isCustom
-                                  ? 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25'
-                                  : food.id.startsWith('off-') || food.source === 'label'
-                                  ? 'text-amber-700 dark:text-[#FACC15] bg-amber-500/12 border-amber-500/30'
-                                  : 'text-slate-500 dark:text-slate-400 bg-slate-500/10 border-slate-400/20'
-                              }`}
-                            >
-                              {srcLabel}
-                            </span>
+                            {srcLabel && (
+                              <span
+                                className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border flex-shrink-0 ${
+                                  food.isCustom
+                                    ? 'text-emerald-700 dark:text-[#34D399] bg-emerald-500/12 border-emerald-500/25'
+                                    : food.id.startsWith('off-') || food.source === 'label'
+                                    ? 'text-amber-700 dark:text-[#FACC15] bg-amber-500/12 border-amber-500/30'
+                                    : 'text-slate-500 dark:text-slate-400 bg-slate-500/10 border-slate-400/20'
+                                }`}
+                              >
+                                {srcLabel}
+                              </span>
+                            )}
                           </div>
                           <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            {food.servingLabel} • P {perServing.protein}g · C {perServing.carbs}g · F {perServing.fats}g
+                            {food.servingLabel} • P {perServing.protein} g · C {perServing.carbs} g · F {perServing.fats} g · Fiber {perServing.fiber} g
                           </p>
                         </div>
                         <span className="text-xs font-semibold text-amber-600 dark:text-[#FACC15] flex-shrink-0 tabular-nums">
@@ -1624,7 +1634,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                     {isVI ? 'Bữa này' : 'Adding'} ({recipeTotals.eaten.grams}g): {recipeTotals.eaten.calories} kcal
                   </span>
                   <span>
-                    P {recipeTotals.eaten.protein}g · C {recipeTotals.eaten.carbs}g · F {recipeTotals.eaten.fats}g · {isVI ? 'Xơ' : 'Fib'} {recipeTotals.eaten.fiber}g
+                    P {recipeTotals.eaten.protein} g · C {recipeTotals.eaten.carbs} g · F {recipeTotals.eaten.fats} g · Fiber {recipeTotals.eaten.fiber} g
                   </span>
                 </div>
               </div>

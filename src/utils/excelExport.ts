@@ -490,10 +490,10 @@ export async function buildHealthReportWorkbook(
   const yKpiHeaderRow = yearlySheet.getRow(3);
   yKpiHeaderRow.values = [
     isVi ? 'Kỳ' : 'Period',
-    isVi ? 'Thời gian vận động' : 'Activity Time',
-    isVi ? 'Bữa tự nấu' : 'Home Cooked',
-    isVi ? 'Calo tập luyện (kcal)' : 'Workout Burn (kcal)',
-    isVi ? 'Ngày cân đối 4 nhóm chất' : 'Balanced Macro Days',
+    isVi ? 'Thời gian tập' : 'Active time',
+    isVi ? 'Bữa tự nấu' : 'Home cooked',
+    isVi ? 'Calo tập (kcal)' : 'Workout burn (kcal)',
+    isVi ? 'Ngày cân bằng' : 'Balanced days',
   ];
   for (let c = 1; c <= 5; c++) {
     const cell = yKpiHeaderRow.getCell(c);
@@ -516,8 +516,8 @@ export async function buildHealthReportWorkbook(
       : kpi.workoutCaloTotal,
     !kpi.balancedMacroDaysConfigured
       ? isVi
-        ? 'Chưa thiết lập'
-        : 'Unconfigured'
+        ? 'Chưa đặt mục tiêu'
+        : 'Goals not set'
       : kpi.balancedMacroDaysCount,
   ];
 

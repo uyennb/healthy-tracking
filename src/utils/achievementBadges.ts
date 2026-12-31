@@ -1079,8 +1079,8 @@ export function evaluateBadges(
       needsConfig: needsCaloTargetConfig,
       configHint: needsCaloTargetConfig
         ? isVI
-          ? 'Thiết lập khoảng Calo & Protein trong Mục tiêu cá nhân'
-          : 'Configure Calorie range & Protein in Personal Goals'
+          ? 'Đặt mục tiêu calo và đạm'
+          : 'Set calorie & protein goals'
         : undefined,
     },
     'perfect-balance': {
@@ -1090,8 +1090,8 @@ export function evaluateBadges(
       needsConfig: needsMacroRangesConfig,
       configHint: needsMacroRangesConfig
         ? isVI
-          ? 'Thiết lập khoảng 4 nhóm chất trong Mục tiêu cá nhân'
-          : 'Configure all 4 macro ranges in Personal Goals'
+          ? 'Đặt mục tiêu 4 nhóm chất'
+          : 'Set 4 macro ranges'
         : undefined,
     },
     'protein-foundation': {
@@ -1101,8 +1101,8 @@ export function evaluateBadges(
       needsConfig: needsProteinConfig,
       configHint: needsProteinConfig
         ? isVI
-          ? 'Thiết lập mục tiêu Protein cá nhân'
-          : 'Set your personal protein target'
+          ? 'Đặt mục tiêu Protein'
+          : 'Set protein goal'
         : undefined,
     },
     'daily-mark': {
@@ -1132,12 +1132,12 @@ export function evaluateBadges(
       extraContext:
         qualifiedDistanceSessionsCount === 0
           ? isVI
-            ? 'Chưa có dữ liệu quãng đường đi bộ hoặc chạy bộ từ nguồn tập luyện.'
-            : 'No verified walking or running distance data recorded yet.'
+            ? 'Chưa có dữ liệu quãng đường đi bộ hoặc chạy bộ.'
+            : 'No walking or running distance recorded yet.'
           : missingDistanceSessionsCount > 0
           ? isVI
-            ? `${qualifiedDistanceSessionsCount} buổi có quãng đường xác định (${missingDistanceSessionsCount} buổi đi/chạy bộ chưa có distance được bỏ qua, không tính 0).`
-            : `${qualifiedDistanceSessionsCount} session(s) with distance (${missingDistanceSessionsCount} without distance skipped).`
+            ? `${qualifiedDistanceSessionsCount} buổi có quãng đường (${missingDistanceSessionsCount} buổi chưa có quãng đường).`
+            : `${qualifiedDistanceSessionsCount} session(s) with distance (${missingDistanceSessionsCount} missing distance).`
           : undefined,
     },
     'versatile-mover': {
@@ -1308,12 +1308,12 @@ export function evaluateBadges(
       ) {
         const dmy = earliestGoalEffectiveFrom.split('-').reverse().join('/');
         missingHistoryNote = isVI
-          ? `Có ${closedNutritionLogsBeforeEarliestGoal} ngày trước ${dmy} chưa có bản ghi mục tiêu lịch sử nên không tính vào tiến độ xác minh (${metric.value} ${unitLabel}); các mốc đã mở trước đó vẫn được bảo toàn.`
-          : `${closedNutritionLogsBeforeEarliestGoal} log day(s) before ${dmy} lack a historical goal snapshot and are excluded from verified progress (${metric.value} ${unitLabel}); previously unlocked tiers remain preserved.`;
+          ? `${closedNutritionLogsBeforeEarliestGoal} ngày trước ${dmy} chưa có mục tiêu áp dụng nên không tính (${metric.value} ${unitLabel}). Các mốc đã mở vẫn được giữ nguyên.`
+          : `${closedNutritionLogsBeforeEarliestGoal} day(s) before ${dmy} lacked an active goal (${metric.value} ${unitLabel}). Unlocked tiers remain kept.`;
       } else {
         missingHistoryNote = isVI
-          ? `Tiến độ xác minh hiện tại là ${metric.value} ${unitLabel} theo dữ liệu thực tế hiện có; các mốc đã đạt trước đó vẫn được bảo toàn.`
-          : `Verified progress reflects active logs (${metric.value} ${unitLabel}); previously unlocked tiers remain preserved.`;
+          ? `Tiến độ hiện tại là ${metric.value} ${unitLabel}. Các mốc đã đạt vẫn được giữ nguyên.`
+          : `Current progress is ${metric.value} ${unitLabel}. Previously unlocked tiers remain kept.`;
       }
     }
 
@@ -1758,8 +1758,8 @@ export function formatDurationHoursMinutes(
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (language === 'vi') {
-    if (hours === 0) return `${minutes}p`;
-    return `${hours}g ${minutes}p`;
+    if (hours === 0) return `${minutes} phút`;
+    return `${hours} giờ ${minutes} phút`;
   }
   if (hours === 0) return `${minutes}m`;
   return `${hours}h ${minutes}m`;
@@ -2090,10 +2090,10 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'balanced_macros',
-      labelVi: 'Cân đối chất',
-      labelEn: 'Macro balance',
-      criteriaVi: 'Số ngày cả bốn nhóm chất đáp ứng mục tiêu cá nhân.',
-      criteriaEn: 'Days meeting all 4 personal macro goals.',
+      labelVi: 'Ngày cân bằng',
+      labelEn: 'Balanced days',
+      criteriaVi: 'Số ngày cả 4 nhóm chất đạt mục tiêu.',
+      criteriaEn: 'Days meeting all 4 macro goals.',
       value: bestBalanced?.value ?? 0,
       unitVi: 'ngày',
       unitEn: pluralEn(bestBalanced?.value ?? 0, 'day', 'days'),
@@ -2112,8 +2112,8 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'workout_variety',
-      labelVi: 'Đa dạng tập',
-      labelEn: 'Workout mix',
+      labelVi: 'Loại hình tập',
+      labelEn: 'Activity mix',
       criteriaVi: 'Số loại hình vận động khác nhau.',
       criteriaEn: 'Distinct activity types.',
       value: bestVariety?.value ?? 0,
@@ -2126,10 +2126,10 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'complete_days',
-      labelVi: 'Ngày trọn vẹn',
-      labelEn: 'Complete days',
-      criteriaVi: 'Số ngày có đủ dữ liệu dinh dưỡng và TDEE.',
-      criteriaEn: 'Days with complete nutrition & TDEE.',
+      labelVi: 'Ngày đủ dữ liệu',
+      labelEn: 'Full-data days',
+      criteriaVi: 'Số ngày có đủ dinh dưỡng và TDEE.',
+      criteriaEn: 'Days with nutrition & TDEE.',
       value: bestComplete?.value ?? 0,
       unitVi: 'ngày',
       unitEn: pluralEn(bestComplete?.value ?? 0, 'day', 'days'),

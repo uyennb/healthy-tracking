@@ -2590,7 +2590,7 @@ async function runAllTests() {
       todayStr: '2026-12-30',
     });
     assert.strictEqual(weekKpi.workoutDurationSeconds, 5400, 'CHART-02: 3600 + 1800 (deduped) = 5400s');
-    assert.strictEqual(weekKpi.workoutDurationFormatted, '1g 30p');
+    assert.strictEqual(weekKpi.workoutDurationFormatted, '1 giờ 30 phút');
     assert.strictEqual(weekKpi.homeCookedMealsCount, 2, 'CHART-03: 2 items in grp-1 = 1 meal + Aug 20 meal = 2 meals');
     assert.strictEqual(weekKpi.workoutCaloStatus, 'partial', 'CHART-04: 1 missing + 1 recorded = partial');
     assert.strictEqual(weekKpi.workoutCaloTotal, 250, 'CHART-04: Only actual workout kcal summed (250)');
@@ -2935,7 +2935,7 @@ async function runAllTests() {
     assert.strictEqual(footprint5.currentDisplayValue, '5');
     assert.strictEqual(footprint5.nextTier?.target, 25);
     assert.strictEqual(footprint5.highestUnlockedLevel, 0);
-    assert.ok(footprint5.extraContext?.includes('1 buổi đi/chạy bộ chưa có distance'));
+    assert.ok(footprint5.extraContext?.includes('1 buổi chưa có quãng đường'));
 
     const footprintNoDistEval = evaluateBadges({
       logs: [

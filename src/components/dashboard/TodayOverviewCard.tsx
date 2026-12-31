@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   X,
   RotateCcw,
+  Info,
 } from 'lucide-react';
 import {
   addDays,
@@ -132,6 +133,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
     goals.fiberMax !== undefined && goals.fiberMax !== null ? String(goals.fiberMax) : ''
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [showBoundsInfo, setShowBoundsInfo] = useState(false);
 
   const { scrollContainerRef, sheetStyle, touchHandlers } = useSwipeDownToDismiss({
     onClose,
@@ -215,7 +217,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
       ['Protein (g)', pProMin.value, pProMax.value, true],
       ['Carbs (g)', pCarbMin.value, pCarbMax.value, true],
       ['Fats (g)', pFatMin.value, pFatMax.value, true],
-      [isVI ? 'Chất xơ (g)' : 'Fiber (g)', pFibMin.value, pFibMax.value, false],
+      ['Fiber (g)', pFibMin.value, pFibMax.value, false],
     ];
 
     for (const [label, lo, hi, requireBothIfOneSet] of pairChecks) {
@@ -366,8 +368,8 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isVI
-                ? 'Áp dụng từ hôm nay, không hồi tố dữ liệu cũ.'
-                : 'Applies from today onward; never retro-grades history.'}
+                ? 'Áp dụng từ hôm nay, không ảnh hưởng dữ liệu trước đó.'
+                : 'Applies from today; does not affect past data.'}
             </p>
           </div>
           <button
@@ -431,11 +433,30 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
           ))}
         </div>
 
-        <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 px-1">
-          {isVI
-            ? 'Cột Mục tiêu dùng tham chiếu trên Tổng quan/Biểu đồ; Tối thiểu–Tối đa dùng xét huy hiệu (để trống nếu chưa thiết lập).'
-            : 'Target sets chart/overview reference; Min–Max defines optional badge evaluation bounds.'}
-        </p>
+        <div className="glass-subcard rounded-xl px-3 py-2 space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <ul className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 space-y-0.5 list-disc pl-4">
+              <li>{isVI ? 'Mục tiêu: dùng để theo dõi.' : 'Target: for daily tracking.'}</li>
+              <li>{isVI ? 'Min–Max: dùng để xét huy hiệu.' : 'Min–Max: for badge evaluation.'}</li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => setShowBoundsInfo(prev => !prev)}
+              className="p-1 rounded-lg text-slate-400 hover:text-amber-500 dark:hover:text-[#FACC15] transition flex-shrink-0"
+              aria-label={isVI ? 'Giải thích giới hạn mục tiêu' : 'About target bounds'}
+              aria-expanded={showBoundsInfo}
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {showBoundsInfo && (
+            <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
+              {isVI
+                ? 'Có thể để trống khoảng Min–Max nếu chưa cần xét huy hiệu. Riêng Fiber không bắt buộc nhập giới hạn tối đa.'
+                : 'Leave Min–Max blank if unused. Upper bound for Fiber is optional.'}
+            </p>
+          )}
+        </div>
 
         {formError && (
           <p className="text-xs font-medium text-rose-600 dark:text-[#FB7185] bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
@@ -1398,7 +1419,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               <div>
                 <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <span className="w-2 h-2 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.75)]" />
-                  <span>{isVI ? 'Nạp vào' : 'Calo-In'}</span>
+                  <span>{isVI ? 'Nạp vào' : 'Intake'}</span>
                 </div>
                 <div className="text-[19px] font-semibold text-slate-900 dark:text-white leading-tight mt-0.5">
                   {dHasNutrition ? (
@@ -1515,7 +1536,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
                     <span className={`font-semibold text-xs ${m.text}`}>
                       {m.val}
                       <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
-                        /{m.ref}g
+                        /{m.ref} g
                       </span>
                     </span>
                   </div>

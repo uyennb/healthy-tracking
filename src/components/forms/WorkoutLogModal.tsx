@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DailyLog, Language, WorkoutSession } from '../../types/health';
 import { breakSeconds, formatWorkoutDurationHMS, toTotalSeconds } from '../../utils/dateUtils';
+import { formatWorkoutSportName } from '../../services/activitySourceAdapter';
 import { normalizeDecimalDraft } from '../../utils/mealLogUtils';
 import { fetchWhoopDays } from '../../services/whoopService';
 import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
@@ -33,7 +34,7 @@ const PRESET_SPORTS = [
   { id: 'Walking', vi: 'Đi bộ', en: 'Walking' },
   { id: 'Cycling', vi: 'Đạp xe', en: 'Cycling' },
   { id: 'Strength Trainer', vi: 'Tập sức mạnh', en: 'Strength' },
-  { id: 'Dance', vi: 'Dance', en: 'Dance' },
+  { id: 'Dance', vi: 'Nhảy', en: 'Dance' },
   { id: 'Yoga', vi: 'Yoga', en: 'Yoga' },
 ];
 
@@ -249,7 +250,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                {isVI ? 'Ghi nhận Tập luyện' : 'Log Workouts'}
+                {isVI ? 'Buổi tập' : 'Workouts'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                 {sessions.length} {isVI ? 'buổi' : 'sessions'} · {formatWorkoutDurationHMS(totalSec)} · {totalKcal} kcal
@@ -308,7 +309,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-slate-900 dark:text-white truncate">
-                      {s.sportName}
+                      {formatWorkoutSportName(s.sportName, language)}
                     </span>
                     {s.source && (
                       <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-[#FACC15]">
@@ -367,7 +368,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
             type="text"
             value={sportName}
             onChange={e => setSportName(e.target.value)}
-            placeholder={isVI ? 'Tên môn / hoạt động' : 'Activity name'}
+            placeholder={isVI ? 'Hoạt động' : 'Activity'}
             className="w-full glass-card rounded-xl px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
           />
 
@@ -431,7 +432,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
             type="text"
             value={note}
             onChange={e => setNote(e.target.value)}
-            placeholder={isVI ? 'Ghi chú buổi tập (tùy chọn)' : 'Session note (optional)'}
+            placeholder={isVI ? 'Ghi chú' : 'Note'}
             className="w-full glass-card rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white"
           />
 
@@ -443,8 +444,8 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>
               {editingSessionId
-                ? (isVI ? 'Cập nhật buổi này' : 'Update Session')
-                : (isVI ? 'Thêm buổi tập vào ngày' : 'Add Session to Day')}
+                ? (isVI ? 'Cập nhật' : 'Update')
+                : (isVI ? 'Thêm buổi tập' : 'Add session')}
             </span>
           </button>
         </div>
@@ -463,7 +464,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
             className="flex-1 py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
           >
             <Save className="w-4 h-4" />
-            <span>{isVI ? 'Lưu tập luyện' : 'Save Workouts'}</span>
+            <span>{isVI ? 'Lưu' : 'Save'}</span>
           </button>
         </div>
       </form>

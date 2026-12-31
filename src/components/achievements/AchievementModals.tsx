@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Info,
   Lock,
   Share2,
   SlidersHorizontal,
@@ -314,7 +315,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       if (result === 'shared') {
         setExportNote(isVI ? 'Đã mở bảng chia sẻ!' : 'Share sheet opened!');
       } else if (result === 'downloaded') {
-        setExportNote(isVI ? 'Đã tải ảnh PNG thành tích!' : 'Badge PNG downloaded!');
+        setExportNote(isVI ? 'Đã tải ảnh thành tích!' : 'Badge image downloaded!');
       }
     } catch (err) {
       console.error('Badge export error:', err);
@@ -327,7 +328,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
   const getChainDirectMetric = (chain: ChainEvaluationSummary): { label: string; value: string }[] => {
     const id = chain.config.id;
     if (id === 'target-hit') {
-      return [{ label: isVI ? 'Số ngày đạt' : 'Qualified days', value: `${summary.targetHitDays} ${chain.unitLabel}` }];
+      return [{ label: isVI ? 'Ngày đạt' : 'Days met', value: `${summary.targetHitDays} ${chain.unitLabel}` }];
     }
     if (id === 'perfect-balance') {
       return [{ label: isVI ? 'Ngày cân bằng' : 'Balanced days', value: `${summary.perfectBalanceDays} ${chain.unitLabel}` }];
@@ -339,7 +340,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       return [
         { label: isVI ? 'Ngày đã ghi' : 'Logged days', value: `${summary.dailyMarkDays} ${chain.unitLabel}` },
         ...(summary.bestLoggingStreak > 0
-          ? [{ label: isVI ? 'Chuỗi tham khảo' : 'Streak (ref)', value: `${summary.bestLoggingStreak} ${chain.unitLabel}` }]
+          ? [{ label: isVI ? 'Chuỗi liên tiếp' : 'Streak', value: `${summary.bestLoggingStreak} ${chain.unitLabel}` }]
           : []),
       ];
     }
@@ -359,7 +360,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       ];
     }
     if (id === 'in-the-groove') {
-      return [{ label: isVI ? 'Buổi hoàn thành' : 'Sessions', value: `${summary.totalWorkoutSessions} ${chain.unitLabel}` }];
+      return [{ label: isVI ? 'Buổi tập' : 'Workouts', value: `${summary.totalWorkoutSessions} ${chain.unitLabel}` }];
     }
     if (id === 'always-moving') {
       return [
@@ -373,21 +374,30 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       ];
     }
     if (id === 'versatile-mover') {
-      return [{ label: isVI ? 'Số loại hoạt động' : 'Activity types', value: `${summary.activityTypes.length} ${chain.unitLabel}` }];
+      return [{ label: isVI ? 'Loại hình' : 'Activities', value: `${summary.activityTypes.length} ${chain.unitLabel}` }];
     }
     if (id === 'long-distance') {
-      const mins = Math.round(summary.totalWorkoutSeconds / 60);
+      const totalMins = Math.round(summary.totalWorkoutSeconds / 60);
+      const hrs = Math.floor(totalMins / 60);
+      const remMins = totalMins % 60;
+      const durText = isVI
+        ? hrs > 0
+          ? `${hrs} giờ ${remMins} phút`
+          : `${remMins} phút`
+        : hrs > 0
+        ? `${hrs}h ${remMins}m`
+        : `${remMins}m`;
       return [
         {
-          label: isVI ? 'Tổng thời lượng' : 'Accumulated time',
-          value: `${summary.totalWorkoutHours} ${chain.unitLabel} (${mins} ${isVI ? 'phút' : 'min'})`,
+          label: isVI ? 'Thời lượng' : 'Duration',
+          value: durText,
         },
       ];
     }
     if (id === 'head-chef') {
       return [{ label: isVI ? 'Bữa tự nấu' : 'Homemade meals', value: `${summary.homeCookedMealsCount} ${chain.unitLabel}` }];
     }
-    return [{ label: isVI ? 'Món / công thức cá nhân' : 'Saved items', value: `${summary.personalLibraryCount} ${chain.unitLabel}` }];
+    return [{ label: isVI ? 'Món đã lưu' : 'Saved items', value: `${summary.personalLibraryCount} ${chain.unitLabel}` }];
   };
 
   const renderChainCard = (chain: ChainEvaluationSummary) => {
@@ -416,8 +426,8 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       : `${chain.title}, ${
           chain.needsConfig
             ? isVI
-              ? 'cần thiết lập'
-              : 'setup needed'
+              ? 'chưa đặt mục tiêu'
+              : 'goals not set'
             : progressTarget
             ? `${isVI ? 'chưa mở khóa' : 'locked'}, ${progressTarget.progressLabel}`
             : isVI
@@ -474,7 +484,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
             <div className="pt-0.5">
               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-md px-2 py-0.5">
                 <SlidersHorizontal className="w-2.5 h-2.5" />
-                <span>{isVI ? 'Cần thiết lập' : 'Setup'}</span>
+                <span>{isVI ? 'Chưa đặt mục tiêu' : 'Goals not set'}</span>
               </span>
             </div>
           ) : chain.isCompleted ? (
@@ -533,13 +543,15 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
             <span className="text-xs font-semibold text-white leading-snug line-clamp-2">{spec.title}</span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5" />
           </div>
-          <span className={`inline-block text-[10px] font-medium ${spec.unlocked ? 'text-[#4ADE80]' : 'text-slate-400'}`}>
-            {spec.unlocked
-              ? `${isVI ? 'Đã mở' : 'Unlocked'}${spec.unlockedDate ? ` · ${formatDateDMY(spec.unlockedDate)}` : ''}`
-              : isVI
-              ? 'Chưa mở'
-              : 'Locked'}
-          </span>
+          {spec.unlocked && (
+            <span className="inline-block text-[10px] font-medium text-[#4ADE80]">
+              {spec.unlockedDate
+                ? `${isVI ? 'Đã mở' : 'Unlocked'} · ${formatDateDMY(spec.unlockedDate)}`
+                : isVI
+                ? 'Đã mở'
+                : 'Unlocked'}
+            </span>
+          )}
         </div>
       </button>
     );
@@ -645,8 +657,8 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                           ? `DẤU ẤN NĂM ${yearFilter}`
                           : `${yearFilter} HIGHLIGHTS`
                         : isVI
-                        ? 'TẤT CẢ THÀNH TÍCH'
-                        : 'ALL ACHIEVEMENTS'}
+                        ? 'THÀNH TÍCH'
+                        : 'ACHIEVEMENTS'}
                     </h4>
                     <p className="nf-header-subtitle text-[10px] text-slate-400 tabular-nums">
                       {summary.unlockedBaseCount}/{summary.totalCount} {isVI ? 'mốc gốc' : 'base'}
@@ -692,7 +704,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                         { id: 'kitchen', label: BADGE_GROUP_META.kitchen[isVI ? 'labelVi' : 'labelEn'] },
                         {
                           id: 'special',
-                          label: `${isVI ? 'Đặc biệt' : 'Special'} (${summary.unlockedSpecialCount}/11)`,
+                          label: isVI ? 'Đặc biệt' : 'Special',
                         },
                       ] as { id: FilterMode; label: string }[]
                     ).map(tab => (
@@ -755,7 +767,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                   <section className="space-y-2.5 pt-2 border-t border-white/[0.08]">
                     <div className="flex items-center justify-between">
                       <h5 className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                        {isVI ? 'Huy hiệu đặc biệt (11)' : 'Special Badges (11)'}
+                        {isVI ? 'Đặc biệt' : 'Special'}
                       </h5>
                       <span className="text-[10px] text-slate-400 tabular-nums">
                         {summary.unlockedSpecialCount}/{summary.totalSpecialCount}
@@ -777,7 +789,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                     <div className="space-y-2.5">
                       {filteredChains.length > 0 && (
                         <h5 className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                          {isVI ? 'Huy hiệu đặc biệt' : 'Special Badges'}
+                          {isVI ? 'Đặc biệt' : 'Special'}
                         </h5>
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -854,7 +866,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       disabled={isExporting}
                       onClick={() => handleShareOrDownload(false)}
                       className="pointer-events-auto p-2 rounded-full hover:bg-white/10 active:scale-90 transition text-white/85 disabled:opacity-40"
-                      title={isVI ? 'Tải ảnh PNG' : 'Download PNG'}
+                      title={isVI ? 'Tải ảnh' : 'Download image'}
                     >
                       <Download className="w-5 h-5" strokeWidth={1.8} />
                     </button>
@@ -918,8 +930,19 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       : levelWord(activeChainDetail.focusedTier.level)}
                   </h4>
                   <p className="mt-1.5 text-xs text-slate-300 font-normal leading-relaxed">
-                    {activeChainDetail.chain.criteriaDetail}
+                    {activeChainDetail.chain.shortDesc}
                   </p>
+                  {activeChainDetail.chain.criteriaDetail && (
+                    <details className="mt-2 group max-w-sm">
+                      <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-200 transition">
+                        <Info className="w-3.5 h-3.5 text-amber-300/85" />
+                        <span>{isVI ? 'Điều kiện tính' : 'Details'}</span>
+                      </summary>
+                      <p className="mt-1.5 text-[11px] text-slate-300/90 leading-relaxed bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2">
+                        {activeChainDetail.chain.criteriaDetail}
+                      </p>
+                    </details>
+                  )}
 
                   <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/10 text-xs tabular-nums">
                     {activeChainDetail.focusedTier.unlocked ? (
@@ -938,7 +961,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       </span>
                     ) : activeChainDetail.chain.nextTier?.id === activeChainDetail.focusedTier.id ? (
                       <span className="font-medium text-amber-300">
-                        {isVI ? 'Mục tiêu tiếp theo' : 'Next target'} · {activeChainDetail.focusedTier.progressLabel}
+                        {isVI ? 'Mốc tiếp theo' : 'Next milestone'} · {activeChainDetail.focusedTier.progressLabel}
                       </span>
                     ) : (
                       <>
@@ -957,7 +980,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       className="mt-3 px-4 py-2 rounded-xl glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>{isVI ? 'Thiết lập Mục tiêu cá nhân' : 'Configure Personal Goals'}</span>
+                      <span>{isVI ? 'Đặt mục tiêu' : 'Set goals'}</span>
                     </button>
                   )}
 
@@ -992,8 +1015,8 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                             <summary className="cursor-pointer list-none flex items-center justify-between text-[11px] font-medium text-amber-200/90 hover:text-amber-100">
                               <span>
                                 {isVI
-                                  ? `Còn thiếu ${summary.currentMonthMissingClosedDays.length} ngày đã đóng sổ trong tháng`
-                                  : `${summary.currentMonthMissingClosedDays.length} closed day(s) missing in month`}
+                                  ? `Thiếu dữ liệu: ${summary.currentMonthMissingClosedDays.length} ngày đã qua`
+                                  : `Missing data: ${summary.currentMonthMissingClosedDays.length} past day(s)`}
                               </span>
                               <span className="text-[10px] text-slate-400 group-open:hidden">
                                 {isVI ? 'Xem chi tiết ▾' : 'Details ▾'}
@@ -1046,10 +1069,10 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                           {isExporting
                             ? isVI
                               ? 'Đang tạo ảnh...'
-                              : 'Generating PNG...'
+                              : 'Creating image...'
                             : isVI
-                            ? 'CHIA SẺ THÀNH TÍCH (PNG)'
-                            : 'SHARE ACHIEVEMENT'}
+                            ? 'CHIA SẺ'
+                            : 'SHARE'}
                         </span>
                       </button>
                       {exportNote && (
@@ -1063,7 +1086,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                 <div className="pt-3 border-t border-white/[0.08] space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h5 className="text-sm font-semibold text-white">
-                      {isVI ? 'Các mốc thành tích' : 'Milestones'} · {activeChainDetail.chain.unitLabel}
+                      {isVI ? 'Các mốc' : 'Milestones'}
                     </h5>
                     <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
                       {activeChainDetail.chain.baseUnlockedCount}/{activeChainDetail.chain.maxBaseLevel}{' '}
@@ -1107,9 +1130,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                           : 'Unlocked'
                         : isNextTarget
                         ? `${isVI ? 'Kế tiếp' : 'Next'} · ${tier.progressPct}%`
-                        : isVI
-                        ? 'Chưa mở'
-                        : 'Locked';
+                        : null;
 
                       return (
                         <button
@@ -1141,17 +1162,19 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                             decorative
                           />
                           {tier.isExtended ? (
-                            <span
-                              className={`mt-1.5 text-[11px] font-medium tabular-nums ${
-                                isCurrent
-                                  ? 'text-white font-semibold'
-                                  : isNextTarget && !tier.unlocked
-                                  ? 'text-amber-300 font-semibold'
-                                  : 'text-slate-300'
-                              }`}
-                            >
-                              {statusLine}
-                            </span>
+                            statusLine ? (
+                              <span
+                                className={`mt-1.5 text-[11px] font-medium tabular-nums ${
+                                  isCurrent
+                                    ? 'text-white font-semibold'
+                                    : isNextTarget && !tier.unlocked
+                                    ? 'text-amber-300 font-semibold'
+                                    : 'text-slate-300'
+                                }`}
+                              >
+                                {statusLine}
+                              </span>
+                            ) : null
                           ) : (
                             <>
                               <span className="mt-1.5 text-[11px] font-semibold text-white tabular-nums">
@@ -1160,17 +1183,19 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                               <span className="text-[10px] text-slate-300 tabular-nums">
                                 {tier.target} {tier.unitLabel}
                               </span>
-                              <span
-                                className={`mt-0.5 text-[9px] tabular-nums ${
-                                  isCurrent
-                                    ? 'text-white font-semibold'
-                                    : isNextTarget && !tier.unlocked
-                                    ? 'text-amber-300 font-semibold'
-                                    : 'text-slate-400'
-                                }`}
-                              >
-                                {statusLine}
-                              </span>
+                              {statusLine && (
+                                <span
+                                  className={`mt-0.5 text-[9px] tabular-nums ${
+                                    isCurrent
+                                      ? 'text-white font-semibold'
+                                      : isNextTarget && !tier.unlocked
+                                      ? 'text-amber-300 font-semibold'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  {statusLine}
+                                </span>
+                              )}
                             </>
                           )}
                         </button>
@@ -1196,7 +1221,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                 />
 
                 <span className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
-                  {isVI ? 'HUY HIỆU ĐẶC BIỆT' : 'SPECIAL BADGE'}
+                  {isVI ? 'ĐẶC BIỆT' : 'SPECIAL'}
                 </span>
 
                 <h4 className="mt-2 text-2xl font-semibold text-white tracking-tight">
@@ -1223,7 +1248,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                     <>
                       <Lock className="w-3.5 h-3.5 text-slate-400" />
                       <span className="font-medium text-slate-300">
-                        {isVI ? 'Mở khóa một lần' : 'One-time unlock'}
+                        {isVI ? 'Chưa mở khóa' : 'Locked'}
                       </span>
                     </>
                   )}
@@ -1242,10 +1267,10 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                         {isExporting
                           ? isVI
                             ? 'Đang tạo ảnh...'
-                            : 'Generating PNG...'
+                            : 'Creating image...'
                           : isVI
-                          ? 'CHIA SẺ THÀNH TÍCH (PNG)'
-                          : 'SHARE ACHIEVEMENT'}
+                          ? 'CHIA SẺ'
+                          : 'SHARE'}
                       </span>
                     </button>
                     {exportNote && (

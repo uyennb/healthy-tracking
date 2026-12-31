@@ -87,7 +87,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
           <WhoopBadgeIcon icon={Trophy} tone="gold" size="md" />
           <div className="min-w-0">
             <h3 className="font-semibold text-slate-900 dark:text-white text-sm tracking-tight">
-              {isVI ? 'Thành Tích & Huy Hiệu' : 'Achievements'}
+              {isVI ? 'Thành tích & huy hiệu' : 'Achievements'}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
               {summary.unlockedBaseCount}/{summary.totalCount}{' '}
@@ -117,8 +117,8 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         {featuredItems.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed py-1">
             {isVI
-              ? 'Chưa có thành tích mở khóa. Ghi nhận nhật ký thực tế để đạt huy hiệu đầu tiên.'
-              : 'No unlocked achievements yet. Log your first real entry to start unlocking.'}
+              ? 'Chưa có thành tích. Ghi nhật ký đầu tiên để mở khóa.'
+              : 'No unlocked achievements yet. Save your first log to start.'}
           </p>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:gap-2.5">

@@ -119,10 +119,10 @@ export const TdeeLogModal: React.FC<TdeeLogModalProps> = ({
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                {isVI ? 'Tổng Tiêu Thụ (TDEE)' : 'Daily Expenditure (TDEE)'}
+                {isVI ? 'Năng lượng tiêu thụ (TDEE)' : 'Energy expenditure (TDEE)'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isVI ? 'Đã gồm tập luyện, không cộng trùng' : 'Total daily burn including exercise'}
+                {isVI ? 'Đã gồm tập luyện' : 'Includes workouts'}
               </p>
             </div>
           </div>
@@ -217,7 +217,7 @@ export const TdeeLogModal: React.FC<TdeeLogModalProps> = ({
             className="flex-1 py-2.5 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
           >
             <Save className="w-4 h-4" />
-            <span>{isVI ? 'Lưu TDEE' : 'Save TDEE'}</span>
+            <span>{isVI ? 'Lưu' : 'Save'}</span>
           </button>
         </div>
       </form>

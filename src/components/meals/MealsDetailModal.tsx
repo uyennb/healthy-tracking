@@ -183,8 +183,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
               <span>{isVI ? `Bữa ăn ${dateTitle}` : `Meals (${dateTitle})`}</span>
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-              {isVI ? 'Tổng:' : 'Total:'} {log.caloIn} kcal · P {log.protein}g · C {log.carbs}g · F {log.fats}g ·{' '}
-              {isVI ? 'Xơ' : 'Fiber'} {log.fiber}g
+              {isVI ? 'Tổng:' : 'Total:'} {log.caloIn} kcal · P {log.protein} g · C {log.carbs} g · F {log.fats} g · Fiber {log.fiber} g
             </p>
           </div>
           <button

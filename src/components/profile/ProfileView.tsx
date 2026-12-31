@@ -437,7 +437,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <WhoopBadgeIcon icon={Sparkles} tone="emerald" size="md" />
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white text-xs">
-                {language === 'vi' ? 'Đồng bộ Google Drive' : 'Google Drive'}
+                Google Drive
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
                 {gdriveConnected
@@ -454,7 +454,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onClick={onOpenCloudSync}
             className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] active:scale-95"
           >
-            <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Mở Sync' : 'Manage') : (language === 'vi' ? 'Bật Sync' : 'Enable')}</span>
+            <span>{(gdriveConnected || syncCode) ? (language === 'vi' ? 'Quản lý' : 'Manage') : (language === 'vi' ? 'Kết nối' : 'Connect')}</span>
           </button>
         </div>
       )}
@@ -514,8 +514,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="flex items-center gap-3">
           <WhoopBadgeIcon icon={Database} tone="gold" size="md" />
           <div>
-            <h4 className="font-semibold text-slate-900 dark:text-white text-xs">{language === 'vi' ? 'Dữ liệu & Sao lưu' : 'Data & Backup'}</h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{language === 'vi' ? 'Excel (.xlsx) · JSON' : 'Excel (.xlsx) · JSON'}</p>
+            <h4 className="font-semibold text-slate-900 dark:text-white text-xs">{language === 'vi' ? 'Quản lý dữ liệu' : 'Data management'}</h4>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Excel · JSON</p>
           </div>
         </div>
 

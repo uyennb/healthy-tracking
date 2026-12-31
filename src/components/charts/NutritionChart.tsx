@@ -147,7 +147,7 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
                 : 'text-slate-500 dark:text-slate-300 font-medium'
             }`}
           >
-            Gram (g)
+            Gram
           </button>
           <button
             type="button"
@@ -158,7 +158,7 @@ export const NutritionChart: React.FC<NutritionChartProps> = ({
                 : 'text-slate-500 dark:text-slate-300 font-medium'
             }`}
           >
-            {isVI ? '% Mục tiêu' : '% Target'}
+            {isVI ? '% mục tiêu' : '% target'}
           </button>
         </div>
       </div>

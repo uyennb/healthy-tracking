@@ -235,12 +235,10 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
             </div>
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {isVI ? 'Kho Món & Công Thức Cá Nhân' : 'Personal Food & Recipes'}
+                {isVI ? 'Kho món cá nhân' : 'Personal food library'}
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isVI
-                  ? `${customFoods.length} món đã lưu · Sửa hoặc gắn sao yêu thích`
-                  : `${customFoods.length} saved items · Edit or star favorites`}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {isVI ? `${customFoods.length} món` : `${customFoods.length} items`}
               </p>
             </div>
           </div>
@@ -291,7 +289,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
               <div className="grid grid-cols-2 gap-2">
                 <div className="col-span-2">
                   <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                    {isVI ? 'Tên món / Công thức' : 'Dish / Recipe Name'}
+                    {isVI ? 'Tên món' : 'Food name'}
                   </label>
                   <input
                     type="text"
@@ -408,7 +406,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                   type="text"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder={isVI ? 'Tìm trong kho cá nhân...' : 'Search personal library...'}
+                  placeholder={isVI ? 'Tìm món...' : 'Search...'}
                   className="w-full glass-subcard rounded-xl pl-8 pr-8 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/40"
                 />
                 {query && (
@@ -450,12 +448,18 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                 <div className="glass-subcard rounded-2xl p-6 text-center space-y-1.5">
                   <Utensils className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto" />
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    {isVI ? 'Chưa có món cá nhân nào khớp bộ lọc.' : 'No personal foods matching filter.'}
+                    {filter !== 'all' || query.trim()
+                      ? isVI
+                        ? 'Không tìm thấy món'
+                        : 'No foods found'
+                      : isVI
+                      ? 'Chưa có món nào'
+                      : 'No saved foods'}
                   </p>
                   <p className="text-[11px] text-slate-400">
                     {isVI
-                      ? 'Nhấn "Tạo mới" hoặc lưu món khi nhập bữa ăn / công thức tự nấu.'
-                      : 'Tap "New" or save a dish while composing a meal.'}
+                      ? 'Tạo món đầu tiên hoặc lưu món từ bữa ăn.'
+                      : 'Create your first food or save from a meal.'}
                   </p>
                 </div>
               ) : (
@@ -481,8 +485,8 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
                               )}
                             </div>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-                              {food.servingLabel} · {perServing.calories} kcal · P {perServing.protein}g · C{' '}
-                              {perServing.carbs}g · F {perServing.fats}g · {isVI ? 'Xơ' : 'Fib'} {perServing.fiber}g
+                              {food.servingLabel} · {perServing.calories} kcal · P {perServing.protein} g · C{' '}
+                              {perServing.carbs} g · F {perServing.fats} g · Fiber {perServing.fiber} g
                             </p>
                           </div>
 

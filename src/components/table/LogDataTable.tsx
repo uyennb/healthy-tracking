@@ -80,13 +80,13 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
         <Calendar className="w-10 h-10 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
         <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
           {totalLogsCount && totalLogsCount > 0
-            ? (language === 'vi' ? 'Chưa có dữ liệu trong giai đoạn này' : 'No records in this period')
+            ? (language === 'vi' ? 'Chưa có dữ liệu trong khoảng này' : 'No records in this period')
             : t.tableEmpty}
         </p>
         <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
           {totalLogsCount && totalLogsCount > 0
             ? (language === 'vi'
-                ? `Bạn có ${totalLogsCount} ngày dữ liệu ở giai đoạn khác.`
+                ? `Có ${totalLogsCount} ngày ở khoảng thời gian khác.`
                 : `You have ${totalLogsCount} logged days in another range.`)
             : t.tableEmptySub}
         </p>
@@ -96,7 +96,7 @@ export const LogDataTable: React.FC<LogDataTableProps> = ({
             onClick={onResetPeriod}
             className="mt-3 px-3.5 py-2 rounded-xl glass-btn-primary text-xs font-semibold active:scale-95"
           >
-            {language === 'vi' ? 'Xem Tất cả giai đoạn' : 'Show All Time'}
+            {language === 'vi' ? 'Xem tất cả' : 'Show all'}
           </button>
         )}
       </div>

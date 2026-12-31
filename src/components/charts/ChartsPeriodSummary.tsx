@@ -75,21 +75,21 @@ export const ChartsPeriodSummary: React.FC<ChartsPeriodSummaryProps> = ({
   }[] = [
     {
       id: 'workout-duration',
-      label: isVI ? 'Thời gian vận động' : 'Activity Time',
+      label: isVI ? 'Thời gian tập' : 'Active time',
       value: kpiStats.workoutDurationFormatted,
       icon: <Timer className="w-4 h-4 text-violet-500 dark:text-violet-400" strokeWidth={1.9} />,
       accentClass: 'bg-violet-500/12 border-violet-500/20',
     },
     {
       id: 'home-cooked',
-      label: isVI ? 'Bữa tự nấu' : 'Home Cooked',
+      label: isVI ? 'Bữa tự nấu' : 'Home cooked',
       value: `${kpiStats.homeCookedMealsCount.toLocaleString(numLoc)} ${isVI ? 'bữa' : 'meals'}`,
       icon: <ChefHat className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" strokeWidth={1.9} />,
       accentClass: 'bg-amber-500/12 border-amber-500/20',
     },
     {
       id: 'workout-calo',
-      label: isVI ? 'Calo tập luyện' : 'Workout Burn',
+      label: isVI ? 'Calo tập' : 'Workout burn',
       value:
         kpiStats.workoutCaloStatus === 'missing' || kpiStats.workoutCaloTotal === null
           ? '—'
@@ -109,14 +109,14 @@ export const ChartsPeriodSummary: React.FC<ChartsPeriodSummaryProps> = ({
     },
     {
       id: 'balanced-macros',
-      label: isVI ? 'Ngày cân đối 4 nhóm chất' : 'Balanced Macro Days',
+      label: isVI ? 'Ngày cân bằng' : 'Balanced days',
       value: !kpiStats.balancedMacroDaysConfigured
         ? '—'
         : `${kpiStats.balancedMacroDaysCount.toLocaleString(numLoc)} ${isVI ? 'ngày' : 'days'}`,
       subtext: !kpiStats.balancedMacroDaysConfigured
         ? isVI
-          ? 'Chưa thiết lập'
-          : 'Unconfigured'
+          ? 'Chưa đặt mục tiêu'
+          : 'Goals not set'
         : undefined,
       icon: <Scale className="w-4 h-4 text-sky-600 dark:text-[#38BDF8]" strokeWidth={1.9} />,
       accentClass: 'bg-sky-500/12 border-sky-500/20',

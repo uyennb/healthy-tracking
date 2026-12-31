@@ -122,7 +122,7 @@ export const WorkoutChart: React.FC<WorkoutChartProps> = ({
     return null;
   };
 
-  const minUnit = isVI ? ' p' : ' m';
+  const minUnit = isVI ? ' phút' : ' min';
 
   return (
     <div className="glass-card rounded-2xl p-4 mb-4 transition-colors">

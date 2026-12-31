@@ -32,10 +32,10 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
   const totalDeficitSigned = summary.totalDeficit <= 0 ? `-${totalDeficitAbs}` : `+${totalDeficitAbs}`;
 
   const balanceSubtitle = !hasBalance
-    ? (language === 'vi' ? 'Thiếu Calo-In / TDEE' : 'Needs Calo-In & TDEE')
+    ? (language === 'vi' ? 'Chưa đủ dữ liệu' : 'Needs intake & TDEE')
     : (language === 'vi'
-        ? `${isDeficit ? t.deficitLabel : t.surplusLabel} · Tổng ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays} ng)`
-        : `${isDeficit ? t.deficitLabel : t.surplusLabel} · Total ${totalDeficitSigned} kcal (${summary.validBalanceDays}/${summary.totalDays}d)`);
+        ? `Tổng ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays} ngày`
+        : `Total ${totalDeficitSigned} kcal · ${summary.validBalanceDays}/${summary.totalDays}d`);
 
   const macroRows = [
     {
@@ -107,7 +107,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           flat
           title={t.avgCaloIn}
           value={summary.validCaloInDays > 0 ? summary.avgCaloIn.toLocaleString(numLoc) : '--'}
-          unit={summary.validCaloInDays > 0 ? `${t.unitKcal}/${isVI ? 'ng' : 'd'}` : ''}
+          unit={summary.validCaloInDays > 0 ? `${t.unitKcal}/${isVI ? 'ngày' : 'd'}` : ''}
           subtitle={caloInSub}
           icon={Zap}
           tone="gold"
@@ -118,7 +118,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             flat
             title={t.avgCaloOut}
             value={summary.validCaloOutDays > 0 ? summary.avgCaloOut.toLocaleString(numLoc) : '--'}
-            unit={summary.validCaloOutDays > 0 ? `${t.unitKcal}/${isVI ? 'ng' : 'd'}` : ''}
+            unit={summary.validCaloOutDays > 0 ? `${t.unitKcal}/${isVI ? 'ngày' : 'd'}` : ''}
             subtitle={caloOutSub}
             icon={Flame}
             tone="emerald"
@@ -166,7 +166,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
                   <span className={`font-semibold text-xs ${m.text}`}>
                     {m.value}
                     <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
-                      /{m.ref}g
+                      /{m.ref} g
                     </span>
                   </span>
                 </div>

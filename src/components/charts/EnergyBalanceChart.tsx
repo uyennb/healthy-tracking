@@ -152,7 +152,7 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
                 : 'text-slate-500 dark:text-slate-300 font-medium'
             }`}
           >
-            In vs TDEE
+            {isVI ? 'Nạp / Tiêu thụ' : 'In / Out'}
           </button>
           <button
             type="button"
@@ -163,7 +163,7 @@ export const EnergyBalanceChart: React.FC<EnergyBalanceChartProps> = ({
                 : 'text-slate-500 dark:text-slate-300 font-medium'
             }`}
           >
-            {isVI ? 'Chênh lệch (±0)' : 'Delta (±0)'}
+            {isVI ? 'Chênh lệch' : 'Balance'}
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { ActivitySourceType, WorkoutSession } from '../types/health';
+import { ActivitySourceType, Language, WorkoutSession } from '../types/health';
 
 export interface ExternalActivityInput {
   provider: ActivitySourceType;
@@ -139,4 +139,63 @@ export function mergeExternalSessions(
     if (s && s.id) map.set(s.id, s);
   }
   return Array.from(map.values());
+}
+
+const SPORT_DISPLAY_MAP: Record<string, { vi: string; en: string }> = {
+  running: { vi: 'Chạy bộ', en: 'Running' },
+  run: { vi: 'Chạy bộ', en: 'Running' },
+  'trail running': { vi: 'Chạy địa hình', en: 'Trail Running' },
+  treadmill: { vi: 'Chạy máy', en: 'Treadmill' },
+  walking: { vi: 'Đi bộ', en: 'Walking' },
+  walk: { vi: 'Đi bộ', en: 'Walking' },
+  hiking: { vi: 'Đi bộ đường dài', en: 'Hiking' },
+  trekking: { vi: 'Trekking', en: 'Trekking' },
+  cycling: { vi: 'Đạp xe', en: 'Cycling' },
+  biking: { vi: 'Đạp xe', en: 'Cycling' },
+  spin: { vi: 'Đạp xe trong nhà', en: 'Spin' },
+  'strength trainer': { vi: 'Tập sức mạnh', en: 'Strength Trainer' },
+  strength: { vi: 'Tập sức mạnh', en: 'Strength' },
+  weightlifting: { vi: 'Nâng tạ', en: 'Weightlifting' },
+  'functional fitness': { vi: 'Thể lực tổng hợp', en: 'Functional Fitness' },
+  dance: { vi: 'Nhảy', en: 'Dance' },
+  yoga: { vi: 'Yoga', en: 'Yoga' },
+  pilates: { vi: 'Pilates', en: 'Pilates' },
+  swimming: { vi: 'Bơi lội', en: 'Swimming' },
+  swim: { vi: 'Bơi lội', en: 'Swimming' },
+  hiit: { vi: 'HIIT', en: 'HIIT' },
+  cardio: { vi: 'Cardio', en: 'Cardio' },
+  badminton: { vi: 'Cầu lông', en: 'Badminton' },
+  tennis: { vi: 'Quần vợt', en: 'Tennis' },
+  pickleball: { vi: 'Pickleball', en: 'Pickleball' },
+  soccer: { vi: 'Bóng đá', en: 'Soccer' },
+  football: { vi: 'Bóng đá', en: 'Football' },
+  basketball: { vi: 'Bóng rổ', en: 'Basketball' },
+  golf: { vi: 'Golf', en: 'Golf' },
+  rowing: { vi: 'Chèo thuyền', en: 'Rowing' },
+  climbing: { vi: 'Leo núi nhân tạo', en: 'Climbing' },
+  boxing: { vi: 'Boxing', en: 'Boxing' },
+  workout: { vi: 'Tập luyện', en: 'Workout' },
+  'tập luyện': { vi: 'Tập luyện', en: 'Workout' },
+  'tập sức mạnh': { vi: 'Tập sức mạnh', en: 'Strength Trainer' },
+  'chạy bộ': { vi: 'Chạy bộ', en: 'Running' },
+  'đi bộ': { vi: 'Đi bộ', en: 'Walking' },
+  'nhảy': { vi: 'Nhảy', en: 'Dance' },
+  'đạp xe': { vi: 'Đạp xe', en: 'Cycling' },
+};
+
+/**
+ * Maps stored workout sport names (e.g. WHOOP raw English labels) to localized display names
+ * without mutating stored data.
+ */
+export function formatWorkoutSportName(
+  sportName: string | undefined,
+  language: Language = 'vi'
+): string {
+  const raw = (sportName || '').trim();
+  if (!raw) return language === 'vi' ? 'Tập luyện' : 'Workout';
+  const mapped = SPORT_DISPLAY_MAP[raw.toLowerCase()];
+  if (mapped) {
+    return language === 'vi' ? mapped.vi : mapped.en;
+  }
+  return raw;
 }

@@ -271,8 +271,8 @@ export async function generateBadgeShareImage(
   // Three non-sensitive achievement progress summary cards
   const cards = [
     {
-      label: isVI ? 'DẤU ẤN MỖI NGÀY' : 'LOGGED DAYS',
-      value: `${summary.dailyMarkDays} ${isVI ? 'ngày' : 'd'}`,
+      label: isVI ? 'NGÀY ĐÃ GHI' : 'LOGGED DAYS',
+      value: `${summary.dailyMarkDays} ${isVI ? 'ngày' : 'days'}`,
       accent: '#4ADE80',
     },
     {
@@ -281,8 +281,8 @@ export async function generateBadgeShareImage(
       accent: '#FACC15',
     },
     {
-      label: isVI ? 'BUỔI VẬN ĐỘNG' : 'SESSIONS',
-      value: `${summary.totalWorkoutSessions} ${isVI ? 'buổi' : 'sessions'}`,
+      label: isVI ? 'BUỔI TẬP' : 'WORKOUTS',
+      value: `${summary.totalWorkoutSessions} ${isVI ? 'buổi' : 'workouts'}`,
       accent: '#34D399',
     },
   ];

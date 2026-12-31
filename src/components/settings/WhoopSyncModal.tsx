@@ -165,8 +165,8 @@ export const WhoopSyncModal: React.FC<WhoopSyncModalProps> = ({
             <h3 className="text-base font-bold text-slate-900 dark:text-white">WHOOP Sync</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               {isVI
-                ? 'Tự động lấy Thời gian tập, Calo tập & Tổng Calo tiêu hao (TDEE)'
-                : 'Auto-import Workout Duration, Burn & Daily TDEE'}
+                ? 'Đồng bộ thời lượng tập, calo tập & TDEE'
+                : 'Sync workout duration, burn & TDEE'}
             </p>
           </div>
         </div>
