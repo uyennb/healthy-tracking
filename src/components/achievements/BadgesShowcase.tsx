@@ -126,7 +126,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
               : 'No unlocked achievements yet. Log your first real entry to start unlocking.'}
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
             {featuredItems.map(item => {
               const artwork =
                 item.kind === 'chain' && item.chainId
@@ -159,14 +159,14 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                       });
                     }
                   }}
-                  className="text-left glass-subcard rounded-2xl p-2.5 flex sm:flex-col items-center sm:text-center gap-3 sm:gap-1.5 hover:border-amber-500/45 transition active:scale-[0.98] min-w-0"
+                  className="text-center glass-subcard rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-1.5 hover:border-amber-500/45 transition active:scale-[0.98] min-w-0"
                 >
                   <OpticalGlassBadge artwork={artwork} alt={item.title} size={48} />
-                  <div className="flex-1 min-w-0 sm:w-full space-y-0.5">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2">
+                  <div className="w-full min-w-0 space-y-0.5">
+                    <p className="text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white leading-tight line-clamp-2">
                       {item.title}
                     </p>
-                    <p className="text-[11px] font-medium text-amber-600 dark:text-[#FACC15] tabular-nums">
+                    <p className="text-[10px] sm:text-[11px] font-medium text-amber-600 dark:text-[#FACC15] tabular-nums truncate">
                       {item.kind === 'chain'
                         ? item.milestoneLabel
                         : isVI
@@ -174,7 +174,7 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                         : 'Special'}
                     </p>
                     {item.unlockedDate && (
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <p className="text-[9.5px] sm:text-[10px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
                         {formatDateDMY(item.unlockedDate)}
                       </p>
                     )}
@@ -186,34 +186,40 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
         )}
       </section>
 
-      {/* Block 2: KỶ LỤC CÁ NHÂN (Dynamic lifetime monthly records, zero/unconfigured omitted) */}
+      {/* Block 2: KỶ LỤC CÁ NHÂN (4 core monthly records with criteria) */}
       {personalRecords.length > 0 && (
         <section className="pt-3 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
           <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {isVI ? 'Kỷ lục cá nhân' : 'Personal Records'}
           </h4>
           <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-            {personalRecords.map(rec => (
-              <div
-                key={rec.key}
-                className="glass-subcard rounded-2xl p-3 flex flex-col justify-between gap-1.5 min-w-0"
-              >
-                <div className="flex items-start justify-between gap-1.5">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
-                    {isVI ? rec.labelVi : rec.labelEn}
-                  </span>
-                  <span className="flex-shrink-0 mt-0.5">{RECORD_ICON_MAP[rec.key]}</span>
+            {personalRecords.map(rec => {
+              const showDash = rec.isConfigured === false && rec.value === 0;
+              return (
+                <div
+                  key={rec.key}
+                  className="glass-subcard rounded-2xl p-3 flex flex-col justify-between gap-2 min-w-0"
+                >
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">
+                      {isVI ? rec.labelVi : rec.labelEn}
+                    </span>
+                    <span className="flex-shrink-0 mt-0.5">{RECORD_ICON_MAP[rec.key]}</span>
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+                      {showDash ? '—' : `${rec.value} ${isVI ? rec.unitVi : rec.unitEn}`}
+                    </p>
+                    <p className="text-[10px] font-medium text-amber-600 dark:text-[#FACC15] truncate">
+                      {isVI ? rec.monthLabelVi : rec.monthLabelEn}
+                    </p>
+                    <p className="text-[9.5px] text-slate-500 dark:text-slate-400 leading-tight line-clamp-2 pt-0.5">
+                      {isVI ? rec.criteriaVi : rec.criteriaEn}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                    {rec.value} {isVI ? rec.unitVi : rec.unitEn}
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {isVI ? rec.monthLabelVi : rec.monthLabelEn}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

@@ -2485,9 +2485,23 @@ async function runAllTests() {
       goalHistory: [{ id: 'gh-r', effectiveFrom: '2026-09-01', goals: chartGoalsV2, createdAt: '2026-09-01T00:00:00Z' }],
       todayStr: '2026-12-30',
     });
+    assert.strictEqual(monthlyRecords.length, 4, 'REC-01: All 4 Personal Record cards present');
     assert.strictEqual(monthlyRecords.find(r => r.key === 'home_cooked')?.monthKey, '2026-09', 'REC-02: Tie selects latest calendar month');
     assert.strictEqual(monthlyRecords.find(r => r.key === 'workout_variety')?.value, 2, 'REC-02: Normalized running variants don\'t double-count in June; Sept has Running+Yoga = 2');
     assert.strictEqual(monthlyRecords.find(r => r.key === 'balanced_macros')?.monthKey, '2026-09', 'REC-03: Non-retroactive balanced macros ignores June');
+
+    const unconfiguredRecords = computePersonalMonthlyRecords({
+      logs: recLogs,
+      goals: null,
+      goalHistory: [],
+      hasExplicitGoals: false,
+      todayStr: '2026-12-30',
+    });
+    assert.strictEqual(unconfiguredRecords.length, 4, 'All 4 cards stay visible even before macro goals are set');
+    const balNoGoal = unconfiguredRecords.find(r => r.key === 'balanced_macros')!;
+    assert.strictEqual(balNoGoal.value, 0);
+    assert.strictEqual(balNoGoal.monthKey, null);
+    assert.strictEqual(balNoGoal.isConfigured, false);
 
     // EXPORT-01: Multi-sheet workbook generation + verification
     const { workbook } = await buildHealthReportWorkbook(extWorkoutLogs, DEMO_DEFAULT_PROFILE, 'vi', {

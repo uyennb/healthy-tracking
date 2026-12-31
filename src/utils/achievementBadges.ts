@@ -1499,12 +1499,15 @@ export interface PersonalMonthlyRecord {
   key: PersonalRecordKey;
   labelVi: string;
   labelEn: string;
+  criteriaVi: string;
+  criteriaEn: string;
   value: number;
   unitVi: string;
   unitEn: string;
-  monthKey: string; // 'YYYY-MM'
-  monthLabelVi: string; // e.g. 'Tháng 8/2026'
-  monthLabelEn: string; // e.g. 'Aug 2026'
+  monthKey: string | null; // 'YYYY-MM' or null when not yet achieved
+  monthLabelVi: string; // e.g. 'Tháng 8/2026' or 'Chưa đạt'
+  monthLabelEn: string; // e.g. 'Aug 2026' or 'Not yet'
+  isConfigured?: boolean;
 }
 
 function formatMonthKeyDisplay(monthKey: string): { vi: string; en: string } {
@@ -1628,63 +1631,83 @@ export function computePersonalMonthlyRecords(options: {
     }
   }
 
-  const results: PersonalMonthlyRecord[] = [];
-  if (bestHome) {
-    const lbl = formatMonthKeyDisplay(bestHome.monthKey);
-    results.push({
+  const hasAnyMacroConfig =
+    hasMacroRangesConfigured(fallbackGoals) ||
+    goalHistory.some(r => hasMacroRangesConfigured(r.goals));
+
+  const homeLbl = bestHome ? formatMonthKeyDisplay(bestHome.monthKey) : null;
+  const balLbl = bestBalanced ? formatMonthKeyDisplay(bestBalanced.monthKey) : null;
+  const varLbl = bestVariety ? formatMonthKeyDisplay(bestVariety.monthKey) : null;
+  const comLbl = bestComplete ? formatMonthKeyDisplay(bestComplete.monthKey) : null;
+
+  const pluralEn = (n: number, singular: string, plural: string) => (n === 1 ? singular : plural);
+
+  const results: PersonalMonthlyRecord[] = [
+    {
       key: 'home_cooked',
-      labelVi: 'Tự nấu nhiều nhất',
-      labelEn: 'Home-cooked meals',
-      value: bestHome.value,
+      labelVi: 'Tháng tự nấu nhiều nhất',
+      labelEn: 'Most home-cooked meals',
+      criteriaVi: 'Số bữa có món tự nấu.',
+      criteriaEn: 'Meals with home-cooked items.',
+      value: bestHome?.value ?? 0,
       unitVi: 'bữa',
-      unitEn: 'meals',
-      monthKey: bestHome.monthKey,
-      monthLabelVi: lbl.vi,
-      monthLabelEn: lbl.en,
-    });
-  }
-  if (bestBalanced) {
-    const lbl = formatMonthKeyDisplay(bestBalanced.monthKey);
-    results.push({
+      unitEn: pluralEn(bestHome?.value ?? 0, 'meal', 'meals'),
+      monthKey: bestHome?.monthKey ?? null,
+      monthLabelVi: homeLbl ? homeLbl.vi : 'Chưa đạt',
+      monthLabelEn: homeLbl ? homeLbl.en : 'Not yet',
+      isConfigured: true,
+    },
+    {
       key: 'balanced_macros',
-      labelVi: 'Cân đối 4 chất',
-      labelEn: 'Balanced macros',
-      value: bestBalanced.value,
+      labelVi: 'Tháng có nhiều ngày cân đối nhất',
+      labelEn: 'Most balanced-macro days',
+      criteriaVi: 'Số ngày cả bốn nhóm chất đáp ứng mục tiêu cá nhân.',
+      criteriaEn: 'Days meeting all 4 personal macro goals.',
+      value: bestBalanced?.value ?? 0,
       unitVi: 'ngày',
-      unitEn: 'days',
-      monthKey: bestBalanced.monthKey,
-      monthLabelVi: lbl.vi,
-      monthLabelEn: lbl.en,
-    });
-  }
-  if (bestVariety) {
-    const lbl = formatMonthKeyDisplay(bestVariety.monthKey);
-    results.push({
+      unitEn: pluralEn(bestBalanced?.value ?? 0, 'day', 'days'),
+      monthKey: bestBalanced?.monthKey ?? null,
+      monthLabelVi: balLbl
+        ? balLbl.vi
+        : hasAnyMacroConfig
+        ? 'Chưa đạt'
+        : 'Chưa đặt mục tiêu',
+      monthLabelEn: balLbl
+        ? balLbl.en
+        : hasAnyMacroConfig
+        ? 'Not yet'
+        : 'Goals not set',
+      isConfigured: hasAnyMacroConfig,
+    },
+    {
       key: 'workout_variety',
-      labelVi: 'Đa dạng vận động',
-      labelEn: 'Activity variety',
-      value: bestVariety.value,
-      unitVi: 'bộ môn',
-      unitEn: 'sports',
-      monthKey: bestVariety.monthKey,
-      monthLabelVi: lbl.vi,
-      monthLabelEn: lbl.en,
-    });
-  }
-  if (bestComplete) {
-    const lbl = formatMonthKeyDisplay(bestComplete.monthKey);
-    results.push({
+      labelVi: 'Tháng vận động đa dạng nhất',
+      labelEn: 'Most varied workouts',
+      criteriaVi: 'Số loại hình vận động khác nhau.',
+      criteriaEn: 'Distinct activity types.',
+      value: bestVariety?.value ?? 0,
+      unitVi: 'loại hình',
+      unitEn: pluralEn(bestVariety?.value ?? 0, 'activity', 'activities'),
+      monthKey: bestVariety?.monthKey ?? null,
+      monthLabelVi: varLbl ? varLbl.vi : 'Chưa đạt',
+      monthLabelEn: varLbl ? varLbl.en : 'Not yet',
+      isConfigured: true,
+    },
+    {
       key: 'complete_days',
-      labelVi: 'Dữ liệu trọn vẹn',
-      labelEn: 'Complete days',
-      value: bestComplete.value,
+      labelVi: 'Tháng có dữ liệu trọn vẹn nhất',
+      labelEn: 'Most complete-data days',
+      criteriaVi: 'Số ngày có đủ dữ liệu dinh dưỡng và TDEE.',
+      criteriaEn: 'Days with complete nutrition & TDEE.',
+      value: bestComplete?.value ?? 0,
       unitVi: 'ngày',
-      unitEn: 'days',
-      monthKey: bestComplete.monthKey,
-      monthLabelVi: lbl.vi,
-      monthLabelEn: lbl.en,
-    });
-  }
+      unitEn: pluralEn(bestComplete?.value ?? 0, 'day', 'days'),
+      monthKey: bestComplete?.monthKey ?? null,
+      monthLabelVi: comLbl ? comLbl.vi : 'Chưa đạt',
+      monthLabelEn: comLbl ? comLbl.en : 'Not yet',
+      isConfigured: true,
+    },
+  ];
 
   return results;
 }
