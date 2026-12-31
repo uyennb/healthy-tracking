@@ -631,7 +631,12 @@ export async function buildHealthReportWorkbook(
         : isVi
         ? 'Chưa mở'
         : 'Locked';
-    const progressStr = `${chain.currentDisplayValue} ${chain.unitLabel}`;
+    const progressStr =
+      chain.currentDisplayValue === '—'
+        ? isVi
+          ? 'Chưa có dữ liệu quãng đường'
+          : 'No distance data'
+        : `${chain.currentDisplayValue} ${chain.unitLabel}`;
     const nextStr = chain.isCompleted
       ? isVi
         ? 'Hoàn thành'

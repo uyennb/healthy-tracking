@@ -9,6 +9,7 @@ export interface ExternalActivityInput {
   kilojoules?: number;
   calories?: number;
   distanceMeters?: number;
+  distanceKm?: number;
   startedAt?: string;
   note?: string;
 }
@@ -102,6 +103,13 @@ export function normalizeActivitySourceRecord(input: ExternalActivityInput): Wor
       ? 'manual'
       : 'import';
 
+  const resolvedDistanceMeters =
+    typeof input.distanceMeters === 'number' && Number.isFinite(input.distanceMeters) && input.distanceMeters > 0
+      ? input.distanceMeters
+      : typeof input.distanceKm === 'number' && Number.isFinite(input.distanceKm) && input.distanceKm > 0
+      ? Math.round(input.distanceKm * 1000)
+      : undefined;
+
   return {
     id:
       input.externalId ||
@@ -109,11 +117,7 @@ export function normalizeActivitySourceRecord(input: ExternalActivityInput): Wor
     sportName: (input.sportName || 'Workout').trim(),
     durationSeconds: safeDuration,
     calories: safeCalories,
-    ...(typeof input.distanceMeters === 'number' &&
-    Number.isFinite(input.distanceMeters) &&
-    input.distanceMeters > 0
-      ? { distanceMeters: input.distanceMeters }
-      : {}),
+    ...(resolvedDistanceMeters !== undefined ? { distanceMeters: resolvedDistanceMeters } : {}),
     source: mappedSource,
     startedAt: input.startedAt,
     note: input.note?.trim() || undefined,

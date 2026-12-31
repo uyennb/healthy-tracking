@@ -339,19 +339,19 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     shape: 'octagon',
     tone: 'emerald',
     iconKey: 'footprints',
-    titleVi: 'Không ngừng chuyển động',
-    titleEn: 'Keep Moving',
-    unitVi: 'ngày',
-    unitEn: 'days',
-    shortDescVi: 'Vận động qua nhiều ngày khác nhau.',
-    shortDescEn: 'Stay active across distinct days.',
+    titleVi: 'Dấu chân',
+    titleEn: 'Footprint',
+    unitVi: 'km',
+    unitEn: 'km',
+    shortDescVi: 'Tích lũy quãng đường đi bộ và chạy bộ.',
+    shortDescEn: 'Accumulate walking and running distance.',
     criteriaDetailVi:
-      'Số ngày khác nhau có ít nhất một buổi vận động hợp lệ. Nhiều buổi trong cùng ngày vẫn tính 1 ngày; không reset sau ngày nghỉ.',
+      'Tích lũy quãng đường thực tế có nguồn xác định của các buổi đi bộ hoặc chạy bộ hợp lệ (đã chống trùng nguồn; không tính đạp xe, bơi hay ước lượng từ bước chân, kcal hoặc thời gian).',
     criteriaDetailEn:
-      'Distinct days with at least one valid activity session. Multiple sessions on one day count once.',
-    targets: [3, 7, 14, 30, 60, 100],
-    extendedTargets: [150, 200, 365, 500, 1000],
-    continuationStep: 500,
+      'Cumulative verified distance from valid walking and running sessions (deduplicated; cycling, swimming, or estimates from steps/kcal/duration excluded).',
+    targets: [25, 50, 100, 250, 500, 1000],
+    extendedTargets: [1500, 2000, 3000, 5000],
+    continuationStep: 1000,
     requiresClosedDay: false,
   },
   {
@@ -587,29 +587,11 @@ export const CHAIN_DEFINITION_VERSIONS: Record<string, number> = {
   'complete-day': 2, // v2: 100% complete calendar months
   'keep-rhythm': 2, // v2: >=5 workout days/week in workout group
   'in-the-groove': 2, // v2: [5, 10, 20, 35, 50, 75] base tiers
-  'always-moving': 1,
+  'always-moving': 2, // v2: Dấu chân (walking/running distance in km)
   'versatile-mover': 1,
   'long-distance': 1,
   'head-chef': 1,
   'flavor-library': 1,
-};
-
-/**
- * Approved specification for "Dấu chân" (Footprint) pending distance data availability approval.
- * Not activated in production registry until distance data source strategy is approved.
- */
-export const FOOTPRINT_PROPOSED_CONFIG = {
-  id: 'always-moving',
-  titleVi: 'Dấu chân',
-  titleEn: 'Footprint',
-  group: 'workout' as BadgeGroupId,
-  unitVi: 'km',
-  unitEn: 'km',
-  shortDescVi: 'Tích lũy quãng đường đi bộ và chạy bộ.',
-  shortDescEn: 'Accumulate walking and running distance.',
-  targets: [25, 50, 100, 250, 500, 1000] as const,
-  extendedTargets: [1500, 2000, 3000, 5000] as const,
-  continuationStep: 1000,
 };
 
 /**

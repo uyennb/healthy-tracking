@@ -1648,7 +1648,18 @@ async function runAllTests() {
               { id: `fm-${i}`, name: 'Home Meal', method: 'recipe', isHomeCooked: true, calories: 700, protein: 60, carbs: 70, fats: 20, fiber: 12, createdAt: `${iso}T12:00:00Z` },
             ],
             workouts: [
-              { id: `fw-${i}`, sportName: sports[i % sports.length], durationSeconds: 3600, calories: 300, source: 'whoop', completed: true, startedAt: `${iso}T07:00:00Z` },
+              {
+                id: `fw-${i}`,
+                sportName: sports[i % sports.length],
+                durationSeconds: 3600,
+                calories: 300,
+                ...(sports[i % sports.length] === 'Running' || sports[i % sports.length] === 'Walking'
+                  ? { distanceMeters: 15000 }
+                  : {}),
+                source: 'whoop',
+                completed: true,
+                startedAt: `${iso}T07:00:00Z`,
+              },
             ],
           };
         }),
@@ -2779,6 +2790,54 @@ async function runAllTests() {
     assert.strictEqual(distStats.qualifiedSessionsCount, 2);
     assert.strictEqual(distStats.missingDistanceSessionsCount, 1);
 
+    const footprintEval5km = evaluateBadges({ logs: distLogs, todayStr: '2026-12-30', language: 'vi', persistState: false });
+    const footprint5 = footprintEval5km.chains.find(c => c.config.id === 'always-moving')!;
+    assert.strictEqual(footprint5.title, 'Dấu chân');
+    assert.strictEqual(footprint5.unitLabel, 'km');
+    assert.strictEqual(footprint5.currentValue, 5);
+    assert.strictEqual(footprint5.currentDisplayValue, '5');
+    assert.strictEqual(footprint5.nextTier?.target, 25);
+    assert.strictEqual(footprint5.highestUnlockedLevel, 0);
+    assert.ok(footprint5.extraContext?.includes('1 buổi đi/chạy bộ chưa có distance'));
+
+    const footprintNoDistEval = evaluateBadges({
+      logs: [
+        sanitizeLog({
+          id: 'nd-1',
+          date: '2026-12-02',
+          caloIn: 1600, protein: 80, carbs: 160, fats: 50, fiber: 20, caloOut: 2100, workoutDuration: 1800,
+          workouts: [{ id: 'nd-w1', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' }],
+        })!,
+      ],
+      todayStr: '2026-12-30',
+      language: 'vi',
+      persistState: false,
+    });
+    const footprintNoDist = footprintNoDistEval.chains.find(c => c.config.id === 'always-moving')!;
+    assert.strictEqual(footprintNoDist.currentDisplayValue, '—', 'STEP-03: Missing distance shows — and never fakes active days');
+    assert.strictEqual(footprintNoDist.highestUnlockedLevel, 0);
+    assert.ok(footprintNoDist.extraContext?.includes('Chưa có dữ liệu quãng đường'));
+
+    const footprint25kmEval = evaluateBadges({
+      logs: [
+        sanitizeLog({
+          id: 'fp-25-a', date: '2026-12-03', caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0, caloOut: 2100, workoutDuration: 3600,
+          workouts: [{ id: 'fp-w1', sportName: 'Running', durationSeconds: 3600, calories: 600, source: 'whoop', distanceMeters: 10000 }],
+        })!,
+        sanitizeLog({
+          id: 'fp-25-b', date: '2026-12-05', caloIn: 0, protein: 0, carbs: 0, fats: 0, fiber: 0, caloOut: 2200, workoutDuration: 5400,
+          workouts: [{ id: 'fp-w2', sportName: 'Running', durationSeconds: 5400, calories: 900, source: 'whoop', distanceMeters: 15000 }],
+        })!,
+      ],
+      todayStr: '2026-12-30',
+      language: 'vi',
+      persistState: false,
+    });
+    const footprint25 = footprint25kmEval.chains.find(c => c.config.id === 'always-moving')!;
+    assert.strictEqual(footprint25.highestUnlockedLevel, 1, 'STEP-03: 25 km exact unlocks Dấu chân Lv1');
+    assert.strictEqual(footprint25.highestUnlockedMilestone, 25);
+    assert.strictEqual(footprint25.currentBadge.unlockedDate, '2026-12-05');
+
     // MIG-01 & META-01: Idempotent v1->v2 migration + group counts + 79 base denominator
     const preMigrationState = {
       schemaVersion: 2 as const,
@@ -2786,6 +2845,7 @@ async function runAllTests() {
       unlocks: {
         'keep-rhythm-1': { id: 'keep-rhythm-1', chainId: 'keep-rhythm', level: 1, target: 1, isExtended: false, unlockedAt: '2026-08-23T00:00:00Z', achievedDate: '2026-08-23', unlockOrigin: 'live' as const },
         'complete-day-7': { id: 'complete-day-7', chainId: 'complete-day', level: 2, target: 7, isExtended: false, unlockedAt: '2026-08-20T00:00:00Z', achievedDate: '2026-08-20', unlockOrigin: 'live' as const },
+        'always-moving-7': { id: 'always-moving-7', chainId: 'always-moving', level: 2, target: 7, isExtended: false, unlockedAt: '2026-08-25T00:00:00Z', achievedDate: '2026-08-25', unlockOrigin: 'live' as const },
         'in-the-groove-1': { id: 'in-the-groove-1', chainId: 'in-the-groove', level: 1, target: 1, isExtended: false, unlockedAt: '2026-08-14T00:00:00Z', achievedDate: '2026-08-14', unlockOrigin: 'live' as const },
         'in-the-groove-4': { id: 'in-the-groove-4', chainId: 'in-the-groove', level: 4, target: 10, isExtended: false, unlockedAt: '2026-08-23T00:00:00Z', achievedDate: '2026-08-23', unlockOrigin: 'live' as const },
         'in-the-groove-50': { id: 'in-the-groove-50', chainId: 'in-the-groove', level: 7, target: 50, isExtended: true, unlockedAt: '2026-10-10T00:00:00Z', achievedDate: '2026-10-10', unlockOrigin: 'live' as const },
@@ -2799,9 +2859,11 @@ async function runAllTests() {
     const dirtySecond = migrateAchievementStateDefinitions(migratedTwice, '2026-12-31T00:00:00Z');
     assert.strictEqual(dirtySecond, false, 'MIG-01: Second pass reports no changes');
     assert.deepStrictEqual(migratedOnce, migratedTwice, 'MIG-01: Definition migration is strictly idempotent');
-    assert.strictEqual(migratedOnce.schemaVersion, 3);
+    assert.strictEqual(migratedOnce.schemaVersion, 4);
     assert.ok(migratedOnce.legacyArchivedBadges.some(b => b.id === 'keep-rhythm-1'), 'MIG-01: Legacy keep-rhythm archived');
     assert.ok(migratedOnce.legacyArchivedBadges.some(b => b.id === 'complete-day-7'), 'MIG-01: Legacy complete-day archived');
+    assert.ok(migratedOnce.legacyArchivedBadges.some(b => b.id === 'always-moving-7' && b.unit === 'ngày'), 'MIG-01: Legacy always-moving archived');
+    assert.strictEqual(migratedOnce.unlocks['always-moving-7'], undefined, 'MIG-01: Legacy active days never carry over to Dấu chân km');
     assert.ok(migratedOnce.legacyArchivedBadges.some(b => b.target === 1 && b.trackId === 'in-the-groove'), 'FLOW-02: Legacy target 1 archived');
     assert.strictEqual(migratedOnce.unlocks['in-the-groove-10']?.level, 2);
     assert.strictEqual(migratedOnce.unlocks['in-the-groove-10']?.achievedDate, '2026-08-23', 'FLOW-02: Target 10 remapped to Lv2 preserving 2026-08-23');

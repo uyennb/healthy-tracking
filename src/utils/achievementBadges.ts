@@ -160,6 +160,10 @@ export interface AchievementSummary {
   currentWeekProgressDays: number;
   totalWorkoutSessions: number;
   activeDaysCount: number;
+  walkingRunningDistanceMeters: number;
+  walkingRunningDistanceKm: number;
+  qualifiedDistanceSessionsCount: number;
+  missingDistanceSessionsCount: number;
   activityTypes: NormalizedActivityCode[];
   activityTypeLabels: string[];
   totalWorkoutSeconds: number;
@@ -687,9 +691,33 @@ export function migrateAchievementStateDefinitions(
     dirty = true;
   }
 
+  // 4. always-moving v1 (Không ngừng chuyển động, active days) -> v2 (Dấu chân, walking/running km)
+  if ((defVersions['always-moving'] ?? 1) < CHAIN_DEFINITION_VERSIONS['always-moving']) {
+    for (const [key, unlock] of Object.entries(state.unlocks)) {
+      if (unlock?.chainId === 'always-moving' || key.startsWith('always-moving-')) {
+        const tgt = Number(unlock.target ?? key.slice('always-moving-'.length));
+        pushArchive({
+          id: key,
+          trackId: 'always-moving',
+          level: unlock.level ?? 1,
+          ...(Number.isFinite(tgt) ? { target: tgt } : {}),
+          unit: 'ngày',
+          definitionVersion: 1,
+          title: 'Không ngừng chuyển động (Ngày tập — v1)',
+          unlockedDate: unlock.achievedDate,
+          archivedAt: nowIso,
+        });
+        delete state.unlocks[key];
+        dirty = true;
+      }
+    }
+    defVersions['always-moving'] = CHAIN_DEFINITION_VERSIONS['always-moving'];
+    dirty = true;
+  }
+
   if (dirty) {
     state.definitionVersions = defVersions;
-    state.schemaVersion = 3;
+    state.schemaVersion = 4;
   }
   return dirty;
 }
@@ -957,6 +985,52 @@ export function evaluateBadges(
   const exactWorkoutHours = totalWorkoutSeconds / 3600;
   const totalWorkoutHours = Math.floor(exactWorkoutHours * 10) / 10;
 
+  // Dấu chân ("always-moving" v2): cumulative verified walking/running distance (m -> km)
+  const footprintCfg = BADGE_CHAINS.find(c => c.id === 'always-moving')!;
+  let rawWalkRunMeters = 0;
+  let qualifiedDistanceSessionsCount = 0;
+  let missingDistanceSessionsCount = 0;
+  for (const w of dedupedWorkouts) {
+    const codes = w.sportCodes.length > 0 ? w.sportCodes : w.sportCode ? [w.sportCode] : [];
+    const isPureWalkOrRun =
+      codes.length > 0 && codes.every(c => c === 'walking' || c === 'running');
+    if (!isPureWalkOrRun) continue;
+    if (typeof w.distanceMeters === 'number' && Number.isFinite(w.distanceMeters) && w.distanceMeters > 0) {
+      rawWalkRunMeters += w.distanceMeters;
+      qualifiedDistanceSessionsCount += 1;
+    } else {
+      missingDistanceSessionsCount += 1;
+    }
+  }
+  const footprintPersistedExt = Object.values(nextState.unlocks)
+    .filter(u => u && (u.chainId === 'always-moving' || u.id.startsWith('always-moving-')))
+    .map(u => Number(u.target ?? u.id.slice('always-moving-'.length)))
+    .filter(n => Number.isFinite(n) && n > (footprintCfg.targets[footprintCfg.targets.length - 1] ?? 0));
+  const footprintThresholds = buildChainTargetList(
+    footprintCfg,
+    rawWalkRunMeters / 1000,
+    footprintPersistedExt
+  ).map(t => t.target);
+
+  let walkingRunningDistanceMeters = 0;
+  const distanceMilestonesDate: Record<number, string> = {};
+  for (const w of dedupedWorkouts) {
+    const codes = w.sportCodes.length > 0 ? w.sportCodes : w.sportCode ? [w.sportCode] : [];
+    const isPureWalkOrRun =
+      codes.length > 0 && codes.every(c => c === 'walking' || c === 'running');
+    if (!isPureWalkOrRun) continue;
+    if (typeof w.distanceMeters === 'number' && Number.isFinite(w.distanceMeters) && w.distanceMeters > 0) {
+      walkingRunningDistanceMeters += w.distanceMeters;
+      for (const targetKm of footprintThresholds) {
+        if (walkingRunningDistanceMeters >= targetKm * 1000 && !distanceMilestonesDate[targetKm]) {
+          distanceMilestonesDate[targetKm] = w.date;
+        }
+      }
+    }
+  }
+  const exactDistanceKm = walkingRunningDistanceMeters / 1000;
+  const walkingRunningDistanceKm = Math.floor(exactDistanceKm * 10) / 10;
+
   // ================= D. KITCHEN & FOOD LIBRARY =================
   const seenHomeCookedMealKeys = new Set<string>();
   const homeCookedMealDates: string[] = [];
@@ -1052,9 +1126,19 @@ export function evaluateBadges(
       milestoneDateForIndex: (_idx, target) => workoutSessionDates[target - 1],
     },
     'always-moving': {
-      value: activeDayDates.length,
-      displayValue: String(activeDayDates.length),
-      milestoneDateForIndex: (_idx, target) => activeDayDates[target - 1],
+      value: exactDistanceKm,
+      displayValue: qualifiedDistanceSessionsCount > 0 ? String(walkingRunningDistanceKm) : '—',
+      milestoneDateForIndex: (_idx, target) => distanceMilestonesDate[target],
+      extraContext:
+        qualifiedDistanceSessionsCount === 0
+          ? isVI
+            ? 'Chưa có dữ liệu quãng đường đi bộ hoặc chạy bộ từ nguồn tập luyện.'
+            : 'No verified walking or running distance data recorded yet.'
+          : missingDistanceSessionsCount > 0
+          ? isVI
+            ? `${qualifiedDistanceSessionsCount} buổi có quãng đường xác định (${missingDistanceSessionsCount} buổi đi/chạy bộ chưa có distance được bỏ qua, không tính 0).`
+            : `${qualifiedDistanceSessionsCount} session(s) with distance (${missingDistanceSessionsCount} without distance skipped).`
+          : undefined,
     },
     'versatile-mover': {
       value: activityTypes.length,
@@ -1155,7 +1239,7 @@ export function evaluateBadges(
       const unlocked = achievedInLiveData || Boolean(persisted);
       const shownValRaw = Math.min(metric.value, target);
       const shownValDisplay =
-        cfg.id === 'long-distance'
+        cfg.id === 'long-distance' || cfg.id === 'always-moving'
           ? Math.floor(shownValRaw * 10) / 10
           : shownValRaw;
       const progressPct = Math.min(100, Math.round((shownValRaw / target) * 100));
@@ -1472,6 +1556,10 @@ export function evaluateBadges(
     currentWeekProgressDays,
     totalWorkoutSessions: dedupedWorkouts.length,
     activeDaysCount: activeDayDates.length,
+    walkingRunningDistanceMeters,
+    walkingRunningDistanceKm,
+    qualifiedDistanceSessionsCount,
+    missingDistanceSessionsCount,
     activityTypes,
     activityTypeLabels,
     totalWorkoutSeconds,
