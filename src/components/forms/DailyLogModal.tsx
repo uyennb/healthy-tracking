@@ -8,7 +8,6 @@ import {
   Utensils,
   Zap,
   Camera,
-  Images,
   Search,
   ChefHat,
   ChevronDown,
@@ -194,10 +193,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
   const [meals, setMeals] = useState<MealEntry[]>([]);
   const [mealType, setMealType] = useState<MealType>(() => getDefaultMealTypeByTime());
   const [activeMealBuilder, setActiveMealBuilder] = useState<MealInputMethod | null>(null);
-  const [isPhotoMenuOpen, setIsPhotoMenuOpen] = useState<boolean>(false);
   const [pendingPhotoBatch, setPendingPhotoBatch] = useState<{ id: number; files: File[] } | null>(null);
-  const photoMenuRef = useRef<HTMLDivElement>(null);
-  const photoCameraInputRef = useRef<HTMLInputElement>(null);
   const photoGalleryInputRef = useRef<HTMLInputElement>(null);
   const [expandedMealIds, setExpandedMealIds] = useState<Record<string, boolean>>({});
   const [mealGramsDrafts, setMealGramsDrafts] = useState<Record<string, string>>({});
@@ -227,7 +223,6 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
 
   useEffect(() => {
     setActiveMealBuilder(null);
-    setIsPhotoMenuOpen(false);
     setPendingPhotoBatch(null);
     setExpandedMealIds({});
     setMealGramsDrafts({});
@@ -294,31 +289,10 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
     }
   }, [initialLog, defaultDate, isOpen]);
 
-  useEffect(() => {
-    if (!isPhotoMenuOpen) return;
-    const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (photoMenuRef.current && !photoMenuRef.current.contains(e.target as Node)) {
-        setIsPhotoMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsPhotoMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside, { passive: true });
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
-  }, [isPhotoMenuOpen]);
-
   const handlePhotoFilesPicked = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setPendingPhotoBatch({ id: Date.now() + Math.random(), files: Array.from(fileList) });
     setActiveMealBuilder('photo');
-    setIsPhotoMenuOpen(false);
   };
 
   // Auto-save unfinished meal draft cleanly
@@ -1041,81 +1015,33 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
             )}
 
             <div className="grid grid-cols-3 gap-2">
-              <div ref={photoMenuRef} className="relative">
-                <input
-                  ref={photoCameraInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={e => {
-                    handlePhotoFilesPicked(e.target.files);
-                    e.target.value = '';
-                  }}
-                />
-                <input
-                  ref={photoGalleryInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={e => {
-                    handlePhotoFilesPicked(e.target.files);
-                    e.target.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  aria-expanded={isPhotoMenuOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setIsPhotoMenuOpen(prev => !prev)}
-                  className={`w-full py-2 px-2 rounded-xl text-[11px] flex items-center justify-center gap-1 transition ${
-                    isPhotoMenuOpen || activeMealBuilder === 'photo'
-                      ? 'glass-btn-primary font-semibold'
-                      : 'glass-btn text-slate-700 dark:text-slate-200 font-medium'
-                  }`}
-                >
-                  <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>{language === 'vi' ? 'Chụp ảnh' : 'Photo AI'}</span>
-                </button>
-
-                {isPhotoMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute top-full left-0 mt-1.5 z-30 min-w-[164px] glass-card rounded-2xl p-1.5 shadow-2xl border border-amber-400/35 animate-fadeIn space-y-1"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsPhotoMenuOpen(false);
-                        photoCameraInputRef.current?.click();
-                      }}
-                      className="w-full py-2 px-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-slate-800 dark:text-white hover:bg-amber-500/15 active:scale-[0.98] transition text-left"
-                    >
-                      <Camera className="w-3.5 h-3.5 text-amber-500 dark:text-[#FACC15] flex-shrink-0" strokeWidth={1.85} />
-                      <span>{language === 'vi' ? 'Chụp ảnh' : 'Take Photo'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsPhotoMenuOpen(false);
-                        photoGalleryInputRef.current?.click();
-                      }}
-                      className="w-full py-2 px-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-slate-800 dark:text-white hover:bg-amber-500/15 active:scale-[0.98] transition text-left"
-                    >
-                      <Images className="w-3.5 h-3.5 text-amber-500 dark:text-[#FACC15] flex-shrink-0" strokeWidth={1.85} />
-                      <span>{language === 'vi' ? 'Chọn ảnh' : 'Choose Photo'}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              <input
+                ref={photoGalleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={e => {
+                  handlePhotoFilesPicked(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => photoGalleryInputRef.current?.click()}
+                className={`py-2 px-2 rounded-xl text-[11px] flex items-center justify-center gap-1 transition ${
+                  activeMealBuilder === 'photo'
+                    ? 'glass-btn-primary font-semibold'
+                    : 'glass-btn text-slate-700 dark:text-slate-200 font-medium'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>{language === 'vi' ? 'Chụp ảnh' : 'Photo AI'}</span>
+              </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  setIsPhotoMenuOpen(false);
                   setPendingPhotoBatch(null);
                   setActiveMealBuilder(prev => (prev === 'database' ? null : 'database'));
                 }}
@@ -1131,7 +1057,6 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsPhotoMenuOpen(false);
                   setPendingPhotoBatch(null);
                   setActiveMealBuilder(prev => (prev === 'recipe' ? null : 'recipe'));
                 }}
