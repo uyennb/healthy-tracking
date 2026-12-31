@@ -272,14 +272,26 @@ export const ChartsPeriodSummary: React.FC<ChartsPeriodSummaryProps> = ({
                         specialId: item.specialId || item.id,
                         unlocked: true,
                       });
+                const itemLabel =
+                  item.kind === 'chain'
+                    ? `${item.title}, ${item.milestoneLabel}, ${isVI ? 'đã mở khóa' : 'unlocked'}`
+                    : `${item.title}, ${isVI ? 'huy hiệu đặc biệt, đã mở khóa' : 'special badge, unlocked'}`;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    aria-label={itemLabel}
                     onClick={() => onInspectHighlight(item)}
                     className="text-left glass-subcard rounded-xl p-2.5 flex items-center gap-2.5 hover:border-amber-500/45 transition active:scale-[0.98] min-w-0"
                   >
-                    <OpticalGlassBadge artwork={artwork} alt={item.title} size={48} />
+                    <OpticalGlassBadge
+                      artwork={artwork}
+                      alt={item.title}
+                      size={48}
+                      isExtended={Boolean(item.isExtended)}
+                      milestoneThreshold={item.isExtended ? item.target : undefined}
+                      decorative
+                    />
                     <div className="flex-1 min-w-0 space-y-0.5">
                       <p className="text-xs font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2">
                         {item.title}

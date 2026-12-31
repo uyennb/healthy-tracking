@@ -13,6 +13,7 @@ import {
   resolveChainBadgeArtwork,
   resolveSpecialBadgeArtwork,
 } from '../src/utils/badgeArtworkResolver';
+import { getMilestoneOverlayLayout } from '../src/utils/milestoneOverlayLayout';
 
 const publicBadgesRoot = path.resolve(process.cwd(), 'public/badges/optical-glass');
 
@@ -201,6 +202,71 @@ assert.strictEqual(
   '/badges/optical-glass/special/buoc-dau-tien.webp'
 );
 
+// 5. Verify Barlow Condensed Bold Position A layout math & 83-session extended milestone case
+const fontFiles = ['BarlowCondensed-Bold.woff2', 'BarlowCondensed-Bold.ttf', 'OFL.txt'];
+for (const f of fontFiles) {
+  const fontPath = path.resolve(process.cwd(), 'public/fonts', f);
+  assert.ok(fs.existsSync(fontPath), `Missing local font asset: ${fontPath}`);
+}
+
+const layoutSamples = ['3', '50', '75', '100', '250', '1000', '10000', '1000000', '123456789', '1,5'];
+for (const lbl of layoutSamples) {
+  const layout = getMilestoneOverlayLayout(lbl);
+  assert.strictEqual(layout.label, lbl);
+  assert.strictEqual(layout.x, 256);
+  assert.strictEqual(layout.opticalY, 448);
+  assert.ok(Math.abs(layout.baselineY - (layout.fontSize * 0.7) / 2 - 448) < 1e-9);
+  assert.ok(layout.fontSize * lbl.length * 0.5 <= 512 * 0.72 + 1e-9);
+  assert.strictEqual(layout.fillUnlocked, '#F5F7FB');
+  assert.strictEqual(layout.fillLocked, '#A0A9B6');
+}
+for (const bad of ['', 'NaN', '100 buổi', '<script>', '3e5', 'undefined', '1,']) {
+  assert.throws(() => getMilestoneOverlayLayout(bad));
+}
+assert.ok(getMilestoneOverlayLayout('1000').fontSize < getMilestoneOverlayLayout('100').fontSize);
+
+// 83 sessions for "Vào guồng": base 1..6 unlocked, 50 & 75 extended unlocked, 100 next locked at 83%
+const logs83 = Array.from({ length: 83 }, (_, idx) => {
+  const d = new Date(Date.UTC(2026, 7, 1 + idx));
+  const date = d.toISOString().slice(0, 10);
+  return {
+    date,
+    caloIn: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    fiber: 0,
+    caloOut: 2200,
+    workoutDuration: 30,
+    workouts: [{ id: `w83-${idx}`, sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' as const }],
+  };
+});
+const eval83 = evaluateBadges({
+  logs: logs83,
+  persistState: false,
+  todayStr: '2026-12-30',
+});
+const groove83 = eval83.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(groove83.baseUnlockedCount, 6);
+assert.strictEqual(groove83.extendedUnlockedCount, 2);
+assert.strictEqual(groove83.highestUnlockedMilestone, 75);
+assert.strictEqual(groove83.nextTier?.target, 100);
+assert.strictEqual(groove83.nextTier?.unlocked, false);
+assert.strictEqual(groove83.nextTier?.isExtended, true);
+assert.strictEqual(groove83.nextTier?.progressPct, 83);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(groove83.tiers.find(t => t.target === 50)!).src,
+  '/badges/optical-glass/activity/vao-guong/level-06.webp'
+);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(groove83.nextTier!).src,
+  '/badges/optical-glass/locked/activity.webp'
+);
+// Chain without extended milestones stays strictly capped without extended tiers
+const versatile83 = eval83.chains.find(c => c.config.id === 'versatile-mover')!;
+assert.strictEqual(versatile83.hasExtendedTiers, false);
+assert.strictEqual(versatile83.extendedTiers.length, 0);
+
 console.log(
-  `PASS: Audited 12 chains (68 tiers) + 11 specials + 5 locked assets = 84 WebP files verified.`
+  `PASS: Audited 12 chains (68 tiers) + 11 specials + 5 locked assets = 84 WebP files, local Barlow fonts, and Position A extended milestone layouts verified.`
 );

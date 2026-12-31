@@ -3,6 +3,11 @@ import { Language } from '../types/health';
 import { WhoopBadgeTone } from '../components/common/WhoopBadgeIcon';
 import { AchievementBadge, AchievementSummary } from './achievementBadges';
 import { resolveAchievementBadgeArtwork } from './badgeArtworkResolver';
+import {
+  MILESTONE_FONT_FAMILY,
+  ensureMilestoneFontLoaded,
+  getMilestoneOverlayLayout,
+} from './milestoneOverlayLayout';
 
 export interface RenderedBadgeCard {
   blob: Blob;
@@ -106,6 +111,9 @@ async function loadBadgeArtworkImage(src: string): Promise<HTMLImageElement | nu
       img.onerror = () => reject(new Error(`Failed to load badge artwork: ${resolvedSrc}`));
       img.src = resolvedSrc;
     });
+    if (typeof img.decode === 'function') {
+      await img.decode().catch(() => {});
+    }
     return img;
   } catch (err) {
     console.error('[badgeShareImage]', err);
@@ -171,6 +179,12 @@ export async function generateBadgeShareImage(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.fillRect(100, 162, width - 200, 2);
 
+  // Ensure local Barlow Condensed Bold font is loaded before capturing extended milestone cards
+  const milestoneLayout = badge.isExtended ? getMilestoneOverlayLayout(badge.target) : null;
+  if (milestoneLayout) {
+    await ensureMilestoneFontLoaded();
+  }
+
   // Hero Optical Glass WebP Artwork (1:1 contain, no added rings, borders, or glow)
   const resolvedArtwork = resolveAchievementBadgeArtwork({
     id: badge.id,
@@ -188,14 +202,37 @@ export async function generateBadgeShareImage(
   ) {
     badgeImg = await loadBadgeArtworkImage(resolvedArtwork.fallbackSrc);
   }
-  if (badgeImg) {
-    const boxSize = 376;
-    const nw = badgeImg.naturalWidth || boxSize;
-    const nh = badgeImg.naturalHeight || boxSize;
-    const scale = Math.min(boxSize / nw, boxSize / nh);
-    const drawW = nw * scale;
-    const drawH = nh * scale;
-    ctx.drawImage(badgeImg, width / 2 - drawW / 2, 416 - drawH / 2, drawW, drawH);
+  if (!badgeImg) {
+    throw new Error(`Failed to load badge artwork for export: ${resolvedArtwork.src}`);
+  }
+
+  const boxSize = 376;
+  const boxLeft = width / 2 - boxSize / 2;
+  const boxTop = 416 - boxSize / 2;
+  const nw = badgeImg.naturalWidth || boxSize;
+  const nh = badgeImg.naturalHeight || boxSize;
+  const scale = Math.min(boxSize / nw, boxSize / nh);
+  const drawW = nw * scale;
+  const drawH = nh * scale;
+  ctx.drawImage(badgeImg, width / 2 - drawW / 2, 416 - drawH / 2, drawW, drawH);
+
+  if (milestoneLayout) {
+    const scaleToBox = boxSize / milestoneLayout.canvas;
+    ctx.save();
+    ctx.font = `700 ${milestoneLayout.fontSize * scaleToBox}px "${MILESTONE_FONT_FAMILY}"`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = badge.unlocked ? milestoneLayout.fillUnlocked : milestoneLayout.fillLocked;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+    ctx.shadowBlur = 2 * scaleToBox;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1 * scaleToBox;
+    ctx.fillText(
+      milestoneLayout.label,
+      boxLeft + milestoneLayout.x * scaleToBox,
+      boxTop + milestoneLayout.baselineY * scaleToBox
+    );
+    ctx.restore();
   }
 
   // Status Pill above hero metric

@@ -372,10 +372,28 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       ? `${chain.title} — ${chain.highestUnlockedMilestone} ${chain.unitLabel}`
       : `${chain.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
 
+    const showExtendedOnChainCard = hasUnlocked && Boolean(chain.currentBadge.isExtended);
+    const chainCardAria = hasUnlocked
+      ? `${chain.title}, ${chain.highestUnlockedMilestone} ${chain.unitLabel}, ${
+          isVI ? 'đã mở khóa' : 'unlocked'
+        }`
+      : `${chain.title}, ${
+          chain.needsConfig
+            ? isVI
+              ? 'cần thiết lập'
+              : 'setup needed'
+            : progressTarget
+            ? `${isVI ? 'chưa mở khóa' : 'locked'}, ${progressTarget.progressLabel}`
+            : isVI
+            ? 'chưa mở khóa'
+            : 'locked'
+        }`;
+
     return (
       <button
         key={chain.config.id}
         type="button"
+        aria-label={chainCardAria}
         onClick={() => {
           onSelectDetail({ kind: 'chain', chainId: chain.config.id });
           setExportNote(null);
@@ -386,7 +404,14 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
             : 'bg-white/[0.03] border border-white/[0.07] opacity-85 hover:opacity-100'
         }`}
       >
-        <OpticalGlassBadge artwork={chainArtwork} alt={badgeAlt} size={48} />
+        <OpticalGlassBadge
+          artwork={chainArtwork}
+          alt={badgeAlt}
+          size={48}
+          isExtended={showExtendedOnChainCard}
+          milestoneThreshold={showExtendedOnChainCard ? chain.currentBadge.target : undefined}
+          decorative
+        />
 
         <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-start justify-between gap-1.5">
@@ -497,10 +522,15 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
             specialId: item.specialId || item.id,
             unlocked: true,
           });
+    const highlightAria =
+      item.kind === 'chain'
+        ? `${item.title}, ${item.milestoneLabel}, ${isVI ? 'đã mở khóa' : 'unlocked'}`
+        : `${item.title}, ${isVI ? 'huy hiệu đặc biệt, đã mở khóa' : 'special badge, unlocked'}`;
     return (
       <button
         key={item.id}
         type="button"
+        aria-label={highlightAria}
         onClick={() => {
           if (item.kind === 'chain' && item.chainId) {
             onSelectDetail({ kind: 'chain', chainId: item.chainId, level: item.level });
@@ -511,7 +541,14 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
         }}
         className="text-left rounded-2xl p-3 bg-white/[0.06] border border-amber-400/30 hover:border-amber-400/60 transition-all active:scale-[0.98] flex items-center gap-3"
       >
-        <OpticalGlassBadge artwork={artwork} alt={item.title} size={48} />
+        <OpticalGlassBadge
+          artwork={artwork}
+          alt={item.title}
+          size={48}
+          isExtended={Boolean(item.isExtended)}
+          milestoneThreshold={item.isExtended ? item.target : undefined}
+          decorative
+        />
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-start justify-between gap-1.5">
             <span className="text-xs font-semibold text-white leading-snug line-clamp-2">{item.title}</span>
@@ -772,10 +809,33 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                     alt={
                       activeChainDetail.focusedTier.unlocked
                         ? `${activeChainDetail.chain.title} — ${activeChainDetail.focusedTier.target} ${activeChainDetail.chain.unitLabel}`
-                        : `${activeChainDetail.chain.title} (${isVI ? 'Chưa mở khóa' : 'Locked'})`
+                        : `${activeChainDetail.chain.title} — ${activeChainDetail.focusedTier.target} ${activeChainDetail.chain.unitLabel} (${isVI ? 'Chưa mở khóa' : 'Locked'})`
+                    }
+                    accessibleLabel={
+                      activeChainDetail.focusedTier.unlocked
+                        ? `${activeChainDetail.chain.title}, ${activeChainDetail.focusedTier.target} ${activeChainDetail.chain.unitLabel}, ${
+                            activeChainDetail.focusedTier.unlockedDate
+                              ? `${isVI ? 'đã mở khóa' : 'unlocked'} ${formatDateDMY(activeChainDetail.focusedTier.unlockedDate)}`
+                              : isVI
+                              ? 'đã mở khóa'
+                              : 'unlocked'
+                          }`
+                        : `${activeChainDetail.chain.title}, ${activeChainDetail.focusedTier.target} ${activeChainDetail.chain.unitLabel}, ${
+                            activeChainDetail.chain.nextTier?.id === activeChainDetail.focusedTier.id
+                              ? `${isVI ? 'chưa mở khóa, tiến độ' : 'locked, progress'} ${activeChainDetail.focusedTier.progressPct}%`
+                              : isVI
+                              ? 'chưa mở khóa'
+                              : 'locked'
+                          }`
                     }
                     size={144}
                     eager
+                    isExtended={Boolean(activeChainDetail.focusedTier.isExtended)}
+                    milestoneThreshold={
+                      activeChainDetail.focusedTier.isExtended
+                        ? activeChainDetail.focusedTier.target
+                        : undefined
+                    }
                   />
 
                   <div className="mt-3 text-[34px] font-bold tracking-tight leading-none text-white tabular-nums">
@@ -883,11 +943,11 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
 
                 {/* Chain Level Tiers (Base + Extended up to Next Target) */}
                 <div className="pt-3 border-t border-white/[0.08] space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h5 className="text-sm font-semibold text-white">
-                      {isVI ? 'Các mốc thành tích' : 'Milestones'}
+                      {isVI ? 'Các mốc thành tích' : 'Milestones'} · {activeChainDetail.chain.unitLabel}
                     </h5>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
                       {activeChainDetail.chain.baseUnlockedCount}/{activeChainDetail.chain.maxBaseLevel}{' '}
                       {isVI ? 'gốc' : 'base'}
                       {activeChainDetail.chain.extendedUnlockedCount > 0
@@ -908,11 +968,36 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       const tierAlt = tier.unlocked
                         ? `${activeChainDetail.chain.title} — ${tier.target} ${tier.unitLabel}`
                         : `${activeChainDetail.chain.title} — ${tier.target} ${tier.unitLabel} (${isVI ? 'Chưa mở khóa' : 'Locked'})`;
+                      const tierAriaLabel = `${activeChainDetail.chain.title}, ${tier.target} ${tier.unitLabel}, ${
+                        tier.unlocked
+                          ? tier.unlockedDate
+                            ? `${isVI ? 'đã mở khóa' : 'unlocked'} ${formatDateDMY(tier.unlockedDate)}`
+                            : isVI
+                            ? 'đã mở khóa'
+                            : 'unlocked'
+                          : isNextTarget
+                          ? `${isVI ? 'chưa mở khóa, kế tiếp' : 'locked, next'} ${tier.progressPct}%`
+                          : isVI
+                          ? 'chưa mở khóa'
+                          : 'locked'
+                      }`;
+                      const statusLine = tier.unlocked
+                        ? tier.unlockedDate
+                          ? formatDateDMY(tier.unlockedDate)
+                          : isVI
+                          ? 'Đã đạt'
+                          : 'Unlocked'
+                        : isNextTarget
+                        ? `${isVI ? 'Kế tiếp' : 'Next'} · ${tier.progressPct}%`
+                        : isVI
+                        ? 'Chưa mở'
+                        : 'Locked';
 
                       return (
                         <button
                           key={tier.id}
                           type="button"
+                          aria-label={tierAriaLabel}
                           onClick={() => {
                             onSelectDetail({
                               kind: 'chain',
@@ -921,7 +1006,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                             });
                             setExportNote(null);
                           }}
-                          className={`flex flex-col items-center text-center p-2 rounded-2xl transition active:scale-95 ${
+                          className={`flex flex-col items-center text-center p-2.5 rounded-2xl transition active:scale-95 ${
                             isCurrent
                               ? 'bg-white/[0.11] border border-white/30'
                               : isNextTarget
@@ -929,38 +1014,47 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                               : 'hover:bg-white/[0.05] border border-transparent'
                           }`}
                         >
-                          <OpticalGlassBadge artwork={tierArtwork} alt={tierAlt} size={96} />
-                          <span className="mt-1.5 text-[11px] font-semibold text-white tabular-nums">
-                            {tier.isExtended
-                              ? isVI
-                                ? 'Mở rộng'
-                                : 'Extended'
-                              : levelWord(tier.level)}
-                          </span>
-                          <span className="text-[10px] text-slate-300 tabular-nums">
-                            {tier.target} {tier.unitLabel}
-                          </span>
-                          <span
-                            className={`mt-0.5 text-[9px] tabular-nums ${
-                              isCurrent
-                                ? 'text-white font-semibold'
-                                : isNextTarget && !tier.unlocked
-                                ? 'text-amber-300 font-semibold'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {tier.unlocked
-                              ? tier.unlockedDate
-                                ? formatDateDMY(tier.unlockedDate)
-                                : isVI
-                                ? 'Đã đạt'
-                                : 'Unlocked'
-                              : isNextTarget
-                              ? `${isVI ? 'Kế tiếp' : 'Next'} · ${tier.progressPct}%`
-                              : isVI
-                              ? 'Chưa mở'
-                              : 'Locked'}
-                          </span>
+                          <OpticalGlassBadge
+                            artwork={tierArtwork}
+                            alt={tierAlt}
+                            size={96}
+                            isExtended={Boolean(tier.isExtended)}
+                            milestoneThreshold={tier.isExtended ? tier.target : undefined}
+                            decorative
+                          />
+                          {tier.isExtended ? (
+                            <span
+                              className={`mt-1.5 text-[11px] font-medium tabular-nums ${
+                                isCurrent
+                                  ? 'text-white font-semibold'
+                                  : isNextTarget && !tier.unlocked
+                                  ? 'text-amber-300 font-semibold'
+                                  : 'text-slate-300'
+                              }`}
+                            >
+                              {statusLine}
+                            </span>
+                          ) : (
+                            <>
+                              <span className="mt-1.5 text-[11px] font-semibold text-white tabular-nums">
+                                {levelWord(tier.level)}
+                              </span>
+                              <span className="text-[10px] text-slate-300 tabular-nums">
+                                {tier.target} {tier.unitLabel}
+                              </span>
+                              <span
+                                className={`mt-0.5 text-[9px] tabular-nums ${
+                                  isCurrent
+                                    ? 'text-white font-semibold'
+                                    : isNextTarget && !tier.unlocked
+                                    ? 'text-amber-300 font-semibold'
+                                    : 'text-slate-400'
+                                }`}
+                              >
+                                {statusLine}
+                              </span>
+                            </>
+                          )}
                         </button>
                       );
                     })}

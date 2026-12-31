@@ -136,10 +136,16 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                       unlocked: true,
                     });
 
+              const featuredLabel =
+                item.kind === 'chain'
+                  ? `${item.title}, ${item.milestoneLabel}, ${isVI ? 'đã mở khóa' : 'unlocked'}`
+                  : `${item.title}, ${isVI ? 'huy hiệu đặc biệt, đã mở khóa' : 'special badge, unlocked'}`;
+
               return (
                 <button
                   key={item.id}
                   type="button"
+                  aria-label={featuredLabel}
                   onClick={() => {
                     if (item.kind === 'chain' && item.chainId) {
                       setSelectedDetail({
@@ -156,7 +162,14 @@ export const BadgesShowcase: React.FC<BadgesShowcaseProps> = ({
                   }}
                   className="text-center glass-subcard rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-1.5 hover:border-amber-500/45 transition active:scale-[0.98] min-w-0"
                 >
-                  <OpticalGlassBadge artwork={artwork} alt={item.title} size={48} />
+                  <OpticalGlassBadge
+                    artwork={artwork}
+                    alt={item.title}
+                    size={48}
+                    isExtended={Boolean(item.isExtended)}
+                    milestoneThreshold={item.isExtended ? item.target : undefined}
+                    decorative
+                  />
                   <div className="w-full min-w-0 space-y-0.5">
                     <p className="text-[11px] sm:text-xs font-semibold text-slate-900 dark:text-white leading-tight line-clamp-2">
                       {item.title}
