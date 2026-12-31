@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Camera,
+  Images,
   Search,
   ChefHat,
   Plus,
@@ -43,6 +44,8 @@ interface MealEntryPanelProps {
   initialMethod?: MealInputMethod;
   language?: Language;
   hideModeTabs?: boolean;
+  incomingPhotoBatch?: { id: number; files: File[] } | null;
+  onOpenGallery?: () => void;
   onAddMeal: (meal: MealEntry) => void;
   onClose?: () => void;
 }
@@ -55,6 +58,8 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   initialMethod = 'photo',
   language = 'vi',
   hideModeTabs = false,
+  incomingPhotoBatch = null,
+  onOpenGallery,
   onAddMeal,
   onClose,
 }) => {
@@ -78,8 +83,9 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
   const [aiNotes, setAiNotes] = useState('');
   const [saveAiDishToLibrary, setSaveAiDishToLibrary] = useState(false);
 
-  const handlePhotoFilesSelected = async (fileList?: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
+  const handlePhotoFilesSelected = async (fileList?: FileList | File[] | null) => {
+    const incomingAll = fileList ? Array.from(fileList) : [];
+    if (incomingAll.length === 0) return;
     setPhotoError('');
     setPhotoLimitNotice('');
     setNeedsGeminiKey(false);
@@ -94,7 +100,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
       return;
     }
 
-    const incoming = Array.from(fileList);
+    const incoming = incomingAll;
     if (incoming.length > remaining) {
       setPhotoLimitNotice(
         isVI
@@ -133,10 +139,23 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
     }
   };
 
+  const lastProcessedBatchIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (incomingPhotoBatch && incomingPhotoBatch.id !== lastProcessedBatchIdRef.current) {
+      lastProcessedBatchIdRef.current = incomingPhotoBatch.id;
+      setActiveMode('photo');
+      void handlePhotoFilesSelected(incomingPhotoBatch.files);
+    }
+  }, [incomingPhotoBatch]);
+
   const handleRemoveStagedPhoto = (photoId: string) => {
+    const nextCount = stagedPhotos.filter(p => p.id !== photoId).length;
     setStagedPhotos(prev => prev.filter(p => p.id !== photoId));
     setPhotoLimitNotice('');
     setPhotoError('');
+    if (hideModeTabs && nextCount === 0 && aiItems.length === 0) {
+      onClose?.();
+    }
   };
 
   const runPhotoAnalysis = async (photos = stagedPhotos) => {
@@ -588,55 +607,54 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
   return (
     <div className="glass-subcard rounded-2xl p-3 space-y-3 animate-fadeIn">
-      {/* Header Row: either full Mode Switcher or compact active-mode bar when parent already provides tabs */}
+      {/* Header Row: compact bar for Search / Recipe when parent owns top tabs */}
       {hideModeTabs ? (
-        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/60 dark:border-white/[0.06]">
-          <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] flex items-center gap-1.5 min-w-0 truncate">
-            {activeMode === 'photo' && <Camera className="w-3.5 h-3.5 flex-shrink-0" />}
-            {activeMode === 'database' && <Search className="w-3.5 h-3.5 flex-shrink-0" />}
-            {activeMode === 'recipe' && <ChefHat className="w-3.5 h-3.5 flex-shrink-0" />}
-            <span className="truncate">
-              {activeMode === 'photo'
-                ? isVI ? 'Chụp ảnh' : 'Photo AI'
-                : activeMode === 'database'
-                ? isVI ? 'Tìm món' : 'Food Search'
-                : isVI ? 'Tự nấu' : 'Recipe'}
+        activeMode !== 'photo' && (
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/60 dark:border-white/[0.06]">
+            <span className="text-[11px] font-semibold text-amber-600 dark:text-[#FACC15] flex items-center gap-1.5 min-w-0 truncate">
+              {activeMode === 'database' && <Search className="w-3.5 h-3.5 flex-shrink-0" />}
+              {activeMode === 'recipe' && <ChefHat className="w-3.5 h-3.5 flex-shrink-0" />}
+              <span className="truncate">
+                {activeMode === 'database'
+                  ? isVI ? 'Tìm món' : 'Food Search'
+                  : isVI ? 'Tự nấu' : 'Recipe'}
+              </span>
             </span>
-          </span>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {activeMode === 'database' && (
-              <>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {activeMode === 'database' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowBarcodeModal(true)}
+                    className="px-2 py-1 rounded-lg glass-btn text-amber-600 dark:text-[#FACC15] text-[10px] font-semibold flex items-center gap-1"
+                    title={isVI ? 'Quét mã vạch' : 'Scan barcode'}
+                  >
+                    <ScanBarcode className="w-3 h-3" />
+                    <span>{isVI ? 'Quét mã' : 'Scan'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomFoodForm(!showCustomFoodForm)}
+                    className="px-2 py-1 rounded-lg glass-btn text-emerald-600 dark:text-[#4ADE80] text-[10px] font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{isVI ? 'Tạo' : 'New'}</span>
+                  </button>
+                </>
+              )}
+              {onClose && (
                 <button
                   type="button"
-                  onClick={() => setShowBarcodeModal(true)}
-                  className="px-2 py-1 rounded-lg glass-btn text-amber-600 dark:text-[#FACC15] text-[10px] font-semibold flex items-center gap-1"
-                  title={isVI ? 'Quét mã vạch' : 'Scan barcode'}
+                  onClick={onClose}
+                  className="p-1 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  title={isVI ? 'Đóng' : 'Close'}
                 >
-                  <ScanBarcode className="w-3 h-3" />
-                  <span>{isVI ? 'Quét mã' : 'Scan'}</span>
+                  <X className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCustomFoodForm(!showCustomFoodForm)}
-                  className="px-2 py-1 rounded-lg glass-btn text-emerald-600 dark:text-[#4ADE80] text-[10px] font-semibold flex items-center gap-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>{isVI ? 'Tạo' : 'New'}</span>
-                </button>
-              </>
-            )}
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                title={isVI ? 'Đóng' : 'Close'}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <div className="flex items-center justify-between gap-2">
           <div className="grid grid-cols-3 gap-1 flex-1 glass-card p-1 rounded-xl">
@@ -716,30 +734,32 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             }}
           />
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
-              onClick={() => cameraInputRef.current?.click()}
-              className="py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              <Camera className="w-4 h-4" />
-              <span>{isVI ? 'Chụp ảnh' : 'Take Photo'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
-              onClick={() => galleryInputRef.current?.click()}
-              className="py-2.5 px-3 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              <Plus className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
-              <span>
-                {isVI
-                  ? `Chọn ảnh (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`
-                  : `Gallery (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`}
-              </span>
-            </button>
-          </div>
+          {!hideModeTabs && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
+                onClick={() => cameraInputRef.current?.click()}
+                className="py-2.5 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{isVI ? 'Chụp ảnh' : 'Take Photo'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isAnalyzing || stagedPhotos.length >= MAX_AI_FOOD_PHOTOS}
+                onClick={() => galleryInputRef.current?.click()}
+                className="py-2.5 px-3 rounded-xl glass-btn text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Images className="w-4 h-4 text-amber-600 dark:text-[#FACC15]" />
+                <span>
+                  {isVI
+                    ? `Chọn ảnh (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`
+                    : `Gallery (${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS})`}
+                </span>
+              </button>
+            </div>
+          )}
 
           {photoLimitNotice && (
             <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 glass-card px-2.5 py-1.5 rounded-lg">
@@ -749,25 +769,38 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
           {stagedPhotos.length > 0 && (
             <div className="glass-card rounded-xl p-2.5 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                 <span>
                   {isVI
                     ? `Đã chọn ${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS} ảnh`
                     : `${stagedPhotos.length}/${MAX_AI_FOOD_PHOTOS} photo(s) ready`}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStagedPhotos([]);
-                    setPhotoLimitNotice('');
-                    setAiDishName('');
-                    setAiItems([]);
-                    setAiNotes('');
-                  }}
-                  className="text-[10px] font-medium text-slate-400 hover:text-rose-500"
-                >
-                  {isVI ? 'Xóa hết' : 'Clear all'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStagedPhotos([]);
+                      setPhotoLimitNotice('');
+                      setAiDishName('');
+                      setAiItems([]);
+                      setAiNotes('');
+                      if (hideModeTabs) onClose?.();
+                    }}
+                    className="text-[10px] font-medium text-slate-400 hover:text-rose-500"
+                  >
+                    {isVI ? 'Xóa hết' : 'Clear all'}
+                  </button>
+                  {hideModeTabs && onClose && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="p-1 rounded-lg glass-btn text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                      title={isVI ? 'Đóng' : 'Close'}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex gap-2 overflow-x-auto pb-1">
@@ -795,6 +828,20 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
                     </button>
                   </div>
                 ))}
+                {stagedPhotos.length < MAX_AI_FOOD_PHOTOS && (
+                  <button
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => (onOpenGallery ? onOpenGallery() : galleryInputRef.current?.click())}
+                    className="flex-shrink-0 w-16 h-16 rounded-xl border border-dashed border-slate-300 dark:border-white/20 hover:border-amber-400/70 flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-300 hover:text-amber-500 dark:hover:text-[#FACC15] transition disabled:opacity-40"
+                    title={isVI ? 'Thêm ảnh' : 'Add photo'}
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span className="text-[9px] font-medium">
+                      {isVI ? 'Thêm' : 'Add'}
+                    </span>
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -849,7 +896,7 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
             </div>
           )}
 
-          {stagedPhotos.length === 0 && (
+          {!hideModeTabs && stagedPhotos.length === 0 && (
             <input
               type="text"
               value={photoNote}
@@ -865,9 +912,21 @@ export const MealEntryPanel: React.FC<MealEntryPanelProps> = ({
 
           {photoError && (
             <div className="bg-amber-500/12 border border-amber-500/25 rounded-xl p-2.5 text-xs text-amber-700 dark:text-amber-300 space-y-2">
-              <div className="flex items-start gap-1.5 font-medium">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <span>{photoError}</span>
+              <div className="flex items-start justify-between gap-2 font-medium">
+                <div className="flex items-start gap-1.5 min-w-0">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{photoError}</span>
+                </div>
+                {hideModeTabs && stagedPhotos.length === 0 && onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="p-0.5 rounded-md text-amber-700/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-white flex-shrink-0"
+                    title={isVI ? 'Đóng' : 'Close'}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               {needsGeminiKey && (
                 <div className="space-y-1.5 pt-1 border-t border-amber-500/20">
