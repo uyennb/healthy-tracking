@@ -22,6 +22,7 @@ export interface WhoopUser {
 export interface WhoopDailyMetrics {
   date: string; // YYYY-MM-DD
   caloOut: number; // TDEE in kcal
+  steps?: number;
   workoutDuration: number; // seconds
   workoutCalo: number; // kcal
   workoutCount: number;
@@ -248,7 +249,8 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
   for (const wDay of whoopDays) {
     if (!wDay.date) continue;
     // Skip days where WHOOP has zero useful metrics
-    if (wDay.caloOut <= 0 && wDay.workoutDuration <= 0 && wDay.workoutCalo <= 0) continue;
+    const hasStepsMetric = typeof wDay.steps === 'number' && Number.isFinite(wDay.steps) && wDay.steps >= 0;
+    if (wDay.caloOut <= 0 && wDay.workoutDuration <= 0 && wDay.workoutCalo <= 0 && !hasStepsMetric) continue;
 
     const existing = map.get(wDay.date);
     if (existing && existing.deletedAt) continue; // Respect tombstones
@@ -275,6 +277,8 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
           ? mergeExternalSessions(existing.workouts || [], incomingWorkouts)
           : existing.workouts;
       const nextCaloOut = wDay.caloOut > 0 ? wDay.caloOut : existing.caloOut;
+      const nextSteps =
+        hasStepsMetric ? Math.round(Number(wDay.steps)) : existing.steps;
       const nextWorkoutDuration =
         mergedWorkouts && mergedWorkouts.length > 0
           ? mergedWorkouts.reduce((s, w) => s + (w.durationSeconds || 0), 0)
@@ -291,6 +295,7 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
 
       const changed =
         nextCaloOut !== existing.caloOut ||
+        nextSteps !== existing.steps ||
         nextWorkoutDuration !== existing.workoutDuration ||
         nextWorkoutCalo !== existing.workoutCalo ||
         JSON.stringify(mergedWorkouts) !== JSON.stringify(existing.workouts);
@@ -299,6 +304,7 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
         const updated = sanitizeLog({
           ...existing,
           caloOut: nextCaloOut,
+          ...(nextSteps !== undefined ? { steps: nextSteps } : {}),
           tdeeSource: wDay.caloOut > 0 ? 'whoop' : existing.tdeeSource,
           workoutDuration: nextWorkoutDuration,
           workoutCalo: nextWorkoutCalo,
@@ -327,6 +333,7 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
         workoutCalo: wDay.workoutCalo,
         workouts: incomingWorkouts.length > 0 ? incomingWorkouts : undefined,
         caloOut: wDay.caloOut,
+        ...(hasStepsMetric ? { steps: Math.round(Number(wDay.steps)) } : {}),
         tdeeSource: wDay.caloOut > 0 ? 'whoop' : undefined,
         note: sportHint ? `WHOOP: ${sportHint}` : 'WHOOP Sync',
         whoopSyncedAt: nowIso,
@@ -344,7 +351,15 @@ export function applyWhoopMetricsToLogs(whoopDays: WhoopDailyMetrics[]): {
   }
 
   saveLogsWithTombstones(Array.from(map.values()));
-  if (whoopDays.some(d => d.caloOut > 0 || d.workoutDuration > 0 || (d.workouts && d.workouts.length > 0))) {
+  if (
+    whoopDays.some(
+      d =>
+        d.caloOut > 0 ||
+        d.workoutDuration > 0 ||
+        (typeof d.steps === 'number' && d.steps > 0) ||
+        (d.workouts && d.workouts.length > 0)
+    )
+  ) {
     recordConnectedSyncEvent('whoop', nowIso);
   }
   return {

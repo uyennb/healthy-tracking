@@ -952,6 +952,7 @@ async function runAllTests() {
           end: '2026-12-26T15:30:00.000Z',   // 22:30 +07:00 Dec 26
           timezone_offset: '+07:00',
           score: { kilojoule: 8368 }, // 8368 / 4.184 = 2000 kcal
+          step_count: 9432,
         },
       ],
       [
@@ -961,16 +962,28 @@ async function runAllTests() {
           end: '2026-12-26T01:15:00.000Z',   // 45 mins = 2700s
           timezone_offset: '+07:00',
           sport_name: 'Running',
-          score: { kilojoule: 1673.6 }, // 1673.6 / 4.184 = 400 kcal
+          score: { kilojoule: 1673.6, distance_meter: 5420 }, // 1673.6 / 4.184 = 400 kcal, 5.42 km
         },
       ]
     );
     assert.strictEqual(agg.length, 1);
     assert.strictEqual(agg[0].date, '2026-12-26');
     assert.strictEqual(agg[0].caloOut, 2000);
+    assert.strictEqual(agg[0].steps, 9432);
     assert.strictEqual(agg[0].workoutDuration, 2700);
     assert.strictEqual(agg[0].workoutCalo, 400);
+    assert.strictEqual(agg[0].workouts[0].distanceMeters, 5420);
     assert.deepStrictEqual(agg[0].sports, ['Running']);
+
+    const sanitizedStepsLog = sanitizeLog({
+      date: '2026-12-26',
+      caloOut: agg[0].caloOut,
+      steps: agg[0].steps,
+      workouts: agg[0].workouts,
+      tdeeSource: 'whoop',
+    });
+    assert.strictEqual(sanitizedStepsLog?.steps, 9432);
+    assert.strictEqual(sanitizedStepsLog?.workouts?.[0]?.distanceMeters, 5420);
 
     const mockWhoopSecret = 'whoop_secret_test_12345';
     const whoopFetch = async (url: string) => {
@@ -1001,6 +1014,7 @@ async function runAllTests() {
                 end: '2026-12-26T15:30:00.000Z',
                 timezone_offset: '+07:00',
                 score: { kilojoule: 8368 },
+                step_count: 8150,
               },
             ],
           }),
@@ -1071,6 +1085,7 @@ async function runAllTests() {
     assert.strictEqual(wSyncHttp.res.getStatusCode(), 200);
     const syncedDays = wSyncHttp.res.getData().days;
     assert.strictEqual(syncedDays[0].caloOut, 2000);
+    assert.strictEqual(syncedDays[0].steps, 8150);
     assert.strictEqual(syncedDays[0].workoutDuration, 2700);
     assert.strictEqual(syncedDays[0].workoutCalo, 300);
 

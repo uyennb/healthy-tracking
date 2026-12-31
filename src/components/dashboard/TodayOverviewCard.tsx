@@ -38,6 +38,7 @@ import { estimateRealtimeTdee } from '../../utils/tdeeUtils';
 import { getTranslation } from '../../utils/i18n';
 import { WhoopBadgeIcon } from '../common/WhoopBadgeIcon';
 import { MealsDetailModal } from '../meals/MealsDetailModal';
+import { WhoopDetailModal } from './WhoopDetailModal';
 import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS, isEventInsideModalOrExternal } from '../../hooks/useSwipeDownToDismiss';
 
 interface TodayOverviewCardProps {
@@ -918,6 +919,7 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   const [showMealsModal, setShowMealsModal] = useState<boolean>(false);
   const [showGoalsModal, setShowGoalsModal] = useState<boolean>(false);
   const [showCalendarModal, setShowCalendarModal] = useState<boolean>(false);
+  const [showWhoopModal, setShowWhoopModal] = useState<boolean>(false);
   const [now, setNow] = useState<Date>(() => new Date());
 
   // 1:1 Interactive Horizontal Day Carousel State
@@ -1123,6 +1125,12 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
       : dHasSavedTdee
       ? isVI ? 'Tự nhập' : 'Logged'
       : null;
+    const dHasWhoopData = Boolean(
+      dLog?.whoopSyncedAt ||
+        dLog?.tdeeSource === 'whoop' ||
+        (typeof dLog?.steps === 'number' && dLog.steps >= 0) ||
+        dLog?.workouts?.some(w => w.source === 'whoop')
+    );
 
     const radius = 48;
     const circumference = 2 * Math.PI * radius;
@@ -1214,13 +1222,13 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1 flex-shrink-0">
-            {whoopConnected && onRefreshWhoop && !isPreviewPane && (
+            {(whoopConnected || dHasWhoopData) && !isPreviewPane && (
               <button
                 type="button"
-                disabled={isSyncingWhoop}
-                onClick={onRefreshWhoop}
-                className="px-2 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] text-[11px] font-medium flex items-center gap-1 active:scale-95 disabled:opacity-50"
-                title={isVI ? 'Đồng bộ WHOOP' : 'Sync WHOOP'}
+                onClick={() => setShowWhoopModal(true)}
+                className="px-2 py-1.5 rounded-xl glass-btn text-amber-600 dark:text-[#FACC15] text-[11px] font-medium flex items-center gap-1 active:scale-95"
+                title={isVI ? 'Xem chi tiết WHOOP' : 'View WHOOP details'}
+                aria-label={isVI ? 'Xem chi tiết WHOOP' : 'View WHOOP details'}
               >
                 {isSyncingWhoop ? (
                   <RefreshCw className="w-3 h-3 animate-spin" />
@@ -1448,20 +1456,31 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
               </div>
 
               {dTdeeSourceLabel && (
-                <span
-                  title={
-                    isVI
-                      ? 'Tổng TDEE đã bao gồm cả năng lượng tập luyện (không cộng trùng)'
-                      : 'Total TDEE already includes workout burn (not double-counted)'
-                  }
-                  className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border flex-shrink-0 ${
-                    dIsEstTdee
-                      ? 'bg-slate-500/12 text-slate-500 dark:text-slate-300 border-slate-400/25'
-                      : 'bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30'
-                  }`}
-                >
-                  {dTdeeSourceLabel}
-                </span>
+                dTdeeSourceLabel === 'WHOOP' && !isPreviewPane ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowWhoopModal(true)}
+                    title={isVI ? 'Xem chi tiết WHOOP' : 'View WHOOP details'}
+                    className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border flex-shrink-0 bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30 hover:bg-amber-500/25 active:scale-95 transition"
+                  >
+                    {dTdeeSourceLabel}
+                  </button>
+                ) : (
+                  <span
+                    title={
+                      isVI
+                        ? 'Tổng TDEE đã bao gồm cả năng lượng tập luyện (không cộng trùng)'
+                        : 'Total TDEE already includes workout burn (not double-counted)'
+                    }
+                    className={`text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border flex-shrink-0 ${
+                      dIsEstTdee
+                        ? 'bg-slate-500/12 text-slate-500 dark:text-slate-300 border-slate-400/25'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-[#FACC15] border-amber-500/30'
+                    }`}
+                  >
+                    {dTdeeSourceLabel}
+                  </span>
+                )
               )}
             </div>
           </div>
@@ -1557,6 +1576,8 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
   };
 
   const activeDayLog = logs.find(l => l.date === selectedDate && !l.deletedAt);
+  const activeDayBalance = getDayBalanceStatus(selectedDate, activeDayLog, todayStr, profile, now);
+  const activeLiveTdee = estimateRealtimeTdee(profile, activeDayLog?.workoutCalo || 0, now);
   const activeFormattedDate = (() => {
     try {
       return format(parseISO(selectedDate), 'dd/MM/yyyy');
@@ -1671,6 +1692,23 @@ export const TodayOverviewCard: React.FC<TodayOverviewCardProps> = ({
             commitSlideToDate(safeVal, dir * (w + CARD_GAP));
           }}
           onClose={() => setShowCalendarModal(false)}
+        />
+      )}
+
+      {/* WHOOP Daily Summary Modal (Total Calories, Steps, Expandable Workouts) */}
+      {showWhoopModal && (
+        <WhoopDetailModal
+          log={activeDayLog}
+          dateStr={selectedDate}
+          formattedDate={activeFormattedDate}
+          effectiveCaloOut={activeDayBalance.effectiveCaloOut}
+          isEstimatedTdee={activeDayBalance.isEstTdee}
+          timeLabel={activeLiveTdee.timeLabel}
+          whoopConnected={whoopConnected}
+          isSyncingWhoop={isSyncingWhoop}
+          onRefreshWhoop={onRefreshWhoop}
+          language={language}
+          onClose={() => setShowWhoopModal(false)}
         />
       )}
     </>

@@ -223,6 +223,11 @@ export function sanitizeLog(log: any): DailyLog | null {
   const workouts = sanitizeWorkouts(log.workouts);
   const whoopSyncedAt = typeof log.whoopSyncedAt === 'string' ? log.whoopSyncedAt : undefined;
   const caloOut = Math.max(0, Number(log.caloOut) || 0);
+  const rawSteps = log.steps;
+  const steps =
+    rawSteps !== null && rawSteps !== undefined && Number.isFinite(Number(rawSteps)) && Number(rawSteps) >= 0
+      ? Math.round(Number(rawSteps))
+      : undefined;
   const tdeeSource =
     log.tdeeSource === 'whoop' || log.tdeeSource === 'manual' || log.tdeeSource === 'estimated'
       ? log.tdeeSource
@@ -237,6 +242,7 @@ export function sanitizeLog(log: any): DailyLog | null {
     date,
     caloIn: Math.max(0, Number(log.caloIn) || 0),
     caloOut,
+    ...(steps !== undefined ? { steps } : {}),
     protein: Math.max(0, Number(log.protein) || 0),
     carbs: Math.max(0, Number(log.carbs) || 0),
     fats: Math.max(0, Number(log.fats) || 0),

@@ -47,6 +47,7 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
       dayMap.set(date, {
         date,
         caloOut: 0,
+        steps: undefined,
         workoutDuration: 0,
         workoutCalo: 0,
         workoutCount: 0,
@@ -73,6 +74,18 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
       const kcal = Math.round(kj / KJ_PER_KCAL);
       if (kcal > entry.caloOut) {
         entry.caloOut = kcal;
+      }
+    }
+
+    const rawSteps = cycle.step_count ?? cycle.score?.step_count;
+    const parsedSteps =
+      rawSteps !== null && rawSteps !== undefined && Number.isFinite(Number(rawSteps)) && Number(rawSteps) >= 0
+        ? Math.round(Number(rawSteps))
+        : null;
+    if (parsedSteps !== null) {
+      const entry = ensureDay(date);
+      if (entry.steps === undefined || parsedSteps > entry.steps) {
+        entry.steps = parsedSteps;
       }
     }
   }

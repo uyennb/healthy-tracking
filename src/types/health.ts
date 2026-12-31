@@ -125,6 +125,7 @@ export interface DailyLog {
   workoutDuration: number; // seconds
   workoutCalo: number; // kcal
   caloOut: number; // TDEE in kcal
+  steps?: number;
   tdeeSource?: TdeeSource;
   note?: string;
   meals?: MealEntry[];
