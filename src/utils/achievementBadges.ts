@@ -1645,8 +1645,8 @@ export function computePersonalMonthlyRecords(options: {
   const results: PersonalMonthlyRecord[] = [
     {
       key: 'home_cooked',
-      labelVi: 'Tháng tự nấu nhiều nhất',
-      labelEn: 'Most home-cooked meals',
+      labelVi: 'Bữa tự nấu',
+      labelEn: 'Home-cooked',
       criteriaVi: 'Số bữa có món tự nấu.',
       criteriaEn: 'Meals with home-cooked items.',
       value: bestHome?.value ?? 0,
@@ -1659,8 +1659,8 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'balanced_macros',
-      labelVi: 'Tháng có nhiều ngày cân đối nhất',
-      labelEn: 'Most balanced-macro days',
+      labelVi: 'Cân đối chất',
+      labelEn: 'Macro balance',
       criteriaVi: 'Số ngày cả bốn nhóm chất đáp ứng mục tiêu cá nhân.',
       criteriaEn: 'Days meeting all 4 personal macro goals.',
       value: bestBalanced?.value ?? 0,
@@ -1681,8 +1681,8 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'workout_variety',
-      labelVi: 'Tháng vận động đa dạng nhất',
-      labelEn: 'Most varied workouts',
+      labelVi: 'Đa dạng tập',
+      labelEn: 'Workout mix',
       criteriaVi: 'Số loại hình vận động khác nhau.',
       criteriaEn: 'Distinct activity types.',
       value: bestVariety?.value ?? 0,
@@ -1695,8 +1695,8 @@ export function computePersonalMonthlyRecords(options: {
     },
     {
       key: 'complete_days',
-      labelVi: 'Tháng có dữ liệu trọn vẹn nhất',
-      labelEn: 'Most complete-data days',
+      labelVi: 'Ngày trọn vẹn',
+      labelEn: 'Complete days',
       criteriaVi: 'Số ngày có đủ dữ liệu dinh dưỡng và TDEE.',
       criteriaEn: 'Days with complete nutrition & TDEE.',
       value: bestComplete?.value ?? 0,
