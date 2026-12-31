@@ -1481,7 +1481,7 @@ export function App() {
         createPortal(
           <div
             {...MODAL_PORTAL_ISOLATION_PROPS}
-            className="fixed inset-0 z-50 flex items-end justify-center pb-24 px-4 bg-slate-950/55 backdrop-blur-sm animate-fadeIn"
+            className="fixed inset-0 z-50 flex items-end justify-center pb-24 px-4 nf-modal-backdrop backdrop-blur-sm animate-fadeIn"
             onClick={e => {
               if (e.target === e.currentTarget) setIsQuickAddMenuOpen(false);
             }}

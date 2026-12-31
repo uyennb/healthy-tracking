@@ -362,7 +362,15 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       return [{ label: isVI ? 'Buổi hoàn thành' : 'Sessions', value: `${summary.totalWorkoutSessions} ${chain.unitLabel}` }];
     }
     if (id === 'always-moving') {
-      return [{ label: isVI ? 'Ngày vận động' : 'Active days', value: `${summary.activeDaysCount} ${chain.unitLabel}` }];
+      return [
+        {
+          label: isVI ? 'Quãng đường' : 'Distance',
+          value:
+            summary.qualifiedDistanceSessionsCount > 0
+              ? `${summary.walkingRunningDistanceKm} ${chain.unitLabel}`
+              : '—',
+        },
+      ];
     }
     if (id === 'versatile-mover') {
       return [{ label: isVI ? 'Số loại hoạt động' : 'Activity types', value: `${summary.activityTypes.length} ${chain.unitLabel}` }];
@@ -601,6 +609,7 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
         createPortal(
           <div
             ref={allScrollRef}
+            data-nf-dark-portal="true"
             {...allBadgesSwipe.handlers}
             style={{
               ...allBadgesSwipe.swipeStyle,
@@ -796,22 +805,19 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
         createPortal(
           <div
             ref={detailScrollRef}
+            data-nf-dark-portal="true"
             {...detailBadgeSwipe.handlers}
             className="fixed inset-0 z-[80] bg-[#182120] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
             style={{
               ...detailBadgeSwipe.swipeStyle,
-              ['--nf-surface-rgb' as any]:
+              ['--nf-surface-rgb' as any]: '24, 33, 32',
+              backgroundImage: `linear-gradient(180deg, #182120 0px, rgba(24, 33, 32, 0.72) calc(env(safe-area-inset-top, 0px) + 14px), rgba(24, 33, 32, 0) calc(env(safe-area-inset-top, 0px) + 64px)), ${
                 activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked
                   ? (activeChainDetail?.chain.config.tone || activeSpecialDetail?.tone) === 'emerald'
-                    ? '20, 42, 36'
-                    : '29, 34, 25'
-                  : '24, 33, 32',
-              backgroundImage:
-                activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked
-                  ? (activeChainDetail?.chain.config.tone || activeSpecialDetail?.tone) === 'emerald'
-                    ? 'radial-gradient(circle at 50% 18%, rgba(16, 185, 129, 0.28), transparent 56%)'
-                    : 'radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.28), transparent 56%)'
-                  : 'radial-gradient(circle at 50% 18%, rgba(148, 163, 184, 0.14), transparent 52%)',
+                    ? 'radial-gradient(circle at 50% 24%, rgba(16, 185, 129, 0.28), transparent 56%)'
+                    : 'radial-gradient(circle at 50% 24%, rgba(245, 158, 11, 0.28), transparent 56%)'
+                  : 'radial-gradient(circle at 50% 24%, rgba(148, 163, 184, 0.14), transparent 52%)'
+              }`,
             }}
           >
             {/* Immersive Progressive Top Bar (100% transparent at top so radial glow hits notch cleanly; fades in on scroll) */}

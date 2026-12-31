@@ -161,7 +161,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
   const modalContent = (
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 nf-modal-backdrop backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}

@@ -342,7 +342,7 @@ export const GoalsEditModal: React.FC<GoalsEditModalProps> = ({
   const modalNode = (
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
-      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center sm:p-4 nf-modal-backdrop backdrop-blur-md animate-fadeIn"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -759,7 +759,7 @@ const OverviewCalendarModal: React.FC<OverviewCalendarModalProps> = ({
   return createPortal(
     <div
       {...MODAL_PORTAL_ISOLATION_PROPS}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden touch-none"
+      className="fixed inset-0 z-50 nf-modal-backdrop backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn overflow-x-hidden touch-none"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
