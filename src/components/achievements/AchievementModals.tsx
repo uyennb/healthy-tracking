@@ -604,15 +604,17 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
             {...allBadgesSwipe.handlers}
             style={{
               ...allBadgesSwipe.swipeStyle,
-              ['--nf-surface-rgb' as any]: '11, 15, 23',
+              ['--nf-surface-rgb' as any]: '24, 33, 32',
+              backgroundImage:
+                'linear-gradient(180deg, #182120 0px, rgba(24, 33, 32, 0.78) calc(env(safe-area-inset-top, 0px) + 18px), rgba(24, 33, 32, 0) calc(env(safe-area-inset-top, 0px) + 74px)), radial-gradient(circle at 14% calc(env(safe-area-inset-top, 0px) + 150px), rgba(250, 204, 21, 0.08), transparent 44%), radial-gradient(circle at 88% calc(env(safe-area-inset-top, 0px) + 160px), rgba(34, 197, 94, 0.08), transparent 42%)',
             }}
-            className="fixed inset-0 z-[65] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
+            className="fixed inset-0 z-[65] bg-[#182120] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
           >
             <div
               ref={allHeaderRef}
               style={{
                 ['--nf-scrim-extra' as any]: '138px',
-                ['--nf-scrim-opacity' as any]: 'calc(0.45 + var(--nf-fade-p, 0) * 0.55)',
+                ['--nf-scrim-opacity' as any]: 'var(--nf-fade-p, 0)',
               }}
               className="nf-header-shell sticky top-0 z-20 pointer-events-none"
             >
@@ -795,10 +797,15 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
           <div
             ref={detailScrollRef}
             {...detailBadgeSwipe.handlers}
-            className="fixed inset-0 z-[80] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
+            className="fixed inset-0 z-[80] bg-[#182120] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
             style={{
               ...detailBadgeSwipe.swipeStyle,
-              ['--nf-surface-rgb' as any]: '11, 15, 23',
+              ['--nf-surface-rgb' as any]:
+                activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked
+                  ? (activeChainDetail?.chain.config.tone || activeSpecialDetail?.tone) === 'emerald'
+                    ? '20, 42, 36'
+                    : '29, 34, 25'
+                  : '24, 33, 32',
               backgroundImage:
                 activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked
                   ? (activeChainDetail?.chain.config.tone || activeSpecialDetail?.tone) === 'emerald'
