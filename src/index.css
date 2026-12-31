@@ -45,6 +45,14 @@
 }
 
 @layer base {
+  :root {
+    --nf-surface-rgb: 244, 246, 250;
+  }
+
+  html.dark {
+    --nf-surface-rgb: 18, 22, 29;
+  }
+
   html, body {
     overflow-x: hidden;
     max-width: 100vw;
@@ -59,6 +67,7 @@
     overflow-x: hidden;
     max-width: 100vw;
     min-height: 100vh;
+    min-height: 100dvh;
   }
 
   body {
@@ -218,6 +227,89 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Edge-to-edge Immersive Header & Scroll-Fade Masking (WHOOP-inspired principle, NutriFit palette) */
+.nf-header-shell {
+  --nf-scroll-p: 0;
+  --nf-collapse-p: var(--nf-scroll-p, 0);
+  --nf-fade-p: var(--nf-scroll-p, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-header-shell {
+    --nf-collapse-p: 0 !important;
+  }
+}
+
+.nf-top-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px));
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--nf-scrim-opacity, calc(0.32 + var(--nf-fade-p, 0) * 0.68));
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--nf-surface-rgb), 0.99) 0%,
+    rgba(var(--nf-surface-rgb), 0.96) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.48),
+    rgba(var(--nf-surface-rgb), 0.56) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.74),
+    rgba(var(--nf-surface-rgb), 0) 100%
+  );
+  -webkit-backdrop-filter: blur(20px) saturate(1.12);
+  backdrop-filter: blur(20px) saturate(1.12);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.99) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.50),
+    rgba(0, 0, 0, 0.48) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.78),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.99) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.50),
+    rgba(0, 0, 0, 0.48) calc(env(safe-area-inset-top, 0px) + var(--nf-scrim-extra, 96px) * 0.78),
+    transparent 100%
+  );
+  will-change: opacity;
+}
+
+.nf-header-row {
+  transform: translate3d(0, calc(var(--nf-collapse-p, 0) * -2px), 0);
+  will-change: transform;
+}
+
+.nf-header-emblem {
+  transform: scale(calc(1 - var(--nf-collapse-p, 0) * 0.08));
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.nf-header-wordmark {
+  opacity: 1;
+  transform: translate3d(calc(var(--nf-collapse-p, 0) * -2px), 0, 0);
+  will-change: transform;
+}
+
+.nf-header-subtitle {
+  opacity: 1;
+  transform: translate3d(0, calc(var(--nf-collapse-p, 0) * -2px), 0);
+  will-change: transform;
+}
+
+.nf-header-actions {
+  transform: scale(calc(1 - var(--nf-collapse-p, 0) * 0.04));
+  transform-origin: right center;
+  will-change: transform;
+}
+
+/* Soft inner scroll feathering for sheet/modal scroll lists */
+.nf-scroll-feather {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
 }
 
 /* Mobile Landscape specific enhancements (phones rotated horizontally) */

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Language, UserGoals, UserProfile } from '../../types/health';
 import { useModalIsolationLock } from '../../hooks/useSwipeDownToDismiss';
+import { useScrollCollapse } from '../../hooks/useScrollCollapse';
 import {
   BADGE_GROUP_META,
   BadgeGroupId,
@@ -166,6 +167,27 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
   const [showGoalsConfigModal, setShowGoalsConfigModal] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
+
+  const allScrollRef = useRef<HTMLDivElement | null>(null);
+  const detailScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const allHeaderRef = useScrollCollapse<HTMLDivElement>({
+    scrollTargetRef: allScrollRef,
+    collapseDistance: 56,
+    active: showAllModal,
+    syncKey: `${showAllModal}-${filterMode}-${yearFilter}`,
+  });
+
+  const detailHeaderRef = useScrollCollapse<HTMLDivElement>({
+    scrollTargetRef: detailScrollRef,
+    collapseDistance: 56,
+    active: Boolean(selectedDetail),
+    syncKey: selectedDetail
+      ? selectedDetail.kind === 'chain'
+        ? `${selectedDetail.chainId}-${selectedDetail.level}`
+        : selectedDetail.specialId
+      : 'closed',
+  });
 
   useModalIsolationLock(showAllModal || Boolean(selectedDetail));
 
@@ -322,12 +344,18 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
       ];
     }
     if (id === 'complete-day') {
-      return [{ label: isVI ? 'Ngày trọn vẹn' : 'Complete days', value: `${summary.completeDaysCount} ${chain.unitLabel}` }];
+      return [
+        { label: isVI ? 'Tháng đạt' : 'Qualified months', value: `${summary.completeMonthsCount} ${chain.unitLabel}` },
+        {
+          label: isVI ? 'Tháng này' : 'This month',
+          value: `${summary.currentMonthCompleteDays}/${summary.currentMonthDaysInMonth} ${isVI ? 'ngày' : 'days'}`,
+        },
+      ];
     }
     if (id === 'keep-rhythm') {
       return [
-        { label: isVI ? 'Tuần đạt (≥5 ngày)' : 'Qualified weeks', value: `${summary.keepRhythmWeeksCount} ${chain.unitLabel}` },
-        { label: isVI ? 'Tuần hiện tại' : 'Current week', value: `${summary.currentWeekProgressDays}/5 ${isVI ? 'ngày' : 'days'}` },
+        { label: isVI ? 'Tuần đạt' : 'Qualified weeks', value: `${summary.keepRhythmWeeksCount} ${chain.unitLabel}` },
+        { label: isVI ? 'Tuần này' : 'This week', value: `${summary.currentWeekProgressDays}/5 ${isVI ? 'ngày' : 'days'}` },
       ];
     }
     if (id === 'in-the-groove') {
@@ -572,93 +600,107 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            ref={allScrollRef}
             {...allBadgesSwipe.handlers}
-            style={allBadgesSwipe.swipeStyle}
+            style={{
+              ...allBadgesSwipe.swipeStyle,
+              ['--nf-surface-rgb' as any]: '11, 15, 23',
+            }}
             className="fixed inset-0 z-[65] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
           >
-            <div className="sticky top-0 z-10 bg-[#0B0F17]/90 backdrop-blur-xl border-b border-white/[0.08] px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 space-y-2.5">
-              <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={onCloseAllModal}
-                  className="p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
-                  aria-label={isVI ? 'Quay lại' : 'Back'}
-                >
-                  <ChevronLeft className="w-6 h-6" strokeWidth={2} />
-                </button>
-                <div className="text-center">
-                  <h4 className="text-xs font-semibold tracking-[0.16em] uppercase text-white">
-                    {yearFilter
-                      ? isVI
-                        ? `DẤU ẤN NĂM ${yearFilter}`
-                        : `${yearFilter} HIGHLIGHTS`
-                      : isVI
-                      ? 'TẤT CẢ THÀNH TÍCH'
-                      : 'ALL ACHIEVEMENTS'}
-                  </h4>
-                  <p className="text-[10px] text-slate-400 tabular-nums">
-                    {summary.unlockedBaseCount}/{summary.totalCount} {isVI ? 'mốc gốc' : 'base'}
-                    {summary.unlockedExtendedCount > 0
-                      ? ` · +${summary.unlockedExtendedCount} ${isVI ? 'mốc mở rộng' : 'extended'}`
-                      : ''}
-                  </p>
-                </div>
-                <div className="w-9" />
-              </div>
-
-              {yearFilter ? (
+            <div
+              ref={allHeaderRef}
+              style={{
+                ['--nf-scrim-extra' as any]: '138px',
+                ['--nf-scrim-opacity' as any]: 'calc(0.45 + var(--nf-fade-p, 0) * 0.55)',
+              }}
+              className="nf-header-shell sticky top-0 z-20 pointer-events-none"
+            >
+              <div className="nf-top-scrim" aria-hidden="true" />
+              <div className="relative z-10 nf-header-row px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-3 space-y-2.5">
                 <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-amber-400/15 border border-amber-400/35 text-amber-300">
-                    {isVI ? `Đang lọc theo năm ${yearFilter}` : `Filtered by ${yearFilter}`}
-                  </span>
-                  {onClearYearFilter && (
-                    <button
-                      type="button"
-                      onClick={onClearYearFilter}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium bg-white/[0.08] hover:bg-white/[0.14] text-slate-200 transition"
-                    >
-                      <span>{isVI ? 'Xem tất cả thành tích' : 'Show all achievements'}</span>
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={onCloseAllModal}
+                    className="pointer-events-auto p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
+                    aria-label={isVI ? 'Quay lại' : 'Back'}
+                  >
+                    <ChevronLeft className="w-6 h-6" strokeWidth={2} />
+                  </button>
+                  <div className="text-center">
+                    <h4 className="text-xs font-semibold tracking-[0.16em] uppercase text-white">
+                      {yearFilter
+                        ? isVI
+                          ? `DẤU ẤN NĂM ${yearFilter}`
+                          : `${yearFilter} HIGHLIGHTS`
+                        : isVI
+                        ? 'TẤT CẢ THÀNH TÍCH'
+                        : 'ALL ACHIEVEMENTS'}
+                    </h4>
+                    <p className="nf-header-subtitle text-[10px] text-slate-400 tabular-nums">
+                      {summary.unlockedBaseCount}/{summary.totalCount} {isVI ? 'mốc gốc' : 'base'}
+                      {summary.unlockedExtendedCount > 0
+                        ? ` · +${summary.unlockedExtendedCount} ${isVI ? 'mốc mở rộng' : 'extended'}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="w-9" />
                 </div>
-              ) : (
-                <div className="max-w-2xl mx-auto flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                  {(
-                    [
-                      { id: 'all', label: isVI ? 'Tất cả' : 'All' },
-                      {
-                        id: 'unlocked',
-                        label: `${isVI ? 'Đã mở' : 'Unlocked'} (${
-                          summary.unlockedChainsCount + summary.unlockedSpecialCount
-                        })`,
-                      },
-                      { id: 'next', label: `${isVI ? 'Sắp nâng cấp' : 'Up Next'} (${upNextChains.length})` },
-                      { id: 'nutrition', label: BADGE_GROUP_META.nutrition[isVI ? 'labelVi' : 'labelEn'] },
-                      { id: 'habit', label: BADGE_GROUP_META.habit[isVI ? 'labelVi' : 'labelEn'] },
-                      { id: 'workout', label: BADGE_GROUP_META.workout[isVI ? 'labelVi' : 'labelEn'] },
-                      { id: 'kitchen', label: BADGE_GROUP_META.kitchen[isVI ? 'labelVi' : 'labelEn'] },
-                      {
-                        id: 'special',
-                        label: `${isVI ? 'Đặc biệt' : 'Special'} (${summary.unlockedSpecialCount}/11)`,
-                      },
-                    ] as { id: FilterMode; label: string }[]
-                  ).map(tab => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setFilterMode(tab.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
-                        filterMode === tab.id
-                          ? 'glass-btn-primary font-semibold'
-                          : 'bg-white/[0.06] border border-white/10 text-slate-300 font-medium'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+
+                {yearFilter ? (
+                  <div className="pointer-events-auto max-w-2xl mx-auto flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-amber-400/15 border border-amber-400/35 text-amber-300">
+                      {isVI ? `Đang lọc theo năm ${yearFilter}` : `Filtered by ${yearFilter}`}
+                    </span>
+                    {onClearYearFilter && (
+                      <button
+                        type="button"
+                        onClick={onClearYearFilter}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-medium bg-white/[0.08] hover:bg-white/[0.14] text-slate-200 transition"
+                      >
+                        <span>{isVI ? 'Xem tất cả thành tích' : 'Show all achievements'}</span>
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="pointer-events-auto max-w-2xl mx-auto flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                    {(
+                      [
+                        { id: 'all', label: isVI ? 'Tất cả' : 'All' },
+                        {
+                          id: 'unlocked',
+                          label: `${isVI ? 'Đã mở' : 'Unlocked'} (${
+                            summary.unlockedChainsCount + summary.unlockedSpecialCount
+                          })`,
+                        },
+                        { id: 'next', label: `${isVI ? 'Sắp nâng cấp' : 'Up Next'} (${upNextChains.length})` },
+                        { id: 'nutrition', label: BADGE_GROUP_META.nutrition[isVI ? 'labelVi' : 'labelEn'] },
+                        { id: 'habit', label: BADGE_GROUP_META.habit[isVI ? 'labelVi' : 'labelEn'] },
+                        { id: 'workout', label: BADGE_GROUP_META.workout[isVI ? 'labelVi' : 'labelEn'] },
+                        { id: 'kitchen', label: BADGE_GROUP_META.kitchen[isVI ? 'labelVi' : 'labelEn'] },
+                        {
+                          id: 'special',
+                          label: `${isVI ? 'Đặc biệt' : 'Special'} (${summary.unlockedSpecialCount}/11)`,
+                        },
+                      ] as { id: FilterMode; label: string }[]
+                    ).map(tab => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilterMode(tab.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] whitespace-nowrap flex-shrink-0 transition ${
+                          filterMode === tab.id
+                            ? 'glass-btn-primary font-semibold'
+                            : 'bg-white/[0.06] border border-white/10 text-slate-300 font-medium'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="max-w-2xl w-full mx-auto px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-6">
@@ -751,10 +793,12 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            ref={detailScrollRef}
             {...detailBadgeSwipe.handlers}
             className="fixed inset-0 z-[80] bg-[#0B0F17] text-white overflow-y-auto overscroll-contain touch-pan-y animate-fadeIn flex flex-col will-change-transform"
             style={{
               ...detailBadgeSwipe.swipeStyle,
+              ['--nf-surface-rgb' as any]: '11, 15, 23',
               backgroundImage:
                 activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked
                   ? (activeChainDetail?.chain.config.tone || activeSpecialDetail?.tone) === 'emerald'
@@ -763,36 +807,46 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                   : 'radial-gradient(circle at 50% 18%, rgba(148, 163, 184, 0.14), transparent 52%)',
             }}
           >
-            {/* Top Bar */}
-            <div className="sticky top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md bg-[#0B0F17]/40">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectDetail(null);
-                  setExportNote(null);
-                }}
-                className="p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
-                aria-label={isVI ? 'Quay lại' : 'Back'}
-              >
-                <ChevronLeft className="w-6 h-6" strokeWidth={2} />
-              </button>
+            {/* Immersive Progressive Top Bar (100% transparent at top so radial glow hits notch cleanly; fades in on scroll) */}
+            <div
+              ref={detailHeaderRef}
+              style={{
+                ['--nf-scrim-extra' as any]: '96px',
+                ['--nf-scrim-opacity' as any]: 'var(--nf-fade-p, 0)',
+              }}
+              className="nf-header-shell sticky top-0 z-20 pointer-events-none"
+            >
+              <div className="nf-top-scrim" aria-hidden="true" />
+              <div className="relative z-10 nf-header-row flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+0.55rem)] pb-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectDetail(null);
+                    setExportNote(null);
+                  }}
+                  className="pointer-events-auto p-2 -ml-1 rounded-full hover:bg-white/10 active:scale-90 transition text-white"
+                  aria-label={isVI ? 'Quay lại' : 'Back'}
+                >
+                  <ChevronLeft className="w-6 h-6" strokeWidth={2} />
+                </button>
 
-              <span className="text-xs font-semibold tracking-[0.18em] uppercase text-white/90">
-                {isVI ? 'THÀNH TÍCH' : 'ACHIEVEMENT'}
-              </span>
+                <span className="nf-header-wordmark text-xs font-semibold tracking-[0.18em] uppercase text-white/90">
+                  {isVI ? 'THÀNH TÍCH' : 'ACHIEVEMENT'}
+                </span>
 
-              <div className="w-9 flex justify-end">
-                {(activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked) && (
-                  <button
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => handleShareOrDownload(false)}
-                    className="p-2 rounded-full hover:bg-white/10 active:scale-90 transition text-white/85 disabled:opacity-40"
-                    title={isVI ? 'Tải ảnh PNG' : 'Download PNG'}
-                  >
-                    <Download className="w-5 h-5" strokeWidth={1.8} />
-                  </button>
-                )}
+                <div className="w-9 flex justify-end">
+                  {(activeChainDetail?.focusedTier.unlocked || activeSpecialDetail?.unlocked) && (
+                    <button
+                      type="button"
+                      disabled={isExporting}
+                      onClick={() => handleShareOrDownload(false)}
+                      className="pointer-events-auto p-2 rounded-full hover:bg-white/10 active:scale-90 transition text-white/85 disabled:opacity-40"
+                      title={isVI ? 'Tải ảnh PNG' : 'Download PNG'}
+                    >
+                      <Download className="w-5 h-5" strokeWidth={1.8} />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -912,6 +966,57 @@ export const AchievementModals: React.FC<AchievementModalsProps> = ({
                       <p className="text-[11px] text-slate-300 pt-2 border-t border-white/[0.08]">
                         {activeChainDetail.chain.extraContext}
                       </p>
+                    )}
+                    {activeChainDetail.chain.missingHistoryNote && (
+                      <p className="text-[11px] text-amber-200/90 pt-2 border-t border-white/[0.08] text-left leading-relaxed">
+                        {activeChainDetail.chain.missingHistoryNote}
+                      </p>
+                    )}
+                    {activeChainDetail.chain.config.id === 'complete-day' && (
+                      <div className="pt-2 border-t border-white/[0.08] text-left">
+                        {summary.currentMonthMissingClosedDays.length > 0 ? (
+                          <details className="group">
+                            <summary className="cursor-pointer list-none flex items-center justify-between text-[11px] font-medium text-amber-200/90 hover:text-amber-100">
+                              <span>
+                                {isVI
+                                  ? `Còn thiếu ${summary.currentMonthMissingClosedDays.length} ngày đã đóng sổ trong tháng`
+                                  : `${summary.currentMonthMissingClosedDays.length} closed day(s) missing in month`}
+                              </span>
+                              <span className="text-[10px] text-slate-400 group-open:hidden">
+                                {isVI ? 'Xem chi tiết ▾' : 'Details ▾'}
+                              </span>
+                              <span className="text-[10px] text-slate-400 hidden group-open:inline">
+                                {isVI ? 'Thu gọn ▴' : 'Hide ▴'}
+                              </span>
+                            </summary>
+                            <ul className="mt-2 max-h-28 overflow-y-auto space-y-1 pr-1 text-[10.5px] text-slate-300">
+                              {summary.currentMonthMissingClosedDays.slice(0, 12).map(item => (
+                                <li key={item.date} className="flex items-start justify-between gap-2">
+                                  <span className="font-mono text-slate-200 shrink-0">
+                                    {item.date.slice(8, 10)}/{item.date.slice(5, 7)}
+                                  </span>
+                                  <span className="text-right text-slate-400">
+                                    {(isVI ? item.missingItemsVi : item.missingItemsEn).join(', ')}
+                                  </span>
+                                </li>
+                              ))}
+                              {summary.currentMonthMissingClosedDays.length > 12 && (
+                                <li className="text-[10px] text-slate-400 italic">
+                                  {isVI
+                                    ? `+ ${summary.currentMonthMissingClosedDays.length - 12} ngày trước đó chưa đạt đủ 2 điều kiện.`
+                                    : `+ ${summary.currentMonthMissingClosedDays.length - 12} earlier day(s) incomplete.`}
+                                </li>
+                              )}
+                            </ul>
+                          </details>
+                        ) : (
+                          <p className="text-[11px] text-emerald-300/90">
+                            {isVI
+                              ? 'Các ngày đã đóng sổ từ đầu tháng đều đạt trọn vẹn.'
+                              : 'All closed days so far this month are complete.'}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
 

@@ -170,7 +170,7 @@ export const MealsDetailModal: React.FC<MealsDetailModalProps> = ({
         ref={scrollContainerRef}
         style={sheetStyle}
         {...touchHandlers}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-3 animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top,0px)))] sm:max-h-[88vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-3 animate-sheetUp"
       >
         <div
           className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab"

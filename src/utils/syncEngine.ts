@@ -167,12 +167,15 @@ function sanitizeWorkouts(workouts: any): WorkoutSession[] | undefined {
   for (const w of workouts) {
     if (!w || typeof w !== 'object') continue;
     const sportName = String(w.sportName || '').trim() || 'Workout';
+    const rawDist = Number(w.distanceMeters);
+    const distanceMeters = Number.isFinite(rawDist) && rawDist > 0 ? rawDist : undefined;
     cleaned.push({
       id: String(w.id || `wo-${Math.random().toString(36).slice(2, 8)}`),
       sportName,
       ...(typeof w.sportCode === 'string' && w.sportCode ? { sportCode: w.sportCode } : {}),
       durationSeconds: Math.max(0, Math.round(Number(w.durationSeconds) || 0)),
       calories: Math.max(0, Math.round(Number(w.calories) || 0)),
+      ...(distanceMeters !== undefined ? { distanceMeters } : {}),
       source: w.source === 'whoop' || w.source === 'garmin' || w.source === 'import' ? w.source : 'manual',
       ...(typeof w.startedAt === 'string' ? { startedAt: w.startedAt } : {}),
       ...(typeof w.completed === 'boolean' ? { completed: w.completed } : {}),

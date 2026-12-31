@@ -35,14 +35,18 @@ export interface LegacyArchivedBadgeRecord {
   id: string;
   trackId: string;
   level: number;
+  target?: number;
+  unit?: string;
+  definitionVersion?: number;
   title: string;
   unlockedDate?: string;
   archivedAt: string;
 }
 
 export interface AchievementPersistedState {
-  schemaVersion: 2;
+  schemaVersion: number;
   migratedFromLegacyAt?: string;
+  definitionVersions?: Record<string, number>;
   legacyArchivedBadges: LegacyArchivedBadgeRecord[];
   unlocks: Record<string, PersistedAchievementUnlock>;
   events: {
@@ -113,6 +117,48 @@ export function hasExplicitSavedGoals(): boolean {
 export function saveGoals(goals: UserGoals, effectiveFrom?: string, note?: string): void {
   try {
     const normalized: UserGoals = { ...goals, isConfigured: true };
+    // Preserve any pre-existing saved goal snapshot before overwriting GOALS_STORAGE_KEY
+    // when goalHistory was previously empty, so earlier qualified days are not orphaned.
+    const prevRaw = localStorage.getItem(GOALS_STORAGE_KEY);
+    if (prevRaw && getGoalHistory().length === 0) {
+      try {
+        const prevParsed = JSON.parse(prevRaw);
+        const hasPrevGoal =
+          prevParsed &&
+          typeof prevParsed === 'object' &&
+          (prevParsed.isConfigured !== false ||
+            Number(prevParsed.targetProtein) > 0 ||
+            prevParsed.proteinMin !== undefined ||
+            prevParsed.caloInMin !== undefined);
+        if (hasPrevGoal) {
+          const d = new Date();
+          const localToday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const nextEffectiveFrom =
+            effectiveFrom && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) ? effectiveFrom : localToday;
+          const earliestPriorLogDate = getAllStoredLogsWithTombstones()
+            .filter(
+              l =>
+                !l.deletedAt &&
+                l.timestampConfidence !== 'sample' &&
+                /^\d{4}-\d{2}-\d{2}$/.test(l.date) &&
+                l.date < nextEffectiveFrom
+            )
+            .map(l => l.date)
+            .sort()[0];
+          if (earliestPriorLogDate) {
+            recordGoalChange(
+              {
+                ...DEFAULT_GOALS,
+                ...prevParsed,
+                isConfigured: true,
+              },
+              earliestPriorLogDate,
+              'legacy-baseline'
+            );
+          }
+        }
+      } catch {}
+    }
     localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(normalized));
     recordGoalChange(normalized, effectiveFrom, note);
   } catch {}
@@ -131,10 +177,14 @@ export function getStoredAchievementState(): AchievementPersistedState {
     }
     const parsed = JSON.parse(raw);
     return {
-      schemaVersion: 2,
+      schemaVersion: typeof parsed?.schemaVersion === 'number' ? parsed.schemaVersion : 2,
       migratedFromLegacyAt:
         typeof parsed?.migratedFromLegacyAt === 'string'
           ? parsed.migratedFromLegacyAt
+          : undefined,
+      definitionVersions:
+        parsed?.definitionVersions && typeof parsed.definitionVersions === 'object'
+          ? parsed.definitionVersions
           : undefined,
       legacyArchivedBadges: Array.isArray(parsed?.legacyArchivedBadges)
         ? parsed.legacyArchivedBadges
@@ -943,8 +993,8 @@ export function exportLogsToJSON(logs: DailyLog[]): void {
   downloadAnchor.remove();
 }
 
-export function exportFullBackup(logs: DailyLog[], profile: UserProfile): void {
-  const backupObj = {
+export function buildFullBackupPayload(logs: DailyLog[], profile: UserProfile) {
+  return {
     app: 'NutriFit',
     version: '4.1',
     exportDate: new Date().toISOString(),
@@ -955,6 +1005,10 @@ export function exportFullBackup(logs: DailyLog[], profile: UserProfile): void {
     weightHistory: getWeightHistory(),
     achievementState: getStoredAchievementState(),
   };
+}
+
+export function exportFullBackup(logs: DailyLog[], profile: UserProfile): void {
+  const backupObj = buildFullBackupPayload(logs, profile);
   const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupObj, null, 2));
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute('href', dataStr);
@@ -1042,16 +1096,36 @@ export function applyRestoredBackupMetadata(imported: ImportedBackupPayload): vo
           };
         }
       }
+      const mergedArchiveMap = new Map<string, LegacyArchivedBadgeRecord>();
+      for (const a of [
+        ...(Array.isArray(imported.achievementState.legacyArchivedBadges)
+          ? imported.achievementState.legacyArchivedBadges
+          : []),
+        ...current.legacyArchivedBadges,
+      ]) {
+        if (!a || !a.id) continue;
+        const key = `${a.id}:${a.definitionVersion ?? 1}`;
+        if (!mergedArchiveMap.has(key)) mergedArchiveMap.set(key, a);
+      }
+
+      const mergedDefVersions: Record<string, number> = {
+        ...(imported.achievementState.definitionVersions || {}),
+      };
+      for (const [k, v] of Object.entries(current.definitionVersions || {})) {
+        mergedDefVersions[k] = Math.max(mergedDefVersions[k] ?? 0, Number(v) || 0);
+      }
+
       saveAchievementState({
-        schemaVersion: 2,
+        schemaVersion: Math.max(
+          Number(current.schemaVersion) || 2,
+          Number(imported.achievementState.schemaVersion) || 2
+        ),
         migratedFromLegacyAt:
           current.migratedFromLegacyAt || imported.achievementState.migratedFromLegacyAt,
-        legacyArchivedBadges:
-          current.legacyArchivedBadges.length > 0
-            ? current.legacyArchivedBadges
-            : Array.isArray(imported.achievementState.legacyArchivedBadges)
-            ? imported.achievementState.legacyArchivedBadges
-            : [],
+        ...(Object.keys(mergedDefVersions).length > 0
+          ? { definitionVersions: mergedDefVersions }
+          : {}),
+        legacyArchivedBadges: Array.from(mergedArchiveMap.values()),
         unlocks: mergedUnlocks,
         events: {
           ...imported.achievementState.events,

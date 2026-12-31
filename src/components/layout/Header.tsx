@@ -2,6 +2,7 @@ import React from 'react';
 import { RefreshCw, Sun, Moon } from 'lucide-react';
 import { Language } from '../../types/health';
 import { ThemeMode } from '../../utils/themeUtils';
+import { useScrollCollapse } from '../../hooks/useScrollCollapse';
 
 interface HeaderProps {
   language: Language;
@@ -11,6 +12,7 @@ interface HeaderProps {
   hasAppUpdate?: boolean;
   isCheckingUpdate?: boolean;
   onRefreshApp?: () => void;
+  syncKey?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,13 +23,25 @@ export const Header: React.FC<HeaderProps> = ({
   hasAppUpdate = false,
   isCheckingUpdate = false,
   onRefreshApp,
+  syncKey,
 }) => {
+  const headerRef = useScrollCollapse<HTMLElement>({
+    collapseDistance: 64,
+    syncKey,
+  });
+
   return (
-    <header className="sticky top-0 z-30 bg-gradient-to-b from-[#F4F6FA] via-[#F4F6FA]/95 to-[#F4F6FA]/82 dark:from-[#12161D] dark:via-[#12161D]/95 dark:to-[#12161D]/82 backdrop-blur-2xl px-4 pt-[calc(env(safe-area-inset-top,0px)+0.55rem)] pb-2 transition-colors">
-      <div className="app-header-container max-w-4xl mx-auto flex items-center justify-between gap-2">
+    <header
+      ref={headerRef}
+      className="nf-header-shell fixed top-0 left-0 right-0 z-30 pointer-events-none"
+    >
+      {/* Feathered top edge mask + progressive blur scrim blending seamlessly into safe area */}
+      <div className="nf-top-scrim" aria-hidden="true" />
+
+      <div className="relative z-10 nf-header-row app-header-container max-w-4xl mx-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+0.45rem)] pb-2 flex items-center justify-between gap-2">
         {/* Brand Lockup matching Home Screen Icon: 12-lobe Gold Scallop + Ombre Flame with Crisp White Outline */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="relative flex-shrink-0 w-9 h-9 flex items-center justify-center">
+          <div className="nf-header-emblem relative flex-shrink-0 w-9 h-9 flex items-center justify-center">
             <svg viewBox="0 0 64 64" className="w-full h-full drop-shadow-[0_0_8px_rgba(245,158,11,0.35)]" aria-hidden="true">
               <defs>
                 <linearGradient id="hdrGoldBezel" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -71,15 +85,15 @@ export const Header: React.FC<HeaderProps> = ({
               </g>
             </svg>
           </div>
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="nf-header-wordmark flex items-center gap-2 min-w-0">
             <h1 className="font-semibold text-slate-900 dark:text-white text-[17px] tracking-tight leading-none">
               NutriFit
             </h1>
           </div>
         </div>
 
-        {/* Minimalist Utility Controls (frameless to avoid visual box clutter) */}
-        <div className="flex items-center gap-1">
+        {/* Minimalist Utility Controls (frameless, kept interactive & lightly scaled when scrolled) */}
+        <div className="nf-header-actions pointer-events-auto flex items-center gap-1">
           {/* Theme Switcher */}
           <button
             type="button"

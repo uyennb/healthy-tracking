@@ -1,8 +1,15 @@
-import { DailyLog, FoodItem, SyncStatus, UserProfile } from '../types/health';
+import { DailyLog, FoodItem, GoalHistoryRecord, SyncStatus, UserGoals, UserProfile, WeightRecord } from '../types/health';
 import { getCustomFoods, mergeCustomFoods, setCustomFoods } from '../data/foodDatabase';
 import {
+  AchievementPersistedState,
+  applyRestoredBackupMetadata,
   getAllStoredLogsWithTombstones,
+  getGoalHistory,
+  getStoredAchievementState,
+  getStoredGoals,
   getStoredProfile,
+  getWeightHistory,
+  hasExplicitSavedGoals,
   saveLastSyncTime,
   saveLogsWithTombstones,
   saveProfile,
@@ -55,6 +62,10 @@ interface DriveBackupPayload {
   logs: DailyLog[];
   profile: UserProfile;
   customFoods?: FoodItem[];
+  goals?: UserGoals;
+  goalHistory?: GoalHistoryRecord[];
+  weightHistory?: WeightRecord[];
+  achievementState?: AchievementPersistedState;
 }
 
 // Short-lived access token kept strictly in memory
@@ -336,6 +347,14 @@ async function downloadDriveFile(fileId: string): Promise<{
         updatedAt: typeof json.updatedAt === 'string' ? json.updatedAt : new Date().toISOString(),
         logs: cleanLogs,
         profile: json.profile || undefined,
+        customFoods: Array.isArray(json.customFoods) ? json.customFoods : undefined,
+        goals: json.goals && typeof json.goals === 'object' ? json.goals : undefined,
+        goalHistory: Array.isArray(json.goalHistory) ? json.goalHistory : undefined,
+        weightHistory: Array.isArray(json.weightHistory) ? json.weightHistory : undefined,
+        achievementState:
+          json.achievementState && typeof json.achievementState === 'object'
+            ? json.achievementState
+            : undefined,
       },
     };
   } catch {
@@ -512,6 +531,12 @@ export function syncWithGoogleDrive(
         if (Array.isArray(dl.payload.customFoods)) {
           remoteCustomFoods = mergeCustomFoods(remoteCustomFoods, dl.payload.customFoods);
         }
+        applyRestoredBackupMetadata({
+          goals: dl.payload.goals,
+          goalHistory: dl.payload.goalHistory,
+          weightHistory: dl.payload.weightHistory,
+          achievementState: dl.payload.achievementState,
+        });
         if (!remoteUpdatedAt || dl.payload.updatedAt > remoteUpdatedAt) {
           remoteUpdatedAt = dl.payload.updatedAt;
         }
@@ -543,11 +568,15 @@ export function syncWithGoogleDrive(
     if (needsUpload) {
       const uploadRes = await uploadDriveFile(
         {
-          version: 1,
+          version: 2,
           updatedAt: nowIso,
           logs: mergedLogsAll,
           profile: mergedProfile,
           customFoods: mergedCustomFoods,
+          ...(hasExplicitSavedGoals() ? { goals: getStoredGoals() } : {}),
+          goalHistory: getGoalHistory(),
+          weightHistory: getWeightHistory(),
+          achievementState: getStoredAchievementState(),
         },
         primaryFileId
       );
@@ -631,6 +660,12 @@ export function pullFromGoogleDrive(
         if (Array.isArray(dl.payload.customFoods)) {
           remoteCustomFoods = mergeCustomFoods(remoteCustomFoods, dl.payload.customFoods);
         }
+        applyRestoredBackupMetadata({
+          goals: dl.payload.goals,
+          goalHistory: dl.payload.goalHistory,
+          weightHistory: dl.payload.weightHistory,
+          achievementState: dl.payload.achievementState,
+        });
         if (!remoteUpdatedAt || dl.payload.updatedAt > remoteUpdatedAt) {
           remoteUpdatedAt = dl.payload.updatedAt;
         }

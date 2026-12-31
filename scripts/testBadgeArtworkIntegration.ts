@@ -75,7 +75,9 @@ for (const cfg of BADGE_CHAINS) {
     unlocked: false,
   });
   assert.strictEqual(lockedResolved.isLocked, true);
-  assert.strictEqual(lockedResolved.src, getLockedAssetForGroup(cfg.group));
+  const expectedLockedSrc =
+    cfg.id === 'keep-rhythm' ? getLockedAssetForGroup('habit') : getLockedAssetForGroup(cfg.group);
+  assert.strictEqual(lockedResolved.src, expectedLockedSrc);
   assert.strictEqual(lockedResolved.mappingError, undefined);
 
   for (let i = 0; i < cfg.targets.length; i += 1) {
@@ -130,7 +132,8 @@ assert.strictEqual(verifiedSpecials, 11, 'Must verify all 11 special badges');
 
 // 4. Verify live achievement evaluation + unlock state update & "Vào guồng" thresholds
 const inTheGroove = BADGE_CHAINS.find(c => c.id === 'in-the-groove');
-assert.deepStrictEqual(inTheGroove?.targets, [1, 3, 5, 10, 20, 35]);
+assert.deepStrictEqual(inTheGroove?.targets, [5, 10, 20, 35, 50, 75]);
+assert.deepStrictEqual(inTheGroove?.extendedTargets, [100, 150, 200, 300, 500, 750, 1000]);
 
 const evalZero = evaluateBadges({
   logs: [],
@@ -149,11 +152,63 @@ assert.strictEqual(
   getLockedAssetForGroup('workout')
 );
 
-// Simulate 3 valid workout sessions -> unlocks Vào guồng Level 2 (threshold 3) and Bước đầu tiên
+// Simulate 3 valid workout sessions -> unlocks Bước đầu tiên, NOT Vào guồng Lv1 (starts at 5)
+const threeWorkoutLogs = [
+  {
+    date: '2026-12-27',
+    caloIn: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    fiber: 0,
+    caloOut: 2200,
+    workoutDuration: 30,
+    workouts: [{ id: 'w1', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' as const }],
+  },
+  {
+    date: '2026-12-28',
+    caloIn: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    fiber: 0,
+    caloOut: 2300,
+    workoutDuration: 40,
+    workouts: [{ id: 'w2', sportName: 'Cycling', durationSeconds: 2400, calories: 300, source: 'manual' as const }],
+  },
+  {
+    date: '2026-12-29',
+    caloIn: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    fiber: 0,
+    caloOut: 2150,
+    workoutDuration: 25,
+    workouts: [{ id: 'w3', sportName: 'Walking', durationSeconds: 1500, calories: 120, source: 'manual' as const }],
+  },
+];
 const evalThreeWorkouts = evaluateBadges({
+  logs: threeWorkoutLogs,
+  persistState: false,
+  todayStr: '2026-12-30',
+});
+const grooveThree = evalThreeWorkouts.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(grooveThree.highestUnlockedLevel, 0);
+assert.strictEqual(grooveThree.nextTier?.target, 5);
+const firstStep = evalThreeWorkouts.specialBadges.find(s => s.id === 'special-first-step')!;
+assert.strictEqual(firstStep.unlocked, true);
+assert.strictEqual(
+  resolveSpecialBadgeArtwork({ specialId: firstStep.id, unlocked: firstStep.unlocked }).src,
+  '/badges/optical-glass/special/buoc-dau-tien.webp'
+);
+
+// 5 workouts -> unlocks Vào guồng Level 1 (threshold 5)
+const evalFiveWorkouts = evaluateBadges({
   logs: [
+    ...threeWorkoutLogs,
     {
-      date: '2026-12-27',
+      date: '2026-12-25',
       caloIn: 0,
       protein: 0,
       carbs: 0,
@@ -161,45 +216,29 @@ const evalThreeWorkouts = evaluateBadges({
       fiber: 0,
       caloOut: 2200,
       workoutDuration: 30,
-      workouts: [{ id: 'w1', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' }],
+      workouts: [{ id: 'w4', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' as const }],
     },
     {
-      date: '2026-12-28',
+      date: '2026-12-26',
       caloIn: 0,
       protein: 0,
       carbs: 0,
       fats: 0,
       fiber: 0,
-      caloOut: 2300,
-      workoutDuration: 40,
-      workouts: [{ id: 'w2', sportName: 'Cycling', durationSeconds: 2400, calories: 300, source: 'manual' }],
-    },
-    {
-      date: '2026-12-29',
-      caloIn: 0,
-      protein: 0,
-      carbs: 0,
-      fats: 0,
-      fiber: 0,
-      caloOut: 2150,
-      workoutDuration: 25,
-      workouts: [{ id: 'w3', sportName: 'Walking', durationSeconds: 1500, calories: 120, source: 'manual' }],
+      caloOut: 2200,
+      workoutDuration: 30,
+      workouts: [{ id: 'w5', sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' as const }],
     },
   ],
   persistState: false,
   todayStr: '2026-12-30',
 });
-const grooveThree = evalThreeWorkouts.chains.find(c => c.config.id === 'in-the-groove')!;
-assert.strictEqual(grooveThree.highestUnlockedLevel, 2);
+const grooveFive = evalFiveWorkouts.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(grooveFive.highestUnlockedLevel, 1);
+assert.strictEqual(grooveFive.highestUnlockedMilestone, 5);
 assert.strictEqual(
-  resolveAchievementBadgeArtwork(grooveThree.currentBadge).src,
-  '/badges/optical-glass/activity/vao-guong/level-02.webp'
-);
-const firstStep = evalThreeWorkouts.specialBadges.find(s => s.id === 'special-first-step')!;
-assert.strictEqual(firstStep.unlocked, true);
-assert.strictEqual(
-  resolveSpecialBadgeArtwork({ specialId: firstStep.id, unlocked: firstStep.unlocked }).src,
-  '/badges/optical-glass/special/buoc-dau-tien.webp'
+  resolveAchievementBadgeArtwork(grooveFive.currentBadge).src,
+  '/badges/optical-glass/activity/vao-guong/level-01.webp'
 );
 
 // 5. Verify Barlow Condensed Bold Position A layout math & 83-session extended milestone case
@@ -225,7 +264,7 @@ for (const bad of ['', 'NaN', '100 buổi', '<script>', '3e5', 'undefined', '1,'
 }
 assert.ok(getMilestoneOverlayLayout('1000').fontSize < getMilestoneOverlayLayout('100').fontSize);
 
-// 83 sessions for "Vào guồng": base 1..6 unlocked, 50 & 75 extended unlocked, 100 next locked at 83%
+// 83 sessions for "Vào guồng": base 1..6 (5,10,20,35,50,75) unlocked WITHOUT extended overlay, 100 next locked extended at 83%
 const logs83 = Array.from({ length: 83 }, (_, idx) => {
   const d = new Date(Date.UTC(2026, 7, 1 + idx));
   const date = d.toISOString().slice(0, 10);
@@ -248,19 +287,61 @@ const eval83 = evaluateBadges({
 });
 const groove83 = eval83.chains.find(c => c.config.id === 'in-the-groove')!;
 assert.strictEqual(groove83.baseUnlockedCount, 6);
-assert.strictEqual(groove83.extendedUnlockedCount, 2);
+assert.strictEqual(groove83.extendedUnlockedCount, 0);
 assert.strictEqual(groove83.highestUnlockedMilestone, 75);
 assert.strictEqual(groove83.nextTier?.target, 100);
 assert.strictEqual(groove83.nextTier?.unlocked, false);
 assert.strictEqual(groove83.nextTier?.isExtended, true);
 assert.strictEqual(groove83.nextTier?.progressPct, 83);
+assert.strictEqual(groove83.tiers.find(t => t.target === 50)?.isExtended, false);
+assert.strictEqual(groove83.tiers.find(t => t.target === 75)?.isExtended, false);
 assert.strictEqual(
   resolveAchievementBadgeArtwork(groove83.tiers.find(t => t.target === 50)!).src,
+  '/badges/optical-glass/activity/vao-guong/level-05.webp'
+);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(groove83.tiers.find(t => t.target === 75)!).src,
   '/badges/optical-glass/activity/vao-guong/level-06.webp'
 );
 assert.strictEqual(
   resolveAchievementBadgeArtwork(groove83.nextTier!).src,
   '/badges/optical-glass/locked/activity.webp'
+);
+
+// 175 sessions for "Vào guồng": 100 & 150 unlocked extended tiers, 200 next locked extended
+const logs175 = Array.from({ length: 175 }, (_, idx) => {
+  const d = new Date(Date.UTC(2026, 4, 1 + idx));
+  const date = d.toISOString().slice(0, 10);
+  return {
+    date,
+    caloIn: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    fiber: 0,
+    caloOut: 2200,
+    workoutDuration: 30,
+    workouts: [{ id: `w175-${idx}`, sportName: 'Running', durationSeconds: 1800, calories: 250, source: 'manual' as const }],
+  };
+});
+const eval175 = evaluateBadges({
+  logs: logs175,
+  persistState: false,
+  todayStr: '2026-12-30',
+});
+const groove175 = eval175.chains.find(c => c.config.id === 'in-the-groove')!;
+assert.strictEqual(groove175.baseUnlockedCount, 6);
+assert.strictEqual(groove175.extendedUnlockedCount, 2);
+assert.strictEqual(groove175.highestUnlockedMilestone, 150);
+assert.strictEqual(groove175.nextTier?.target, 200);
+assert.strictEqual(groove175.nextTier?.isExtended, true);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(groove175.tiers.find(t => t.target === 100)!).src,
+  '/badges/optical-glass/activity/vao-guong/level-06.webp'
+);
+assert.strictEqual(
+  resolveAchievementBadgeArtwork(groove175.tiers.find(t => t.target === 150)!).src,
+  '/badges/optical-glass/activity/vao-guong/level-06.webp'
 );
 // Chain without extended milestones stays strictly capped without extended tiers
 const versatile83 = eval83.chains.find(c => c.config.id === 'versatile-mover')!;

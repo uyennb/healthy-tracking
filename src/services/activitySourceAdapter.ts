@@ -8,6 +8,7 @@ export interface ExternalActivityInput {
   durationSeconds?: number;
   kilojoules?: number;
   calories?: number;
+  distanceMeters?: number;
   startedAt?: string;
   note?: string;
 }
@@ -108,6 +109,11 @@ export function normalizeActivitySourceRecord(input: ExternalActivityInput): Wor
     sportName: (input.sportName || 'Workout').trim(),
     durationSeconds: safeDuration,
     calories: safeCalories,
+    ...(typeof input.distanceMeters === 'number' &&
+    Number.isFinite(input.distanceMeters) &&
+    input.distanceMeters > 0
+      ? { distanceMeters: input.distanceMeters }
+      : {}),
     source: mappedSource,
     startedAt: input.startedAt,
     note: input.note?.trim() || undefined,

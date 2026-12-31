@@ -99,6 +99,7 @@ export interface WorkoutSession {
   sportCode?: string;
   durationSeconds: number;
   calories: number;
+  distanceMeters?: number;
   source?: 'whoop' | 'manual' | 'garmin' | 'import';
   startedAt?: string;
   completed?: boolean;

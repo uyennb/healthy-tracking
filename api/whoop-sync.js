@@ -87,6 +87,9 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
     const durationSec = Math.max(0, Math.round((endMs - startMs) / 1000));
     const kj = Number(w.score?.kilojoule) || 0;
     const burnKcal = kj > 0 ? Math.round(kj / KJ_PER_KCAL) : 0;
+    const rawDistMeters = Number(w.score?.distance_meter);
+    const distanceMeters =
+      Number.isFinite(rawDistMeters) && rawDistMeters > 0 ? rawDistMeters : undefined;
 
     const entry = ensureDay(date);
     entry.workoutDuration += durationSec;
@@ -103,6 +106,7 @@ export function aggregateWhoopRecords(cycles = [], workouts = []) {
           sportName: w.sport_name || 'Workout',
           durationSeconds: durationSec,
           calories: burnKcal,
+          ...(distanceMeters !== undefined ? { distanceMeters } : {}),
           source: 'whoop',
           startedAt: w.start,
           completed: true,

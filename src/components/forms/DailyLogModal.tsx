@@ -810,7 +810,7 @@ export const DailyLogModal: React.FC<DailyLogModalProps> = ({
         ref={scrollContainerRef}
         style={sheetStyle}
         {...touchHandlers}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-5 relative max-h-[92vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-5 relative max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px)))] sm:max-h-[92vh] overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain animate-sheetUp"
       >
         {/* Mobile iOS Drag Handle */}
         <div

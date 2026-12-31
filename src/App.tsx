@@ -54,6 +54,8 @@ import {
   getLastSyncTime,
   saveLastSyncTime,
   recordAnalystCompletedMonthEvent,
+  applyRestoredBackupMetadata,
+  ImportedBackupPayload,
 } from './utils/storageUtils';
 import {
   filterLogsByDateRange,
@@ -753,11 +755,20 @@ export function App() {
     pushActiveCloudSync();
   };
 
-  const handleImportLogs = (imported: DailyLog[], importedProfile?: UserProfile) => {
+  const handleImportLogs = (
+    imported: DailyLog[],
+    importedProfile?: UserProfile,
+    backupPayload?: ImportedBackupPayload
+  ) => {
     const allStored = getAllStoredLogsWithTombstones();
     const merged = mergeLogsConflictSafe(allStored, imported);
     saveLogsWithTombstones(merged);
     setLogs(merged.filter(l => !l.deletedAt));
+
+    if (backupPayload) {
+      applyRestoredBackupMetadata(backupPayload);
+      setGoals(getStoredGoals());
+    }
 
     let nextProfile = profile;
     if (importedProfile) {
@@ -858,6 +869,7 @@ export function App() {
     if (data.user) setGdriveUser(data.user);
     setLogs(data.logs.filter(l => !l.deletedAt));
     if (data.profile) setProfile(data.profile);
+    setGoals(getStoredGoals());
     setSyncStatus('synced');
     if (data.updatedAt) setLastSyncTime(data.updatedAt);
   };
@@ -1358,15 +1370,15 @@ export function App() {
     : 'none';
 
   return (
-    <div className="min-h-screen app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors overflow-x-clip">
+    <div className="min-h-[100dvh] app-atmospheric-bg text-slate-900 dark:text-slate-100 pb-24 transition-colors overflow-x-clip">
       {/* Toast Notification Banner */}
       {toastMsg && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 glass-card text-amber-700 dark:text-[#FACC15] font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
+        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+3.75rem)] left-1/2 -translate-x-1/2 z-50 glass-card text-amber-700 dark:text-[#FACC15] font-semibold text-xs px-4 py-2.5 rounded-2xl animate-fadeIn flex items-center gap-2">
           <span>{toastMsg}</span>
         </div>
       )}
 
-      {/* Top Mobile Header (Deduplicated: Sync is in Profile, Profile is in BottomNav) */}
+      {/* Edge-to-Edge Immersive Collapsing Header */}
       <Header
         language={language}
         onChangeLanguage={handleChangeLanguage}
@@ -1375,10 +1387,11 @@ export function App() {
         hasAppUpdate={hasAppUpdate}
         isCheckingUpdate={isCheckingUpdate}
         onRefreshApp={handleRefreshApp}
+        syncKey={activeTab}
       />
 
       {hasAppUpdate && (
-        <div className="bg-amber-400/90 dark:bg-amber-400 text-slate-950 px-4 py-2 backdrop-blur-md">
+        <div className="mt-[calc(env(safe-area-inset-top,0px)+3.5rem)] bg-amber-400/90 dark:bg-amber-400 text-slate-950 px-4 py-2 backdrop-blur-md">
           <div className="max-w-xl mx-auto flex items-center justify-between gap-2 text-xs font-semibold">
             <span>
               {language === 'vi'
@@ -1406,14 +1419,18 @@ export function App() {
           tabSwipeRef.current = null;
           if (tabDragPx !== 0) settleTabCancel();
         }}
-        className={`app-main-container relative mx-auto pt-4 min-h-[calc(100vh-8rem)] touch-pan-y overflow-x-clip transition-[max-width] duration-200 ${
+        className={`app-main-container relative mx-auto ${
+          hasAppUpdate ? 'pt-4' : 'pt-[calc(env(safe-area-inset-top,0px)+3.65rem)]'
+        } min-h-[calc(100vh-8rem)] touch-pan-y overflow-x-clip transition-[max-width] duration-200 ${
           activeTab === 'table' || activeTab === 'charts' ? 'max-w-5xl' : 'max-w-xl'
         }`}
       >
         {/* Previous Tab Pane (slides in from left) */}
         {showPrevNeighbor && prevNeighborTab && (
           <div
-            className="absolute inset-x-0 top-4 w-full px-3.5 pointer-events-none will-change-transform"
+            className={`absolute inset-x-0 ${
+              hasAppUpdate ? 'top-4' : 'top-[calc(env(safe-area-inset-top,0px)+3.65rem)]'
+            } w-full px-3.5 pointer-events-none will-change-transform`}
             style={{
               transform: `translate3d(${tabDragPx - tabViewportWidth}px, 0, 0)`,
               transition: tabSlideTransition,
@@ -1437,7 +1454,9 @@ export function App() {
         {/* Next Tab Pane (slides in from right) */}
         {showNextNeighbor && nextNeighborTab && (
           <div
-            className="absolute inset-x-0 top-4 w-full px-3.5 pointer-events-none will-change-transform"
+            className={`absolute inset-x-0 ${
+              hasAppUpdate ? 'top-4' : 'top-[calc(env(safe-area-inset-top,0px)+3.65rem)]'
+            } w-full px-3.5 pointer-events-none will-change-transform`}
             style={{
               transform: `translate3d(${tabDragPx + tabViewportWidth}px, 0, 0)`,
               transition: tabSlideTransition,

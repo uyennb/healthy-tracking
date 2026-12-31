@@ -276,22 +276,22 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     iconKey: 'check-circle',
     titleVi: 'Trọn vẹn',
     titleEn: 'Complete Day',
-    unitVi: 'ngày',
-    unitEn: 'days',
-    shortDescVi: 'Đủ dinh dưỡng và TDEE cả ngày.',
-    shortDescEn: 'Complete nutrition & full-day TDEE.',
+    unitVi: 'tháng',
+    unitEn: 'months',
+    shortDescVi: 'Đầy đủ dữ liệu dinh dưỡng và tiêu hao mỗi ngày trong tháng.',
+    shortDescEn: 'Complete nutrition & full-day TDEE every day of the month.',
     criteriaDetailVi:
-      'Ngày đã kết thúc có đầy đủ dinh dưỡng hợp lệ (calo, P, C, F, xơ) và dữ liệu TDEE cả ngày hợp lệ từ WHOOP hoặc nhập tay (kể cả ngày nghỉ không tập).',
+      'Mỗi tháng lịch đã kết thúc có 100% tất cả các ngày (28–31 ngày) đều đủ dinh dưỡng hợp lệ (calo, P, C, F, xơ) và TDEE cả ngày hợp lệ từ WHOOP hoặc nhập tay (kể cả ngày nghỉ không tập).',
     criteriaDetailEn:
-      'Completed day with valid full nutrition metrics and valid full-day TDEE from WHOOP or manual log (rest days included).',
-    targets: [3, 7, 14, 30, 60, 120],
-    extendedTargets: [180, 250, 365, 500, 1000],
-    continuationStep: 500,
+      'Each completed calendar month where 100% of days (28–31 days) have complete nutrition metrics and valid full-day TDEE from WHOOP or manual log (rest days included).',
+    targets: [1, 2, 3, 6, 9, 12],
+    extendedTargets: [18, 24, 36, 48, 60],
+    continuationStep: 12,
     requiresClosedDay: true,
   },
   {
     id: 'keep-rhythm',
-    group: 'habit',
+    group: 'workout',
     shape: 'scallop',
     tone: 'emerald',
     iconKey: 'repeat',
@@ -299,19 +299,19 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
     titleEn: 'Weekly Rhythm',
     unitVi: 'tuần',
     unitEn: 'weeks',
-    shortDescVi: 'Ghi nhật ký tối thiểu 5 ngày/tuần.',
-    shortDescEn: 'Log nutrition at least 5 days/week.',
+    shortDescVi: 'Tập luyện ít nhất 5 ngày trong tuần.',
+    shortDescEn: 'Work out at least 5 days per week.',
     criteriaDetailVi:
-      'Mỗi tuần Thứ Hai–Chủ nhật đã kết thúc có ít nhất 5 ngày khác nhau ghi nhận dinh dưỡng hợp lệ được tính +1 tuần.',
+      'Mỗi tuần Thứ Hai–Chủ nhật đã kết thúc có ít nhất 5 ngày khác nhau ghi nhận buổi vận động hợp lệ được tính +1 tuần (nhiều buổi cùng ngày vẫn tính 1 ngày; không tính từ nhật ký dinh dưỡng cũ).',
     criteriaDetailEn:
-      'Each completed Monday–Sunday week with valid nutrition logs on at least 5 distinct days counts as 1 week.',
+      'Each completed Monday–Sunday week with valid workouts on at least 5 distinct days counts as 1 week (multiple sessions on one day count once).',
     targets: [1, 2, 4, 8, 12, 24],
     extendedTargets: [36, 52, 78, 104, 156, 260],
     continuationStep: 52,
     requiresClosedDay: true,
   },
 
-  // C. Vận động và tập luyện (22 levels across 4 chains)
+  // C. Vận động và tập luyện (moved Giữ nhịp here -> 5 chains in workout)
   {
     id: 'in-the-groove',
     group: 'workout',
@@ -328,8 +328,8 @@ export const BADGE_CHAINS: readonly BadgeChainConfig[] = [
       'Tổng số buổi vận động hợp lệ đã hoàn thành (có thời lượng dương, đã chống trùng giữa các nguồn). Không yêu cầu thời lượng tối thiểu hay kcal.',
     criteriaDetailEn:
       'Total valid completed workout sessions (positive duration, deduplicated across sources). No minimum duration or kcal rule.',
-    targets: [1, 3, 5, 10, 20, 35],
-    extendedTargets: [50, 75, 100, 150, 200, 300, 500, 750, 1000],
+    targets: [5, 10, 20, 35, 50, 75],
+    extendedTargets: [100, 150, 200, 300, 500, 750, 1000],
     continuationStep: 250,
     requiresClosedDay: false,
   },
@@ -578,6 +578,39 @@ export const SPECIAL_BADGES: readonly SpecialBadgeConfig[] = [
   ...b,
   shape: (b.id === 'special-complete-collection' ? 'hexagon' : b.shape) as WhoopBadgeShape,
 })) as readonly SpecialBadgeConfig[];
+
+export const CHAIN_DEFINITION_VERSIONS: Record<string, number> = {
+  'target-hit': 1,
+  'perfect-balance': 1,
+  'protein-foundation': 1,
+  'daily-mark': 1,
+  'complete-day': 2, // v2: 100% complete calendar months
+  'keep-rhythm': 2, // v2: >=5 workout days/week in workout group
+  'in-the-groove': 2, // v2: [5, 10, 20, 35, 50, 75] base tiers
+  'always-moving': 1,
+  'versatile-mover': 1,
+  'long-distance': 1,
+  'head-chef': 1,
+  'flavor-library': 1,
+};
+
+/**
+ * Approved specification for "Dấu chân" (Footprint) pending distance data availability approval.
+ * Not activated in production registry until distance data source strategy is approved.
+ */
+export const FOOTPRINT_PROPOSED_CONFIG = {
+  id: 'always-moving',
+  titleVi: 'Dấu chân',
+  titleEn: 'Footprint',
+  group: 'workout' as BadgeGroupId,
+  unitVi: 'km',
+  unitEn: 'km',
+  shortDescVi: 'Tích lũy quãng đường đi bộ và chạy bộ.',
+  shortDescEn: 'Accumulate walking and running distance.',
+  targets: [25, 50, 100, 250, 500, 1000] as const,
+  extendedTargets: [1500, 2000, 3000, 5000] as const,
+  continuationStep: 1000,
+};
 
 /**
  * Legacy -> New Chain mapping table for transparent migration and reference.

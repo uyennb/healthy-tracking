@@ -233,7 +233,7 @@ export const WorkoutLogModal: React.FC<WorkoutLogModalProps> = ({
         style={sheetStyle}
         {...touchHandlers}
         onSubmit={handleSaveDay}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-5 max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-5 max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px)))] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y space-y-4 animate-sheetUp"
       >
         <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto sm:hidden cursor-grab" />
 

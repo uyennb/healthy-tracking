@@ -15,6 +15,7 @@ import {
   BadgeChainConfig,
   BadgeGroupId,
   BadgeIconKey,
+  CHAIN_DEFINITION_VERSIONS,
   NormalizedActivityCode,
   SPECIAL_BADGES,
   buildChainTargetList,
@@ -36,6 +37,7 @@ import { getCustomFoods } from '../data/foodDatabase';
 import {
   AchievementPersistedState,
   DEFAULT_GOALS,
+  PersistedAchievementUnlock,
   getGoalHistory,
   getStoredAchievementState,
   hasExplicitSavedGoals,
@@ -102,6 +104,7 @@ export interface ChainEvaluationSummary {
   baseTiers: AchievementBadge[];
   extendedTiers: AchievementBadge[];
   extraContext?: string;
+  missingHistoryNote?: string;
 }
 
 export interface SpecialBadgeEvaluation {
@@ -145,6 +148,14 @@ export interface AchievementSummary {
   proteinFoundationDays: number;
   dailyMarkDays: number;
   completeDaysCount: number;
+  completeMonthsCount: number;
+  currentMonthCompleteDays: number;
+  currentMonthDaysInMonth: number;
+  currentMonthMissingClosedDays: Array<{
+    date: string;
+    missingItemsVi: string[];
+    missingItemsEn: string[];
+  }>;
   keepRhythmWeeksCount: number;
   currentWeekProgressDays: number;
   totalWorkoutSessions: number;
@@ -238,6 +249,7 @@ export interface DeduplicatedWorkoutRecord {
   date: string;
   durationSeconds: number;
   calories: number;
+  distanceMeters?: number;
   source: NonNullable<WorkoutSession['source']>;
   sportCode: NormalizedActivityCode | null;
   sportCodes: NormalizedActivityCode[];
@@ -278,6 +290,8 @@ function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWor
       const sportCode = sportCodes[0] || normalizeActivityType(session.sportName, session.sportCode);
       const source = session.source || 'manual';
       const calories = Math.max(0, Math.round(Number(session.calories) || 0));
+      const rawDist = Number(session.distanceMeters);
+      const distanceMeters = Number.isFinite(rawDist) && rawDist > 0 ? rawDist : undefined;
 
       if (id && byId.has(id)) continue;
 
@@ -296,6 +310,7 @@ function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWor
         date: log.date,
         durationSeconds: dur,
         calories,
+        ...(distanceMeters !== undefined ? { distanceMeters } : {}),
         source,
         sportCode,
         sportCodes,
@@ -305,6 +320,48 @@ function extractDeduplicatedWorkouts(uniqueLogsAsc: DailyLog[]): DeduplicatedWor
   }
 
   return Array.from(byId.values());
+}
+
+/**
+ * Pure distance aggregation utility for "Dấu chân" (Footprint).
+ * Only sums verified positive distanceMeters on canonical walking/running sessions,
+ * ignoring cycling, swimming, unknown, multisport, or missing/null distances.
+ */
+export function computeWalkingRunningDistanceMeters(logs: DailyLog[]): {
+  totalMeters: number;
+  exactKm: number;
+  totalKm: number;
+  qualifiedSessionsCount: number;
+  missingDistanceSessionsCount: number;
+} {
+  const { validLogsAsc } = filterUniqueValidDailyLogs(logs);
+  const deduped = extractDeduplicatedWorkouts(validLogsAsc);
+  let totalMeters = 0;
+  let qualifiedSessionsCount = 0;
+  let missingDistanceSessionsCount = 0;
+
+  for (const w of deduped) {
+    const codes = w.sportCodes.length > 0 ? w.sportCodes : w.sportCode ? [w.sportCode] : [];
+    const isPureWalkOrRun =
+      codes.length > 0 && codes.every(c => c === 'walking' || c === 'running');
+    if (!isPureWalkOrRun) continue;
+
+    if (typeof w.distanceMeters === 'number' && Number.isFinite(w.distanceMeters) && w.distanceMeters > 0) {
+      totalMeters += w.distanceMeters;
+      qualifiedSessionsCount += 1;
+    } else {
+      missingDistanceSessionsCount += 1;
+    }
+  }
+
+  const exactKm = totalMeters / 1000;
+  return {
+    totalMeters,
+    exactKm,
+    totalKm: Math.floor(exactKm * 10) / 10,
+    qualifiedSessionsCount,
+    missingDistanceSessionsCount,
+  };
 }
 
 function deduplicateCustomLibraryItems(items: FoodItem[]): FoodItem[] {
@@ -408,6 +465,235 @@ function getMondayWeekRange(dateStr: string): { weekStart: string; weekEnd: stri
   };
 }
 
+function evaluateCalendarMonthsCompleteness(
+  uniqueLogsAsc: DailyLog[],
+  todayLocalStr: string
+): {
+  completeMonthDates: string[];
+  currentMonthCompleteDays: number;
+  currentMonthDaysInMonth: number;
+  currentMonthMissingClosedDays: Array<{
+    date: string;
+    missingItemsVi: string[];
+    missingItemsEn: string[];
+  }>;
+} {
+  const logsByDate = new Map<string, DailyLog>();
+  for (const log of uniqueLogsAsc) {
+    logsByDate.set(log.date, log);
+  }
+
+  const currentMonthKey = todayLocalStr.slice(0, 7);
+  const monthKeysSet = new Set<string>([currentMonthKey]);
+  for (const log of uniqueLogsAsc) {
+    monthKeysSet.add(log.date.slice(0, 7));
+  }
+  const sortedMonths = Array.from(monthKeysSet).sort();
+
+  const completeMonthDates: string[] = [];
+  let currentMonthCompleteDays = 0;
+  let currentMonthDaysInMonth = 30;
+  const currentMonthMissingClosedDays: Array<{
+    date: string;
+    missingItemsVi: string[];
+    missingItemsEn: string[];
+  }> = [];
+
+  for (const monthKey of sortedMonths) {
+    const [yStr, mStr] = monthKey.split('-');
+    const year = Number(yStr);
+    const month = Number(mStr);
+    if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) continue;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const monthEndStr = `${monthKey}-${String(daysInMonth).padStart(2, '0')}`;
+
+    if (monthKey === currentMonthKey) {
+      currentMonthDaysInMonth = daysInMonth;
+      for (let d = 1; d <= daysInMonth; d += 1) {
+        const dateStr = `${monthKey}-${String(d).padStart(2, '0')}`;
+        if (dateStr >= todayLocalStr) continue;
+        const log = logsByDate.get(dateStr);
+        if (!log) {
+          currentMonthMissingClosedDays.push({
+            date: dateStr,
+            missingItemsVi: ['Chưa có nhật ký'],
+            missingItemsEn: ['No log entry'],
+          });
+          continue;
+        }
+        const status = evaluateDayDataStatus(log, todayLocalStr);
+        if (status.code === 'complete') {
+          currentMonthCompleteDays += 1;
+        } else {
+          currentMonthMissingClosedDays.push({
+            date: dateStr,
+            missingItemsVi: status.missingItemsVi,
+            missingItemsEn: status.missingItemsEn,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (monthEndStr >= todayLocalStr) continue; // Future or ongoing month cannot complete early
+
+    let allDaysComplete = true;
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const dateStr = `${monthKey}-${String(d).padStart(2, '0')}`;
+      const log = logsByDate.get(dateStr);
+      if (!log || evaluateDayDataStatus(log, todayLocalStr).code !== 'complete') {
+        allDaysComplete = false;
+        break;
+      }
+    }
+    if (allDaysComplete) {
+      completeMonthDates.push(monthEndStr);
+    }
+  }
+
+  return {
+    completeMonthDates,
+    currentMonthCompleteDays,
+    currentMonthDaysInMonth,
+    currentMonthMissingClosedDays,
+  };
+}
+
+/**
+ * Idempotent migration of persisted achievement unlocks when chain definitions change:
+ * - keep-rhythm v1 -> v2: archive old nutrition-based weeks, recompute from workout history
+ * - complete-day v1 -> v2: archive old day-based unlocks, recompute from 100% complete months
+ * - in-the-groove v1 -> v2: archive thresholds 1 & 3; remap matching thresholds (5,10,20,35,50,75,100+)
+ */
+export function migrateAchievementStateDefinitions(
+  state: AchievementPersistedState,
+  nowIso: string
+): boolean {
+  const defVersions: Record<string, number> = { ...(state.definitionVersions || {}) };
+  let dirty = false;
+
+  const existingArchiveKeys = new Set(
+    state.legacyArchivedBadges.map(a => `${a.id}:${a.definitionVersion ?? 1}`)
+  );
+  const pushArchive = (record: AchievementPersistedState['legacyArchivedBadges'][number]) => {
+    const k = `${record.id}:${record.definitionVersion ?? 1}`;
+    if (existingArchiveKeys.has(k)) return;
+    existingArchiveKeys.add(k);
+    state.legacyArchivedBadges.push(record);
+    dirty = true;
+  };
+
+  // 1. keep-rhythm v1 (nutrition) -> v2 (workout)
+  if ((defVersions['keep-rhythm'] ?? 1) < CHAIN_DEFINITION_VERSIONS['keep-rhythm']) {
+    for (const [key, unlock] of Object.entries(state.unlocks)) {
+      if (unlock?.chainId === 'keep-rhythm' || key.startsWith('keep-rhythm-')) {
+        const tgt = Number(unlock.target ?? key.slice('keep-rhythm-'.length));
+        pushArchive({
+          id: key,
+          trackId: 'keep-rhythm',
+          level: unlock.level ?? 1,
+          ...(Number.isFinite(tgt) ? { target: tgt } : {}),
+          unit: 'tuần',
+          definitionVersion: 1,
+          title: 'Giữ nhịp (Ghi dinh dưỡng — v1)',
+          unlockedDate: unlock.achievedDate,
+          archivedAt: nowIso,
+        });
+        delete state.unlocks[key];
+        dirty = true;
+      }
+    }
+    defVersions['keep-rhythm'] = CHAIN_DEFINITION_VERSIONS['keep-rhythm'];
+    dirty = true;
+  }
+
+  // 2. complete-day v1 (days) -> v2 (100% complete calendar months)
+  if ((defVersions['complete-day'] ?? 1) < CHAIN_DEFINITION_VERSIONS['complete-day']) {
+    for (const [key, unlock] of Object.entries(state.unlocks)) {
+      if (unlock?.chainId === 'complete-day' || key.startsWith('complete-day-')) {
+        const tgt = Number(unlock.target ?? key.slice('complete-day-'.length));
+        pushArchive({
+          id: key,
+          trackId: 'complete-day',
+          level: unlock.level ?? 1,
+          ...(Number.isFinite(tgt) ? { target: tgt } : {}),
+          unit: 'ngày',
+          definitionVersion: 1,
+          title: 'Trọn vẹn (Ngày — v1)',
+          unlockedDate: unlock.achievedDate,
+          archivedAt: nowIso,
+        });
+        delete state.unlocks[key];
+        dirty = true;
+      }
+    }
+    defVersions['complete-day'] = CHAIN_DEFINITION_VERSIONS['complete-day'];
+    dirty = true;
+  }
+
+  // 3. in-the-groove v1 ([1,3,5,10,20,35]) -> v2 ([5,10,20,35,50,75] + ext 100+)
+  if ((defVersions['in-the-groove'] ?? 1) < CHAIN_DEFINITION_VERSIONS['in-the-groove']) {
+    const grooveCfg = BADGE_CHAINS.find(c => c.id === 'in-the-groove');
+    const grooveThresholds = grooveCfg
+      ? buildChainTargetList(grooveCfg, 10000).map(item => item)
+      : [];
+    const byTarget = new Map(grooveThresholds.map(item => [item.target, item]));
+
+    for (const [key, unlock] of Object.entries(state.unlocks)) {
+      if (unlock?.chainId === 'in-the-groove' || key.startsWith('in-the-groove-')) {
+        const tgt = Number(unlock.target ?? key.slice('in-the-groove-'.length));
+        if (tgt === 1 || tgt === 3) {
+          pushArchive({
+            id: key,
+            trackId: 'in-the-groove',
+            level: unlock.level ?? (tgt === 1 ? 1 : 2),
+            target: tgt,
+            unit: 'buổi',
+            definitionVersion: 1,
+            title: `Vào guồng (${tgt} buổi — v1)`,
+            unlockedDate: unlock.achievedDate,
+            archivedAt: nowIso,
+          });
+          delete state.unlocks[key];
+          dirty = true;
+        } else if (Number.isFinite(tgt) && byTarget.has(tgt)) {
+          const mapped = byTarget.get(tgt)!;
+          const canonicalKey = `in-the-groove-${mapped.target}`;
+          if (
+            key !== canonicalKey ||
+            unlock.id !== canonicalKey ||
+            unlock.level !== mapped.level ||
+            unlock.target !== mapped.target ||
+            Boolean(unlock.isExtended) !== mapped.isExtended
+          ) {
+            const updatedUnlock: PersistedAchievementUnlock = {
+              ...unlock,
+              id: canonicalKey,
+              chainId: 'in-the-groove',
+              level: mapped.level,
+              target: mapped.target,
+              isExtended: mapped.isExtended,
+            };
+            if (key !== canonicalKey) {
+              delete state.unlocks[key];
+            }
+            state.unlocks[canonicalKey] = updatedUnlock;
+            dirty = true;
+          }
+        }
+      }
+    }
+    defVersions['in-the-groove'] = CHAIN_DEFINITION_VERSIONS['in-the-groove'];
+    dirty = true;
+  }
+
+  if (dirty) {
+    state.definitionVersions = defVersions;
+    state.schemaVersion = 3;
+  }
+  return dirty;
+}
+
 /**
  * Evaluates the 79-milestone achievement catalog (12 chains / 68 levels + 11 special badges).
  * Accepts either EvaluateBadgesOptions or legacy positional arguments cleanly.
@@ -473,14 +759,21 @@ export function evaluateBadges(
           events: {},
         });
 
+  const nowIso = new Date().toISOString();
   const nextState: AchievementPersistedState = {
-    schemaVersion: 2,
-    migratedFromLegacyAt: initialState.migratedFromLegacyAt || new Date().toISOString(),
+    schemaVersion: initialState.schemaVersion || 2,
+    migratedFromLegacyAt: initialState.migratedFromLegacyAt || nowIso,
+    ...(initialState.definitionVersions
+      ? { definitionVersions: { ...initialState.definitionVersions } }
+      : {}),
     legacyArchivedBadges: [...initialState.legacyArchivedBadges],
     unlocks: { ...initialState.unlocks },
     events: { ...initialState.events },
   };
   let stateDirty = !initialState.migratedFromLegacyAt;
+  if (migrateAchievementStateDefinitions(nextState, nowIso)) {
+    stateDirty = true;
+  }
 
   // Deduplicate & validate logs (local date unique, excludes genuine demo & deleted)
   const { validLogsAsc: uniqueLogsAsc, sampleDemoLogsCount } = filterUniqueValidDailyLogs(opts.logs);
@@ -491,9 +784,27 @@ export function evaluateBadges(
   const perfectBalanceDates: string[] = [];
   const proteinFoundationDates: string[] = [];
 
+  const earliestGoalEffectiveFrom =
+    goalHistory.length > 0
+      ? [...goalHistory]
+          .map(g => g.effectiveFrom)
+          .filter(Boolean)
+          .sort()[0]
+      : undefined;
+  let closedNutritionLogsBeforeEarliestGoal = 0;
+
   for (const log of closedLogsAsc) {
     const g = resolveGoalsForDateStrict(log.date, fallbackGoals, goalHistory);
-    if (!g) continue;
+    if (!g) {
+      if (
+        earliestGoalEffectiveFrom &&
+        log.date < earliestGoalEffectiveFrom &&
+        hasRecordedNutrition(log)
+      ) {
+        closedNutritionLogsBeforeEarliestGoal += 1;
+      }
+      continue;
+    }
 
     // A3. Nền tảng đạm (only requires valid nutrition record + valid protein & day's protein target)
     const proteinTarget = getEffectiveProteinTarget(g);
@@ -563,27 +874,36 @@ export function evaluateBadges(
     .filter(l => evaluateDayDataStatus(l, todayLocalStr).code === 'complete')
     .map(l => l.date);
 
-  // Giữ nhịp: Monday–Sunday completed weeks with >= 5 distinct dailyMarkDates
-  const weekBuckets = new Map<string, { weekEnd: string; days: Set<string> }>();
-  for (const dStr of dailyMarkDates) {
-    const { weekStart, weekEnd } = getMondayWeekRange(dStr);
-    const cur = weekBuckets.get(weekStart) || { weekEnd, days: new Set<string>() };
-    cur.days.add(dStr);
-    weekBuckets.set(weekStart, cur);
+  const {
+    completeMonthDates,
+    currentMonthCompleteDays,
+    currentMonthDaysInMonth,
+    currentMonthMissingClosedDays,
+  } = evaluateCalendarMonthsCompleteness(uniqueLogsAsc, todayLocalStr);
+
+  // ================= C. ACTIVITY & WORKOUT =================
+  const dedupedWorkouts = extractDeduplicatedWorkouts(uniqueLogsAsc);
+  const workoutSessionDates = dedupedWorkouts.map(w => w.date);
+
+  // Giữ nhịp (v2): Monday–Sunday completed weeks with >= 5 distinct workout days
+  const workoutWeekBuckets = new Map<string, { weekEnd: string; days: Set<string> }>();
+  for (const w of dedupedWorkouts) {
+    const { weekStart, weekEnd } = getMondayWeekRange(w.date);
+    const cur = workoutWeekBuckets.get(weekStart) || { weekEnd, days: new Set<string>() };
+    cur.days.add(w.date);
+    workoutWeekBuckets.set(weekStart, cur);
   }
   const completedRhythmWeekDates: string[] = [];
-  const sortedWeeks = Array.from(weekBuckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  for (const [, info] of sortedWeeks) {
+  const sortedWorkoutWeeks = Array.from(workoutWeekBuckets.entries()).sort((a, b) =>
+    a[0].localeCompare(b[0])
+  );
+  for (const [, info] of sortedWorkoutWeeks) {
     if (info.weekEnd < todayLocalStr && info.days.size >= 5) {
       completedRhythmWeekDates.push(info.weekEnd);
     }
   }
   const currentWeekRange = getMondayWeekRange(todayLocalStr);
-  const currentWeekProgressDays = weekBuckets.get(currentWeekRange.weekStart)?.days.size ?? 0;
-
-  // ================= C. ACTIVITY & WORKOUT =================
-  const dedupedWorkouts = extractDeduplicatedWorkouts(uniqueLogsAsc);
-  const workoutSessionDates = dedupedWorkouts.map(w => w.date);
+  const currentWeekProgressDays = workoutWeekBuckets.get(currentWeekRange.weekStart)?.days.size ?? 0;
 
   const activeDayDateSet = new Set<string>();
   const activeDayDates: string[] = [];
@@ -717,9 +1037,9 @@ export function evaluateBadges(
       milestoneDateForIndex: (_idx, target) => dailyMarkDates[target - 1],
     },
     'complete-day': {
-      value: completeDayDates.length,
-      displayValue: String(completeDayDates.length),
-      milestoneDateForIndex: (_idx, target) => completeDayDates[target - 1],
+      value: completeMonthDates.length,
+      displayValue: String(completeMonthDates.length),
+      milestoneDateForIndex: (_idx, target) => completeMonthDates[target - 1],
     },
     'keep-rhythm': {
       value: completedRhythmWeekDates.length,
@@ -764,7 +1084,6 @@ export function evaluateBadges(
     },
   };
 
-  const nowIso = new Date().toISOString();
   const chains: ChainEvaluationSummary[] = [];
   const allBadges: AchievementBadge[] = [];
 
@@ -895,6 +1214,25 @@ export function evaluateBadges(
       unlockedTiers.length === tiers.length &&
       baseUnlockedCount === maxBaseLevel;
 
+    const highestMilestoneVal = highestUnlocked ? highestUnlocked.target : 0;
+    let missingHistoryNote: string | undefined;
+    if (highestMilestoneVal > metric.value) {
+      if (
+        cfg.requiresGoalsConfig &&
+        earliestGoalEffectiveFrom &&
+        closedNutritionLogsBeforeEarliestGoal > 0
+      ) {
+        const dmy = earliestGoalEffectiveFrom.split('-').reverse().join('/');
+        missingHistoryNote = isVI
+          ? `Có ${closedNutritionLogsBeforeEarliestGoal} ngày trước ${dmy} chưa có bản ghi mục tiêu lịch sử nên không tính vào tiến độ xác minh (${metric.value} ${unitLabel}); các mốc đã mở trước đó vẫn được bảo toàn.`
+          : `${closedNutritionLogsBeforeEarliestGoal} log day(s) before ${dmy} lack a historical goal snapshot and are excluded from verified progress (${metric.value} ${unitLabel}); previously unlocked tiers remain preserved.`;
+      } else {
+        missingHistoryNote = isVI
+          ? `Tiến độ xác minh hiện tại là ${metric.value} ${unitLabel} theo dữ liệu thực tế hiện có; các mốc đã đạt trước đó vẫn được bảo toàn.`
+          : `Verified progress reflects active logs (${metric.value} ${unitLabel}); previously unlocked tiers remain preserved.`;
+      }
+    }
+
     chains.push({
       config: cfg,
       group: cfg.group,
@@ -905,7 +1243,7 @@ export function evaluateBadges(
       currentValue: metric.value,
       currentDisplayValue: metric.displayValue,
       highestUnlockedLevel: highestUnlocked ? highestUnlocked.level : 0,
-      highestUnlockedMilestone: highestUnlocked ? highestUnlocked.target : 0,
+      highestUnlockedMilestone: highestMilestoneVal,
       maxLevel,
       maxBaseLevel,
       hasExtendedTiers: Boolean(cfg.extendedTargets?.length || cfg.continuationStep),
@@ -920,6 +1258,7 @@ export function evaluateBadges(
       baseTiers,
       extendedTiers,
       extraContext: metric.extraContext,
+      missingHistoryNote,
     });
   }
 
@@ -1125,6 +1464,10 @@ export function evaluateBadges(
     proteinFoundationDays: proteinFoundationDates.length,
     dailyMarkDays: dailyMarkDates.length,
     completeDaysCount: completeDayDates.length,
+    completeMonthsCount: completeMonthDates.length,
+    currentMonthCompleteDays,
+    currentMonthDaysInMonth,
+    currentMonthMissingClosedDays,
     keepRhythmWeeksCount: completedRhythmWeekDates.length,
     currentWeekProgressDays,
     totalWorkoutSessions: dedupedWorkouts.length,

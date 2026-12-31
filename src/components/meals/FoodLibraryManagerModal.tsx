@@ -221,7 +221,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
         ref={scrollContainerRef}
         style={sheetStyle}
         {...touchHandlers}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top,0px)))] sm:max-h-[90vh] flex flex-col overflow-hidden animate-sheetUp"
       >
         <div className="pt-2.5 sm:hidden flex justify-center">
           <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25" />
@@ -267,7 +267,7 @@ export const FoodLibraryManagerModal: React.FC<FoodLibraryManagerModalProps> = (
           </div>
         </div>
 
-        <div className="p-4 space-y-3 overflow-y-auto overflow-x-hidden touch-pan-y flex-1">
+        <div className="p-4 space-y-3 overflow-y-auto overflow-x-hidden touch-pan-y flex-1 nf-scroll-feather">
           {draft ? (
             <form onSubmit={handleSaveDraft} className="glass-subcard rounded-2xl p-3.5 space-y-3">
               <div className="flex items-center justify-between">

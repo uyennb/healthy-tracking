@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Download, Upload, RefreshCw, Trash2, Database, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { DailyLog, UserProfile, Language } from '../../types/health';
-import { exportLogsToJSON } from '../../utils/storageUtils';
+import {
+  ImportedBackupPayload,
+  exportFullBackup,
+  getAllStoredLogsWithTombstones,
+  getStoredProfile,
+  importFullBackup,
+} from '../../utils/storageUtils';
 import { exportHealthReportToExcel } from '../../utils/excelExport';
 import { useSwipeDownToDismiss, MODAL_PORTAL_ISOLATION_PROPS } from '../../hooks/useSwipeDownToDismiss';
 
@@ -12,7 +18,7 @@ interface DataManagementModalProps {
   logs: DailyLog[];
   profile?: UserProfile;
   language?: Language;
-  onImportLogs: (imported: DailyLog[]) => void;
+  onImportLogs: (imported: DailyLog[], importedProfile?: UserProfile, backupPayload?: ImportedBackupPayload) => void;
   onResetSample: () => void;
   onClearAll: () => void;
 }
@@ -70,22 +76,13 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
     reader.onload = event => {
       try {
         const content = event.target?.result as string;
-        const parsed = JSON.parse(content);
-        const validItems = Array.isArray(parsed)
-          ? parsed.filter(
-              item =>
-                item &&
-                typeof item === 'object' &&
-                typeof item.date === 'string' &&
-                /^\d{4}-\d{2}-\d{2}$/.test(item.date.trim())
-            )
-          : [];
-        if (validItems.length > 0) {
-          onImportLogs(validItems);
+        const imported = importFullBackup(content);
+        if (imported && imported.logs && imported.logs.length > 0) {
+          onImportLogs(imported.logs, imported.profile, imported);
           alert(
             isVI
-              ? `Đã nhập thành công ${validItems.length} bản ghi hợp lệ!`
-              : `Imported ${validItems.length} valid records!`
+              ? `Đã nhập thành công ${imported.logs.length} bản ghi hợp lệ!`
+              : `Imported ${imported.logs.length} valid records!`
           );
           onClose();
         } else {
@@ -120,7 +117,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
         ref={scrollContainerRef}
         style={sheetStyle}
         {...touchHandlers}
-        className="glass-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y animate-sheetUp"
+        className="glass-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px)))] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden touch-pan-y animate-sheetUp"
       >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between">
@@ -171,9 +168,9 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
 
             <button
               type="button"
-              onClick={() => exportLogsToJSON(logs)}
+              onClick={() => exportFullBackup(getAllStoredLogsWithTombstones(), profile || getStoredProfile())}
               className="w-full flex items-center justify-center gap-1.5 glass-btn text-slate-800 dark:text-slate-100 font-semibold text-xs py-2.5 px-3 rounded-xl transition active:scale-95"
-              title={isVI ? 'Sao lưu toàn bộ dữ liệu ra tệp JSON' : 'Download full JSON backup'}
+              title={isVI ? 'Sao lưu toàn bộ dữ liệu (nhật ký, mục tiêu, thành tích) ra tệp JSON' : 'Download full JSON backup'}
             >
               <Download className="w-3.5 h-3.5 text-amber-600 dark:text-[#FACC15]" />
               <span>{isVI ? 'Sao Lưu Dữ Liệu JSON' : 'Backup JSON Data'}</span>

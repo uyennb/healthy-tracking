@@ -514,7 +514,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
         ref={scrollContainerRef}
         style={sheetStyle}
         {...touchHandlers}
-        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain animate-sheetUp"
+        className="glass-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 shadow-2xl relative max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px)))] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden overscroll-contain animate-sheetUp"
       >
         <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mb-3 sm:hidden cursor-grab" />
         {/* Close Button */}
